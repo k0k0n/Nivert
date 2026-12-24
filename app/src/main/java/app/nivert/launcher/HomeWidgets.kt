@@ -1,0 +1,2170 @@
+package app.nivert.launcher
+
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object GlassStyle {
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.72f),
+            Color.White.copy(alpha = 0.16f),
+            Color.White.copy(alpha = 0.44f)
+        )
+    )
+
+    /** Biała krawędź ginie na jasnej tapecie, więc jasne szkło ma w połowie obwodu delikatny cień. */
+    val lightRimStops = listOf(
+        0.00f to Color.White,
+        0.34f to Color.White.copy(alpha = 0.70f),
+        0.62f to Color(0xFF261C54).copy(alpha = 0.14f),
+        1.00f to Color(0xFF261C54).copy(alpha = 0.22f)
+    )
+    val lightRimBrush = Brush.linearGradient(colorStops = lightRimStops.toTypedArray())
+
+    /** Jasne Szkło na ciemnej tapecie: krawędź świeci dookoła, najmocniej w rogach. */
+    val brightRimStops = listOf(
+        0.00f to Color.White,
+        0.30f to Color.White.copy(alpha = 0.72f),
+        0.58f to Color.White.copy(alpha = 0.28f),
+        1.00f to Color.White.copy(alpha = 0.88f)
+    )
+    val brightRimBrush = Brush.linearGradient(colorStops = brightRimStops.toTypedArray())
+
+    val subtleIconRimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.34f),
+            Color.White.copy(alpha = 0.06f),
+            Color.White.copy(alpha = 0.16f)
+        )
+    )
+
+    val highlightRimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.98f),
+            Color.White.copy(alpha = 0.45f),
+            Color.White.copy(alpha = 0.85f)
+        )
+    )
+
+    /** Cień pod białym tekstem na szkle; ciemny tekst dostaje jasną poświatę tylko nad ciemnym zdjęciem. */
+    val labelShadow: Shadow get() = InkShade.shadow ?: if (ActiveTheme.isLight) Shadow.None else darkShadow
+
+    /** Cień podpisów na tapecie i na przyciemnionym tle. */
+    val wallpaperShadow: Shadow get() = if (LiquidColors.WallpaperInk == Color.White) darkShadow else lightShadow
+
+    val scrimShadow: Shadow get() = if (LiquidColors.ScrimInk == Color.White) darkShadow else Shadow.None
+
+    private val lightShadow = Shadow(color = Color.White.copy(alpha = 0.70f), offset = Offset(0f, 1f), blurRadius = 4f)
+
+    val darkShadow = Shadow(
+        color = Color.Black.copy(alpha = 0.75f),
+        offset = Offset(0f, 2f),
+        blurRadius = 6f
+    )
+
+    val silverMonoFilter = ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                0.344f, 0.675f, 0.131f, 0f, 28f,
+                0.344f, 0.675f, 0.131f, 0f, 28f,
+                0.344f, 0.675f, 0.131f, 0f, 28f,
+                0f, 0f, 0f, 0.82f, 0f
+            )
+        )
+    )
+}
+
+/** Srebrny glif ikony w kolorze ciemnego tekstu, dla jasnych kafelków. */
+private fun darkGlyphFilter(app: AppInfo): ColorFilter =
+    if (app.isAlphaMaskGlyph) ColorFilter.tint(LightGlassTokens.Ink)
+    else ColorFilter.tint(LightGlassTokens.Ink, BlendMode.Modulate)
+
+@Composable
+fun LiquidIconSquircle(
+    app: AppInfo?,
+    fallbackLabel: String,
+    size: Dp,
+    settings: LauncherSettings,
+    badgeCount: Int = 0,
+    showBadge: Boolean = true,
+    isHighlighted: Boolean = false,
+    lightweight: Boolean = false,
+    /** Ikona w stylu „Szkło” na pulpicie i w docku załamuje tapetę. Wartość mówi, jak mocno. */
+    wallpaperGlass: (() -> Float)? = null,
+    modifier: Modifier = Modifier
+) {
+    val iconShape = settings.iconShape.toComposeShape()
+    val tiltState = LocalTiltState.current
+    val glassPalette = LocalGlassPalette.current
+    // Barwione ikony są ciemne w obu wersjach Szkła, więc nie dostają mlecznego wypełnienia.
+    val iconPalette = remember(glassPalette, settings.iconStyle) {
+        if (settings.iconStyle == IconStyle.TINTED) glassPalette.copy(lightGlass = null) else glassPalette
+    }
+    val fill = rememberGlassFillBrush(settings, iconPalette)
+    // Srebrne glify stylu „szkło” są jasne, więc w jasnej Palecie i Klasycznym dostają ciemne tło.
+    // Jasne Szkło ma mleczny kafelek i ciemny glif.
+    val cardBackdrop = rememberWidgetBackdropColor(settings, glassPalette)
+    val backdrop = if (ActiveTheme.isLight && glassPalette.lightGlass == null) Color(0xFF2C2C2E) else cardBackdrop
+    val themedPalette = glassPalette.tonal?.takeIf { settings.hasThemedIcons }
+    val iconStyle = if (app?.keepsOwnIcon == true) IconStyle.COLOR else settings.iconStyle
+    val is3D = !lightweight && settings.depth3DMode != Depth3DMode.OFF
+    val effectiveDepth = if (lightweight) Depth3DMode.OFF else settings.depth3DMode
+    val elevationDp = when {
+        lightweight || (!is3D && ActiveTheme.isFlat) -> 0.dp
+        isHighlighted -> 10.dp
+        is3D -> (4f + 4f * settings.depth3DMode.bevelStrength).dp
+        else -> 3.dp
+    }
+
+    Box(modifier = modifier.size(size)) {
+        when (iconStyle) {
+            IconStyle.COLOR, IconStyle.DARK -> {
+                val dark = iconStyle == IconStyle.DARK
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (elevationDp > 0.dp) {
+                                Modifier.shadow(
+                                    elevation = elevationDp,
+                                    shape = iconShape,
+                                    clip = false,
+                                    ambientColor = Color.Black.copy(alpha = if (dark) 0.60f else 0.55f),
+                                    spotColor = Color.Black.copy(alpha = if (dark) 0.72f else 0.65f)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clip(iconShape)
+                        .convex3DIconOverlay(
+                            shape = iconShape,
+                            depth3DMode = effectiveDepth,
+                            isHighlighted = isHighlighted,
+                            isGlassMode = false,
+                            tiltState = tiltState,
+                            prismEnabled = settings.prismGlassEnabled
+                        )
+                ) {
+                    if (app != null) {
+                        Image(
+                            bitmap = if (dark) app.darkIcon else app.colorIcon,
+                            contentDescription = app.label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(if (dark) 0xFF1A1D26 else 0xFF283044))
+                        ) {
+                            Text(
+                                text = fallbackLabel.take(2).uppercase(),
+                                color = Color.White,
+                                fontSize = (size.value * 0.30f).sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            IconStyle.GLASS -> {
+                val glass = cardGlass(settings)
+                val glassFill = rememberGlassFillBrush(glass, iconPalette)
+                val corner = settings.iconShape.glassCorner(size)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .wallpaperRim(corner ?: 0.dp, enabled = wallpaperGlass != null && corner != null, depth = ICON_RIM, layer = 1, strength = wallpaperGlass ?: { 1f })
+                        .clip(iconShape)
+                        .background(backdrop)
+                        .background(glassFill)
+                        .then(
+                            // Czyste szkło widać po załamaniu tapety, a poświata wraca, gdy ikona jest niesiona.
+                            if (glass.isClearGlass && wallpaperGlass != null && corner != null && !isHighlighted) Modifier
+                            else Modifier.convex3DIconOverlay(
+                                shape = iconShape,
+                                depth3DMode = effectiveDepth,
+                                isHighlighted = isHighlighted,
+                                isGlassMode = true,
+                                tiltState = tiltState,
+                                prismEnabled = settings.prismGlassEnabled
+                            )
+                        )
+                ) {
+                    if (app != null) {
+                        if (app.isMonoGlyph) {
+                            Image(
+                                bitmap = app.monoIcon,
+                                contentDescription = app.label,
+                                colorFilter = glassPalette.lightGlass?.let { darkGlyphFilter(app) },
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                bitmap = app.colorIcon,
+                                contentDescription = app.label,
+                                colorFilter = GlassStyle.silverMonoFilter,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(iconShape)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = fallbackLabel.take(2).uppercase(),
+                            color = if (glassPalette.lightGlass != null) LiquidColors.Ink else Color.White,
+                            fontSize = (size.value * 0.30f).sp,
+                            fontWeight = FontWeight.Light
+                        )
+                    }
+                }
+            }
+
+            IconStyle.TINTED -> {
+                val tintColor = remember(settings.tintHue, settings.tintFollowWallpaper, glassPalette) {
+                    glassPalette.effectiveIconTintColor(settings)
+                }
+                val tintedFilter = remember(tintColor, settings.tintStrength) {
+                    tintedColorFilter(tintColor, settings.tintStrength)
+                }
+                val tintedSurface = remember(tintColor, settings.tintStrength, themedPalette) {
+                    themedPalette?.iconContainer ?: lerp(Color(0xFF0A0E16), tintColor, 0.10f + 0.06f * settings.tintStrength).copy(alpha = 0.88f)
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (is3D) {
+                                Modifier.shadow(
+                                    elevation = (4f + 3f * settings.depth3DMode.bevelStrength).dp,
+                                    shape = iconShape,
+                                    clip = false,
+                                    ambientColor = Color.Black.copy(alpha = 0.48f),
+                                    spotColor = Color.Black.copy(alpha = 0.58f)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clip(iconShape)
+                        .background(tintedSurface)
+                        .background(fill)
+                        .convex3DIconOverlay(
+                            shape = iconShape,
+                            depth3DMode = effectiveDepth,
+                            isHighlighted = isHighlighted,
+                            isGlassMode = true,
+                            tiltState = tiltState,
+                            prismEnabled = settings.prismGlassEnabled
+                        )
+                ) {
+                    if (app != null) {
+                        if (app.isMonoGlyph) {
+                            val glyphFilter = if (app.isAlphaMaskGlyph) {
+                                ColorFilter.tint(tintColor)
+                            } else {
+                                ColorFilter.tint(tintColor, BlendMode.Modulate)
+                            }
+                            Image(
+                                bitmap = app.monoIcon,
+                                contentDescription = app.label,
+                                colorFilter = glyphFilter,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                bitmap = app.colorIcon,
+                                contentDescription = app.label,
+                                colorFilter = tintedFilter,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(iconShape)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = fallbackLabel.take(2).uppercase(),
+                            color = tintColor,
+                            fontSize = (size.value * 0.30f).sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showBadge && badgeCount > 0) {
+            NotificationBadgePill(
+                count = badgeCount,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun LiquidFolderSquircle(
+    apps: List<AppInfo>,
+    size: Dp,
+    settings: LauncherSettings,
+    badgeCount: Int = 0,
+    showBadge: Boolean = true,
+    isHighlighted: Boolean = false,
+    /** Folder stojący wprost na tapecie dostaje pełne szkło, a wartość mówi, jak mocne. W docku szkło ma już sam dock. */
+    wallpaperGlass: (() -> Float)? = null,
+    modifier: Modifier = Modifier
+) {
+    val folderShape = settings.iconShape.toComposeShape()
+    val glassCorner = settings.iconShape.glassCorner(size)
+    val tiltState = LocalTiltState.current
+    val glassPalette = LocalGlassPalette.current
+    val glass = cardGlass(settings)
+    val fill = rememberGlassFillBrush(glass, glassPalette)
+    val cardBackdrop = rememberWidgetBackdropColor(settings, glassPalette)
+    val backdrop = glassPalette.classic?.folder ?: cardBackdrop
+    val previewApps = apps.take(4)
+
+    val isTightCurve = settings.iconShape == IconShapeOption.ROUND ||
+        settings.iconShape == IconShapeOption.TEARDROP
+    val miniSize = size * if (isTightCurve) 0.32f else 0.37f
+    val innerPad = if (isTightCurve) 7.dp else 5.dp
+    val miniGap = if (isTightCurve) 3.dp else 4.dp
+    val is3D = settings.depth3DMode != Depth3DMode.OFF
+
+    Box(modifier = modifier.size(size)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(miniGap, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .wallpaperRim(glassCorner ?: 0.dp, enabled = wallpaperGlass != null && glassCorner != null, depth = ICON_RIM, strength = wallpaperGlass ?: { 1f })
+                .clip(folderShape)
+                .background(backdrop)
+                .background(fill)
+                .then(
+                    // Czysty folder pokazuje samo zdjęcie. Poświata wraca, gdy ikona ma do niego wpaść.
+                    if (glass.isClearGlass && !isHighlighted) Modifier else Modifier.convex3DIconOverlay(
+                        shape = folderShape,
+                        depth3DMode = settings.depth3DMode,
+                        isHighlighted = isHighlighted,
+                        isGlassMode = true,
+                        tiltState = tiltState,
+                        prismEnabled = settings.prismGlassEnabled
+                    )
+                )
+                .padding(innerPad)
+        ) {
+            for (rowIndex in 0..1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(miniGap, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (colIndex in 0..1) {
+                        val app = previewApps.getOrNull(rowIndex * 2 + colIndex)
+                        if (app != null) {
+                            when (if (app.keepsOwnIcon) IconStyle.COLOR else settings.iconStyle) {
+                                IconStyle.COLOR -> {
+                                    Image(
+                                        bitmap = app.colorIcon,
+                                        contentDescription = app.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(miniSize)
+                                            .clip(folderShape)
+                                    )
+                                }
+                                IconStyle.DARK -> {
+                                    Image(
+                                        bitmap = app.darkIcon,
+                                        contentDescription = app.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(miniSize)
+                                            .clip(folderShape)
+                                    )
+                                }
+                                IconStyle.GLASS -> {
+                                    if (app.isMonoGlyph) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(miniSize)
+                                                .clip(folderShape)
+                                                .background(LiquidColors.ink(alpha = 0.14f))
+                                        ) {
+                                            Image(
+                                                bitmap = app.monoIcon,
+                                                contentDescription = app.label,
+                                                colorFilter = glassPalette.lightGlass?.let { darkGlyphFilter(app) },
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    } else {
+                                        Image(
+                                            bitmap = app.colorIcon,
+                                            contentDescription = app.label,
+                                            colorFilter = GlassStyle.silverMonoFilter,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(miniSize)
+                                                .clip(folderShape)
+                                        )
+                                    }
+                                }
+                                IconStyle.TINTED -> {
+                                    val tintColor = remember(settings.tintHue, settings.tintFollowWallpaper, glassPalette) {
+                                        glassPalette.effectiveIconTintColor(settings)
+                                    }
+                                    val tintedFilter = remember(tintColor, settings.tintStrength) {
+                                        tintedColorFilter(tintColor, settings.tintStrength)
+                                    }
+                                    if (app.isMonoGlyph) {
+                                        val glyphFilter = if (app.isAlphaMaskGlyph) {
+                                            ColorFilter.tint(tintColor)
+                                        } else {
+                                            ColorFilter.tint(tintColor, BlendMode.Modulate)
+                                        }
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(miniSize)
+                                                .clip(folderShape)
+                                                .background(
+                                                    glassPalette.tonal?.takeIf { settings.hasThemedIcons }?.iconContainer
+                                                        ?: if (glassPalette.lightGlass != null) Color(0xFF1B2230) else tintColor.copy(alpha = 0.16f)
+                                                )
+                                        ) {
+                                            Image(
+                                                bitmap = app.monoIcon,
+                                                contentDescription = app.label,
+                                                colorFilter = glyphFilter,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    } else {
+                                        Image(
+                                            bitmap = app.colorIcon,
+                                            contentDescription = app.label,
+                                            colorFilter = tintedFilter,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(miniSize)
+                                                .clip(folderShape)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.size(miniSize))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showBadge && badgeCount > 0) {
+            NotificationBadgePill(
+                count = badgeCount,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationBadgePill(
+    count: Int,
+    modifier: Modifier = Modifier
+) {
+    val tonal = ActiveTheme.tonal
+    val classic = ActiveTheme.classic
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+            .clip(CircleShape)
+            .then(
+                if (tonal != null) {
+                    Modifier.background(tonal.error)
+                } else if (classic != null) {
+                    Modifier.background(classic.badge)
+                } else {
+                    Modifier
+                        .background(Color(0xFF1C1F26).copy(alpha = 0.88f))
+                        .background(Color.White.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.78f), CircleShape)
+                }
+            )
+            .padding(horizontal = 5.dp, vertical = 1.dp)
+    ) {
+        Text(
+            text = if (count > 99) "99+" else count.toString(),
+            color = tonal?.onError ?: Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun WidgetStackCard(
+    widgets: List<WidgetType>,
+    settings: LauncherSettings,
+    liveDataMap: Map<String, LiveTileData>,
+    hasNotificationAccess: Boolean,
+    widgetExtras: WidgetExtras,
+    isEditMode: Boolean,
+    isHighlighted: Boolean,
+    onLaunchApp: (String) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onRefreshWeather: () -> Unit,
+    onEnterEditMode: () -> Unit,
+    isLiveActive: Boolean = true,
+    isFrameless: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    if (widgets.isEmpty()) return
+
+    if (widgets.size == 1) {
+        WidgetCard(
+            widgetType = widgets.first(),
+            settings = settings,
+            liveDataMap = liveDataMap,
+            hasNotificationAccess = hasNotificationAccess,
+            widgetExtras = widgetExtras,
+            isEditMode = isEditMode,
+            isHighlighted = isHighlighted,
+            onLaunchApp = onLaunchApp,
+            onOpenNotificationSettings = onOpenNotificationSettings,
+            onRefreshWeather = onRefreshWeather,
+            onEnterEditMode = onEnterEditMode,
+            isLiveActive = isLiveActive,
+            isFrameless = isFrameless,
+            modifier = modifier
+        )
+        return
+    }
+
+    val widgetCount = widgets.size
+    val virtualCount = 10_000
+    val startPage = remember(widgetCount) {
+        val mid = virtualCount / 2
+        mid - (mid % widgetCount)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = startPage,
+        pageCount = { virtualCount }
+    )
+    KeepPagerAligned(pagerState)
+    val activeRealIndex = ((pagerState.currentPage % widgetCount) + widgetCount) % widgetCount
+    // Pełne karty mają jeden kolor, więc zamiast krawędzi szkła rozdziela je przerwa i inny odcień spodu.
+    val isFlatTheme = ActiveTheme.isFlat
+    val stackPeekDp = if (isFlatTheme) 10.dp else 7.dp
+    val stackFrame = rememberLayoutAnchor()
+    val stackTopRadius = remember(widgets, ActiveTheme.tonal, ActiveTheme.classic) { widgets.minOf { widgetCornerRadius(it) } }
+
+    // Smart Stack context intelligence: observe ONLY hubs relevant to widgets in this stack!
+    val hasMusic = remember(widgets) { widgets.any { it == WidgetType.MUSIC_SMALL || it == WidgetType.MUSIC_WIDE } }
+    val hasTimer = remember(widgets) { widgets.any { it == WidgetType.TIMER_SMALL || it == WidgetType.TIMER_WIDE } }
+    val hasBt = remember(widgets) { widgets.any { it == WidgetType.BLUETOOTH_BATTERY_WIDE } }
+    val hasCalendar = remember(widgets) {
+        widgets.any {
+            it == WidgetType.CALENDAR_SMALL || it == WidgetType.CALENDAR_WIDE || it == WidgetType.CALENDAR_MONTH_LARGE
+        }
+    }
+
+    val isMusicPlaying = if (settings.smartStackEnabled && hasMusic) {
+        MediaHub.playback.collectAsStateWithLifecycle().value.isPlaying
+    } else false
+    val isTimerRunning = if (settings.smartStackEnabled && hasTimer) {
+        TimerHub.state.collectAsStateWithLifecycle().value.isRunning
+    } else false
+    val hasConnectedBtDevice = if (settings.smartStackEnabled && hasBt) {
+        BluetoothBatteryHub.snapshot.collectAsStateWithLifecycle().value.devices.any { it.isConnected }
+    } else false
+    val calendarCount = if (settings.smartStackEnabled && hasCalendar) {
+        CalendarHub.events.collectAsStateWithLifecycle().value.size
+    } else 0
+    // Priorytet stosu zależy od pory dnia — przeliczamy go dokładnie przy zmianie godziny
+    // (wcześniej przypadkowo przy każdym kroku, bo liczba kroków była kluczem `remember`).
+    var currentHour by remember { mutableIntStateOf(LocalTime.now().hour) }
+    LaunchedEffect(settings.smartStackEnabled) {
+        while (settings.smartStackEnabled) {
+            val now = LocalTime.now()
+            val msToNextHour = ((60 - now.minute) * 60L - now.second) * 1000L + 500L
+            delay(msToNextHour.coerceAtLeast(1_000L))
+            currentHour = LocalTime.now().hour
+        }
+    }
+
+    var lastManualSwipeMs by remember { mutableLongStateOf(0L) }
+    var lastAutoTargetIdx by remember { mutableIntStateOf(-1) }
+
+    var showStackIndicator by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState.isScrollInProgress, activeRealIndex, isEditMode) {
+        if (pagerState.isScrollInProgress) {
+            lastManualSwipeMs = System.currentTimeMillis()
+        }
+        if (isEditMode || pagerState.isScrollInProgress) {
+            showStackIndicator = true
+        } else {
+            showStackIndicator = true
+            delay(1800L)
+            showStackIndicator = false
+        }
+    }
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (showStackIndicator) 1f else 0f,
+        animationSpec = tween(durationMillis = 360),
+        label = "stackPillAlpha"
+    )
+
+    val totalUnreadNotifs = remember(liveDataMap) { liveDataMap.values.sumOf { it.count } }
+    val smartTargetIndex = remember(
+        settings.smartStackEnabled,
+        widgets,
+        isMusicPlaying,
+        isTimerRunning,
+        totalUnreadNotifs,
+        calendarCount,
+        hasConnectedBtDevice,
+        currentHour
+    ) {
+        if (!settings.smartStackEnabled) return@remember -1
+        val hour = currentHour
+        val priority: List<WidgetType> = buildList {
+            if (isMusicPlaying) {
+                add(WidgetType.MUSIC_SMALL)
+                add(WidgetType.MUSIC_WIDE)
+            }
+            if (isTimerRunning) {
+                add(WidgetType.TIMER_SMALL)
+                add(WidgetType.TIMER_WIDE)
+            }
+            if (hasConnectedBtDevice) {
+                add(WidgetType.BLUETOOTH_BATTERY_WIDE)
+            }
+            if (totalUnreadNotifs > 0) {
+                add(WidgetType.NOTIFICATIONS_WIDE)
+            }
+            if (hour in 6..10) {
+                add(WidgetType.AT_A_GLANCE_SLIM)
+                add(WidgetType.WEATHER_SMALL)
+                add(WidgetType.WEATHER_WIDE)
+                add(WidgetType.WEATHER_LARGE)
+                add(WidgetType.CALENDAR_SMALL)
+                add(WidgetType.CALENDAR_WIDE)
+                add(WidgetType.CALENDAR_MONTH_LARGE)
+            } else if (hour >= 19) {
+                add(WidgetType.STEPS_WIDE)
+                add(WidgetType.STEPS_SMALL)
+                add(WidgetType.HABITS_COUNTDOWN_WIDE)
+                add(WidgetType.HABITS_COUNTDOWN_SMALL)
+            } else if (calendarCount > 0 && hour in 9..18) {
+                add(WidgetType.CALENDAR_WIDE)
+                add(WidgetType.CALENDAR_MONTH_LARGE)
+                add(WidgetType.CALENDAR_SMALL)
+            }
+        }
+        priority.firstNotNullOfOrNull { desired ->
+            widgets.indexOf(desired).takeIf { it >= 0 }
+        } ?: -1
+    }
+
+    LaunchedEffect(smartTargetIndex, settings.smartStackEnabled, isLiveActive, isEditMode) {
+        if (!settings.smartStackEnabled || !isLiveActive || isEditMode) return@LaunchedEffect
+        if (smartTargetIndex < 0 || smartTargetIndex == activeRealIndex) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        val recentlySwipedByUser = (now - lastManualSwipeMs) < 5L * 60L * 1000L
+        if (recentlySwipedByUser && smartTargetIndex == lastAutoTargetIdx) return@LaunchedEffect
+        lastAutoTargetIdx = smartTargetIndex
+        val delta = (smartTargetIndex - activeRealIndex + widgetCount) % widgetCount
+        if (delta > 0) {
+            val step = if (delta <= widgetCount / 2) delta else delta - widgetCount
+            pagerState.animateScrollToPage((pagerState.currentPage + step).coerceIn(0, virtualCount - 1))
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Stos kart: następna leży pod spodem i odsłania się w całości, gdy przednia wyjeżdża w górę
+        // (geometria i wycinanie w StackCarousel.kt).
+        VerticalPager(
+            state = pagerState,
+            userScrollEnabled = !isEditMode,
+            beyondViewportPageCount = 1,
+            contentPadding = PaddingValues(bottom = stackPeekDp),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(stackFrame.modifier)
+                .clip(RoundedCornerShape(topStart = stackTopRadius, topEnd = stackTopRadius))
+        ) { page ->
+            val widgetType = widgets[((page % widgetCount) + widgetCount) % widgetCount]
+            val coverType = widgets[((page - 1) % widgetCount + widgetCount) % widgetCount]
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(-page.toFloat())
+                    .stackCarouselCard(
+                        offset = { (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction },
+                        peek = stackPeekDp,
+                        coverCornerRadius = widgetCornerRadius(coverType),
+                        contactShadow = when {
+                            ActiveTheme.isLight -> 0.30f
+                            !isFlatTheme -> 0f
+                            else -> 0.22f
+                        },
+                        backTint = when {
+                            ActiveTheme.isLight -> Color.Black.copy(alpha = 0.14f)
+                            !isFlatTheme -> Color.Transparent
+                            else -> Color.White.copy(alpha = 0.26f)
+                        }
+                    )
+            ) {
+                val isFrontCard = (page == pagerState.currentPage)
+                WidgetCard(
+                    widgetType = widgetType,
+                    settings = settings,
+                    liveDataMap = liveDataMap,
+                    hasNotificationAccess = hasNotificationAccess,
+                    widgetExtras = widgetExtras,
+                    isEditMode = isEditMode || !isFrontCard,
+                    showEditBorder = isEditMode,
+                    isHighlighted = isHighlighted,
+                    isFrameless = isFrameless,
+                    onLaunchApp = onLaunchApp,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onRefreshWeather = onRefreshWeather,
+                    onEnterEditMode = onEnterEditMode,
+                    isLiveActive = isLiveActive && isFrontCard,
+                    rimStrength = { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) },
+                    rimStack = remember(page, stackTopRadius) {
+                        RimStack(stackTopRadius, { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
+                    }
+                )
+            }
+        }
+
+        if (indicatorAlpha > 0.01f) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(3.5.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 4.dp, bottom = stackPeekDp)
+                    .zIndex(5f)
+                    .graphicsLayer { alpha = indicatorAlpha }
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.38f), RoundedCornerShape(50))
+                    .padding(horizontal = 2.5.dp, vertical = 4.dp)
+            ) {
+                if (settings.smartStackEnabled) {
+                    Text(
+                        text = "✦",
+                        color = LiquidColors.AccentOnDark,
+                        fontSize = 6.5.sp
+                    )
+                }
+                repeat(widgetCount) { idx ->
+                    val active = activeRealIndex == idx
+                    Box(
+                        modifier = Modifier
+                            .size(if (active) 5.dp else 3.5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (active) Color.White
+                                else Color.White.copy(alpha = 0.42f)
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun widgetCornerRadius(type: WidgetType): Dp =
+    if (type == WidgetType.AT_A_GLANCE_SLIM) 22.dp else ActiveTheme.cardRadiusOr(26f).dp
+
+private val WEATHER_WIDGETS = setOf(WidgetType.WEATHER_SMALL, WidgetType.WEATHER_WIDE, WidgetType.WEATHER_LARGE)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WidgetCard(
+    widgetType: WidgetType,
+    settings: LauncherSettings,
+    liveDataMap: Map<String, LiveTileData>,
+    hasNotificationAccess: Boolean,
+    widgetExtras: WidgetExtras,
+    isEditMode: Boolean,
+    isHighlighted: Boolean,
+    onLaunchApp: (String) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onRefreshWeather: () -> Unit,
+    onEnterEditMode: () -> Unit,
+    isLiveActive: Boolean = true,
+    isFrameless: Boolean = false,
+    showEditBorder: Boolean = isEditMode,
+    /** Ile szkła ma karta; w stosie tylna dostaje je dopiero, gdy zaczyna się odsłaniać. */
+    rimStrength: () -> Float = { 1f },
+    rimStack: RimStack? = null,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(widgetCornerRadius(widgetType))
+    val tiltState = LocalTiltState.current
+    val glassPalette = LocalGlassPalette.current
+    val glass = cardGlass(settings)
+    val fill = rememberGlassFillBrush(glass, glassPalette)
+    val tonal = glassPalette.tonal
+    val classic = glassPalette.classic
+    val glassBackdrop = rememberWidgetBackdropColor(settings, glassPalette)
+    val backdrop = if (tonal != null && widgetType in WEATHER_WIDGETS) tonal.desktopAccentCard else glassBackdrop
+    val rim = remember(glass, isHighlighted, glassPalette) {
+        glassPalette.cardRimBrush(glass, isHighlighted)
+    }
+    val isMusicWidget = widgetType == WidgetType.MUSIC_SMALL || widgetType == WidgetType.MUSIC_WIDE
+    val localMediaData = if (isMusicWidget) {
+        MediaHub.playback.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
+    val musicGlowBrush = remember(
+        localMediaData?.ambientColor1,
+        localMediaData?.ambientColor2,
+        localMediaData?.isPlaying
+    ) {
+        val m = localMediaData ?: return@remember null
+        val c1 = m.ambientColor1
+        val c2 = m.ambientColor2
+        if (c1 != null && c2 != null) {
+            val boost = if (m.isPlaying) 0.34f else 0.20f
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(c1).copy(alpha = boost),
+                    Color(c2).copy(alpha = boost * 0.72f),
+                    Color.Transparent
+                )
+            )
+        } else {
+            null
+        }
+    }
+
+    // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
+    val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
+    val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
+        Modifier
+            .clip(shape)
+            .then(
+                if (showEditBorder) {
+                    Modifier.border(0.9.dp, Color.White.copy(alpha = 0.28f), shape)
+                } else {
+                    Modifier
+                }
+            )
+    } else {
+        // No Modifier.shadow() on translucent glass — RenderNode shadow bleeds through semi-transparent
+        // cards as a dark inner rectangle that resizes during 3D tilt and pager motion.
+        Modifier
+            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, strength = rimStrength)
+            .clip(shape)
+            .then(
+                if (classic != null && widgetType in WEATHER_WIDGETS) Modifier.background(classic.weather)
+                else Modifier.background(backdrop)
+            )
+            .then(if (musicGlowBrush != null && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
+            .background(fill)
+            .liquidFrostGlassSurface(glass.glassFrost)
+            .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
+            .lightGlassEdge(shape, glass)
+            .border(
+                width = if (isHighlighted) 1.8.dp else 1.2.dp,
+                brush = rim,
+                shape = shape
+            )
+    }
+
+    val contentPadding = when (widgetType) {
+        WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> NoPadding
+        WidgetType.AT_A_GLANCE_SLIM -> PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+        else -> PaddingValues(14.dp)
+    }
+
+    InkShaded {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(surfaceModifier)
+                .then(
+                    if (!isEditMode) {
+                        Modifier.combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                            onLongClick = onEnterEditMode
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(contentPadding)
+        ) {
+            when (widgetType) {
+                WidgetType.CLOCK_WIDE -> ClockWideWidget(
+                    liveDataMap = liveDataMap,
+                    isEditMode = isEditMode,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.CLOCK_ANALOG_SMALL -> ClockAnalogSmallWidget(
+                    isEditMode = isEditMode,
+                    isLiveActive = isLiveActive,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> PhotoFrameWidget(
+                    photoFiles = widgetExtras.photoFiles,
+                    autoRotate = widgetExtras.photoAutoRotate,
+                    isEditMode = isEditMode,
+                    isLiveActive = isLiveActive,
+                    onPickPhotos = widgetExtras.onPickPhotoWidgetImages,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.WEATHER_SMALL -> {
+                    val weatherData by WeatherHub.weather.collectAsStateWithLifecycle()
+                    val isWeatherLoading by WeatherHub.isLoading.collectAsStateWithLifecycle()
+                    WeatherSmallWidget(
+                        weather = weatherData,
+                        isLoading = isWeatherLoading,
+                    cityFallback = settings.weatherCity,
+                    isEditMode = isEditMode,
+                    isLiveActive = isLiveActive,
+                        onRefresh = onRefreshWeather,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.WEATHER_WIDE -> {
+                    val weatherData by WeatherHub.weather.collectAsStateWithLifecycle()
+                    val isWeatherLoading by WeatherHub.isLoading.collectAsStateWithLifecycle()
+                    WeatherWideWidget(
+                        weather = weatherData,
+                        isLoading = isWeatherLoading,
+                    cityFallback = settings.weatherCity,
+                    isEditMode = isEditMode,
+                    isLiveActive = isLiveActive,
+                        onRefresh = onRefreshWeather,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.MUSIC_SMALL -> MusicSmallWidget(
+                    media = localMediaData ?: MediaPlaybackData(),
+                    hasNotificationAccess = hasNotificationAccess,
+                    isEditMode = isEditMode,
+                    onLaunchApp = onLaunchApp,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.MUSIC_WIDE -> MusicWideWidget(
+                    media = localMediaData ?: MediaPlaybackData(),
+                    hasNotificationAccess = hasNotificationAccess,
+                    isEditMode = isEditMode,
+                    onLaunchApp = onLaunchApp,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onLongClick = onEnterEditMode,
+                    isLiveActive = isLiveActive
+                )
+                WidgetType.CALCULATOR_WIDE -> CalculatorWideWidget(
+                    isEditMode = isEditMode
+                )
+                WidgetType.NOTES_SMALL -> NotesChecklistWidget(
+                    checklist = widgetExtras.checklist,
+                    isWide = false,
+                    isEditMode = isEditMode,
+                    onToggleItem = widgetExtras.onToggleChecklistItem,
+                    onOpenEditor = widgetExtras.onOpenChecklistEditor
+                )
+                WidgetType.NOTES_WIDE -> NotesChecklistWidget(
+                    checklist = widgetExtras.checklist,
+                    isWide = true,
+                    isEditMode = isEditMode,
+                    onToggleItem = widgetExtras.onToggleChecklistItem,
+                    onOpenEditor = widgetExtras.onOpenChecklistEditor
+                )
+                WidgetType.CALENDAR_SMALL -> CalendarSmallWidget(
+                    isEditMode = isEditMode,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.CALENDAR_WIDE -> {
+                    val calendarEvents by CalendarHub.events.collectAsStateWithLifecycle()
+                    CalendarEventsWideWidget(
+                        events = calendarEvents,
+                    hasCalendarAccess = widgetExtras.hasCalendarAccess,
+                    isEditMode = isEditMode,
+                    onRequestPermission = widgetExtras.onRequestCalendarPermission,
+                    onRefresh = widgetExtras.onRefreshCalendar,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.TIMER_SMALL -> TimerSmallWidget(
+                    isEditMode = isEditMode
+                )
+                WidgetType.CONTROLS_SMALL -> ControlsSmallWidget(
+                    isEditMode = isEditMode
+                )
+                WidgetType.BATTERY_SMALL -> BatterySmallWidget(
+                    isEditMode = isEditMode,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.NOTIFICATIONS_WIDE -> NotificationsWideWidget(
+                    liveDataMap = liveDataMap,
+                    hasNotificationAccess = hasNotificationAccess,
+                    isEditMode = isEditMode,
+                    onLaunchApp = onLaunchApp,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.SCREEN_TIME_WIDE -> {
+                    val screenTimeData by ScreenTimeHub.data.collectAsStateWithLifecycle()
+                    ScreenTimeWideWidget(
+                        screenTime = screenTimeData,
+                        isEditMode = isEditMode,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.LOCATION_COMPASS_WIDE -> {
+                    val locationData by LocationCompassHub.location.collectAsStateWithLifecycle()
+                    LocationCompassWideWidget(
+                        locationData = locationData,
+                        isEditMode = isEditMode,
+                        onLongClick = onEnterEditMode,
+                        isLiveActive = isLiveActive
+                    )
+                }
+                WidgetType.AT_A_GLANCE_SLIM -> {
+                    val weatherData by WeatherHub.weather.collectAsStateWithLifecycle()
+                    val calendarEvents by CalendarHub.events.collectAsStateWithLifecycle()
+                    AtAGlanceSlimWidget(
+                        weather = weatherData,
+                        events = calendarEvents,
+                        isEditMode = isEditMode,
+                        isLiveActive = isLiveActive,
+                        onRefreshWeather = onRefreshWeather,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.WEATHER_LARGE -> {
+                    val weatherData by WeatherHub.weather.collectAsStateWithLifecycle()
+                    val isWeatherLoading by WeatherHub.isLoading.collectAsStateWithLifecycle()
+                    WeatherLargeWidget(
+                        weather = weatherData,
+                        isLoading = isWeatherLoading,
+                        cityFallback = settings.weatherCity,
+                        isEditMode = isEditMode,
+                        isLiveActive = isLiveActive,
+                        onRefresh = onRefreshWeather,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.CALENDAR_MONTH_LARGE -> {
+                    val calendarEvents by CalendarHub.events.collectAsStateWithLifecycle()
+                    CalendarMonthLargeWidget(
+                        events = calendarEvents,
+                        hasCalendarAccess = widgetExtras.hasCalendarAccess,
+                        isEditMode = isEditMode,
+                        onRequestPermission = widgetExtras.onRequestCalendarPermission,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.TIMER_WIDE -> TimerWideWidget(
+                    isEditMode = isEditMode
+                )
+                WidgetType.BLUETOOTH_BATTERY_WIDE -> {
+                    val btBatteryData by BluetoothBatteryHub.snapshot.collectAsStateWithLifecycle()
+                    BluetoothBatteryWideWidget(
+                        snapshot = btBatteryData,
+                        isEditMode = isEditMode,
+                        onRequestBtPermission = widgetExtras.onRequestBluetoothPermission,
+                        onRefresh = widgetExtras.onRefreshBluetoothBattery,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.STEPS_SMALL -> {
+                    val stepCounterData by StepCounterHub.snapshot.collectAsStateWithLifecycle()
+                    StepsActivityWidget(
+                        snapshot = stepCounterData,
+                        goal = widgetExtras.stepGoal,
+                        isWide = false,
+                        isEditMode = isEditMode,
+                        onRequestActivityPermission = widgetExtras.onRequestActivityPermission,
+                        onOpenGoalEditor = widgetExtras.onOpenHabitsEditor,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.STEPS_WIDE -> {
+                    val stepCounterData by StepCounterHub.snapshot.collectAsStateWithLifecycle()
+                    StepsActivityWidget(
+                        snapshot = stepCounterData,
+                        goal = widgetExtras.stepGoal,
+                        isWide = true,
+                        isEditMode = isEditMode,
+                        onRequestActivityPermission = widgetExtras.onRequestActivityPermission,
+                        onOpenGoalEditor = widgetExtras.onOpenHabitsEditor,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.HABITS_COUNTDOWN_SMALL -> HabitsCountdownWidget(
+                    habits = widgetExtras.habits,
+                    countdowns = widgetExtras.countdowns,
+                    isWide = false,
+                    isEditMode = isEditMode,
+                    onTapHabit = widgetExtras.onTapHabit,
+                    onDecrementHabit = widgetExtras.onDecrementHabit,
+                    onOpenEditor = widgetExtras.onOpenHabitsEditor,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.HABITS_COUNTDOWN_WIDE -> HabitsCountdownWidget(
+                    habits = widgetExtras.habits,
+                    countdowns = widgetExtras.countdowns,
+                    isWide = true,
+                    isEditMode = isEditMode,
+                    onTapHabit = widgetExtras.onTapHabit,
+                    onDecrementHabit = widgetExtras.onDecrementHabit,
+                    onOpenEditor = widgetExtras.onOpenHabitsEditor,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.CURRENCY_SMALL -> CurrencyNbpWidget(
+                    isWide = false,
+                    isEditMode = isEditMode,
+                    onOpenSearch = widgetExtras.onOpenSearchFromWidget,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.CURRENCY_WIDE -> CurrencyNbpWidget(
+                    isWide = true,
+                    isEditMode = isEditMode,
+                    onOpenSearch = widgetExtras.onOpenSearchFromWidget,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.QUICK_CONTACTS_WIDE -> QuickContactsWideWidget(
+                    contacts = widgetExtras.quickContacts,
+                    isEditMode = isEditMode,
+                    onOpenEditor = widgetExtras.onOpenQuickContactsEditor,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.SYSTEM_MONITOR_SMALL -> {
+                    val systemMonitorData by SystemMonitorHub.snapshot.collectAsStateWithLifecycle()
+                    SystemMonitorWidget(
+                        snapshot = systemMonitorData,
+                        isWide = false,
+                        isEditMode = isEditMode,
+                        onRefresh = widgetExtras.onRefreshSystemMonitor,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+                WidgetType.SYSTEM_MONITOR_WIDE -> {
+                    val systemMonitorData by SystemMonitorHub.snapshot.collectAsStateWithLifecycle()
+                    SystemMonitorWidget(
+                        snapshot = systemMonitorData,
+                        isWide = true,
+                        isEditMode = isEditMode,
+                        onRefresh = widgetExtras.onRefreshSystemMonitor,
+                        onLongClick = onEnterEditMode
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WeatherSmallWidget(
+    weather: WeatherData?,
+    isLoading: Boolean,
+    cityFallback: String,
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onRefresh: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val info = weather?.let { WeatherHub.weatherInfo(it.weatherCode) }
+    val cityName = weather?.cityName ?: cityFallback
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                onLongClick = onLongClick
+            )
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            MarqueeText(
+                text = cityName,
+                color = LiquidColors.weatherInk(alpha = 0.85f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = !isEditMode) { onRefresh() }
+                ) {
+                    LiquidIcon(
+                        kind = LiquidIconKind.REFRESH,
+                        size = 12.dp,
+                        tint = LiquidColors.weatherInk(alpha = 0.72f)
+                    )
+                }
+                LiquidWeatherVectorIcon(
+                    weatherCode = weather?.weatherCode,
+                    size = 24.dp, tint = LiquidColors.WeatherInk,
+                    animated = isLiveActive
+                )
+            }
+        }
+
+        Text(
+            text = if (weather != null) "${weather.tempC}°" else "--°",
+            style = TextStyle(
+                color = LiquidColors.WeatherInk,
+                fontSize = 42.sp,
+                fontWeight = FontWeight.ExtraLight,
+                shadow = GlassStyle.labelShadow
+            )
+        )
+
+        Column {
+            MarqueeText(
+                text = info?.second ?: if (isLoading) "Ładowanie..." else "Otwórz pogodę",
+                color = LiquidColors.weatherInk(alpha = 0.82f),
+                fontSize = 11.sp
+            )
+            if (weather != null) {
+                Text(
+                    text = "↑${weather.maxC}°  ↓${weather.minC}°",
+                    color = LiquidColors.weatherInk(alpha = 0.65f),
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WeatherWideWidget(
+    weather: WeatherData?,
+    isLoading: Boolean,
+    cityFallback: String,
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onRefresh: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val info = weather?.let { WeatherHub.weatherInfo(it.weatherCode) }
+    val cityName = weather?.cityName ?: cityFallback
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                onLongClick = onLongClick
+            )
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (weather != null) "${weather.tempC}°" else "--°",
+                    style = TextStyle(
+                        color = LiquidColors.WeatherInk,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.ExtraLight,
+                        shadow = GlassStyle.labelShadow
+                    )
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    MarqueeText(
+                        text = cityName,
+                        color = LiquidColors.WeatherInk,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    MarqueeText(
+                        text = info?.second ?: if (isLoading) "Ładowanie..." else "Otwórz aplikację pogody",
+                        color = LiquidColors.weatherInk(alpha = 0.78f),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isEditMode) { onRefresh() }
+                    ) {
+                        LiquidIcon(
+                            kind = LiquidIconKind.REFRESH,
+                            size = 13.dp,
+                            tint = LiquidColors.weatherInk(alpha = 0.74f)
+                        )
+                    }
+                    LiquidWeatherVectorIcon(weatherCode = weather?.weatherCode, size = 28.dp, tint = LiquidColors.WeatherInk, animated = isLiveActive)
+                }
+                if (weather != null) {
+                    Text(
+                        text = "${weather.windKmh} km/h • ${weather.humidity}%",
+                        color = LiquidColors.weatherInk(alpha = 0.68f),
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+
+        if (weather != null && weather.hourly.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LiquidColors.weatherInk(alpha = 0.10f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                weather.hourly.take(4).forEach { slot ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = slot.hourLabel,
+                            color = LiquidColors.weatherInk(alpha = 0.68f),
+                            fontSize = 10.sp
+                        )
+                        LiquidWeatherVectorIcon(
+                            weatherCode = slot.weatherCode,
+                            size = 18.dp, tint = LiquidColors.WeatherInk,
+                            animated = false,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                        Text(
+                            text = "${slot.tempC}°",
+                            color = LiquidColors.WeatherInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClockWideWidget(
+    liveDataMap: Map<String, LiveTileData>,
+    isEditMode: Boolean,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    var nowTime by remember { mutableStateOf(LocalTime.now()) }
+    var nowDate by remember { mutableStateOf(LocalDate.now()) }
+
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.whileOnTop {
+            while (true) {
+                nowTime = LocalTime.now()
+                nowDate = LocalDate.now()
+                delay(15_000L)
+            }
+        }
+    }
+
+    val timeText = remember(nowTime) {
+        nowTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+    }
+    val dateText = remember(nowDate) {
+        nowDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", plLocale))
+            .replaceFirstChar { it.uppercase(plLocale) }
+    }
+    val totalNotifs = liveDataMap.values.sumOf { it.count }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = { WidgetAppLauncher.openClockApp(context) },
+                onLongClick = onLongClick
+            )
+    ) {
+        Column(
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = timeText,
+                style = TextStyle(
+                    color = LiquidColors.Ink,
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.ExtraLight,
+                    letterSpacing = (-1.5).sp,
+                    shadow = GlassStyle.labelShadow
+                )
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = dateText,
+                color = LiquidColors.ink(alpha = 0.85f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxHeight()
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(LiquidColors.ink(alpha = 0.16f))
+                    .border(0.8.dp, LiquidColors.inkLine(alpha = 0.45f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (totalNotifs == 0) "Cisza" else "$totalNotifs powiad.",
+                    color = LiquidColors.Ink,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Text(
+                text = "NIVERT",
+                color = LiquidColors.ink(alpha = 0.45f),
+                fontSize = 10.sp,
+                letterSpacing = 1.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BatterySmallWidget(
+    isEditMode: Boolean,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var level by remember { mutableIntStateOf(100) }
+    var isCharging by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        fun readBattery(intent: Intent?) {
+            if (intent == null) return
+            val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            if (rawLevel >= 0 && scale > 0) {
+                level = (rawLevel * 100) / scale
+            }
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+        }
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                readBattery(intent)
+            }
+        }
+        val sticky = ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        readBattery(sticky)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = { WidgetAppLauncher.openBatterySettings(context) },
+                onLongClick = onLongClick
+            )
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .weight(1f)
+                .aspectRatio(1f)
+                .padding(4.dp)
+        ) {
+            val animatedSweep by animateFloatAsState(
+                targetValue = 360f * (level / 100f),
+                animationSpec = tween(durationMillis = 550),
+                label = "batterySweep"
+            )
+            // Bez pulsowania: ciągła animacja odświeżała cały pulpit w każdej klatce, dopóki telefon się ładował.
+            val ringAlpha = if (isCharging) 1f else 0.88f
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 6.dp.toPx()
+                drawArc(
+                    color = LiquidColors.ink(alpha = 0.18f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = if (isCharging) LiquidColors.SuccessLight.copy(alpha = ringAlpha)
+                    else LiquidColors.ink(alpha = ringAlpha),
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep,
+                    useCenter = false,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (isCharging) {
+                    Text(text = "⚡", color = LiquidColors.Ink, fontSize = 11.sp)
+                }
+                Text(
+                    text = "$level%",
+                    color = LiquidColors.Ink,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Light
+                )
+            }
+        }
+
+        Text(
+            text = if (isCharging) "Ładowanie" else "Bateria",
+            color = LiquidColors.ink(alpha = 0.72f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CalendarSmallWidget(
+    isEditMode: Boolean,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            today = LocalDate.now()
+            delay(60_000L)
+        }
+    }
+
+    val dayShort = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("EEEE", plLocale)).uppercase(plLocale)
+    }
+    val monthName = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("LLLL", plLocale))
+            .replaceFirstChar { it.uppercase(plLocale) }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = { CalendarHub.openCalendarApp(context) },
+                onLongClick = onLongClick
+            )
+    ) {
+        Text(
+            text = dayShort,
+            color = ActiveTheme.classic?.danger ?: LiquidColors.accentOr(LiquidColors.ink(alpha = 0.72f)),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Text(
+            text = today.dayOfMonth.toString(),
+            style = TextStyle(
+                color = LiquidColors.Ink,
+                fontSize = 44.sp,
+                fontWeight = FontWeight.ExtraLight,
+                shadow = GlassStyle.labelShadow
+            )
+        )
+
+        Text(
+            text = monthName,
+            color = LiquidColors.ink(alpha = 0.82f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NotificationsWideWidget(
+    liveDataMap: Map<String, LiveTileData>,
+    hasNotificationAccess: Boolean,
+    isEditMode: Boolean,
+    onLaunchApp: (String) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val entries = remember(liveDataMap) {
+        liveDataMap.entries
+            .filter { it.value.text.isNotBlank() || it.value.title.isNotBlank() }
+            .take(2)
+    }
+    val totalCount = liveDataMap.values.sumOf { it.count }
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Powiadomienia",
+                color = LiquidColors.ink(alpha = 0.78f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (totalCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(LiquidColors.ink(alpha = 0.22f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = totalCount.toString(),
+                        color = LiquidColors.Ink,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (!hasNotificationAccess) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .combinedClickable(
+                        enabled = !isEditMode,
+                        onClick = onOpenNotificationSettings,
+                        onLongClick = onLongClick
+                    )
+            ) {
+                Text(
+                    text = "Dotknij, aby włączyć dostęp do powiadomień →",
+                    color = LiquidColors.ink(alpha = 0.88f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        } else if (entries.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .combinedClickable(
+                        enabled = !isEditMode,
+                        onClick = { WidgetAppLauncher.expandNotificationShade(context) },
+                        onLongClick = onLongClick
+                    )
+            ) {
+                Text(
+                    text = "Brak nowych powiadomień",
+                    color = LiquidColors.ink(alpha = 0.62f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Light
+                )
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(top = 6.dp)
+            ) {
+                entries.forEach { (pkg, data) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(LiquidColors.ink(alpha = 0.10f))
+                            .combinedClickable(
+                                enabled = !isEditMode,
+                                onClick = { onLaunchApp(pkg) },
+                                onLongClick = onLongClick
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (data.title.isNotBlank()) {
+                                MarqueeText(
+                                    text = data.title,
+                                    color = LiquidColors.Ink,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (data.text.isNotBlank()) {
+                                MarqueeText(
+                                    text = data.text,
+                                    color = LiquidColors.ink(alpha = 0.78f),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        if (data.count > 1) {
+                            Text(
+                                text = "+${data.count}",
+                                color = LiquidColors.ink(alpha = 0.75f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClockAnalogSmallWidget(
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onLongClick: () -> Unit
+) {
+    var now by remember { mutableStateOf(LocalTime.now()) }
+    var todayDay by remember { mutableStateOf(LocalDate.now().dayOfMonth.toString()) }
+    val glassPalette = LocalGlassPalette.current
+
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(isLiveActive, owner) {
+        now = LocalTime.now()
+        todayDay = LocalDate.now().dayOfMonth.toString()
+        if (isLiveActive) owner.whileOnTop {
+            while (true) {
+                now = LocalTime.now()
+                todayDay = LocalDate.now().dayOfMonth.toString()
+                delay(1000L)
+            }
+        }
+    }
+
+    val accentColor = remember(glassPalette) {
+        glassPalette.tonal?.primary ?: glassPalette.classic?.accent
+            ?: if (glassPalette.lightGlass != null) LightGlassTokens.Accent else lerp(Color(0xFF7FD9FF), glassPalette.primaryTint, 0.35f)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!isEditMode) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(2.dp)) {
+            val radius = minOf(size.width, size.height) * 0.48f
+            val center = Offset(size.width / 2f, size.height / 2f)
+
+            // Frosted dial surface & outer ring
+            drawCircle(
+                color = LiquidColors.ink(alpha = 0.06f),
+                radius = radius,
+                center = center
+            )
+            drawCircle(
+                color = LiquidColors.ink(alpha = 0.24f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+
+            // 12 hour markers
+            for (i in 0 until 12) {
+                val angleRad = (i * 30.0 - 90.0) * PI / 180.0
+                val isQuarter = (i % 3) == 0
+                val innerR = radius * if (isQuarter) 0.76f else 0.84f
+                val outerR = radius * 0.92f
+                val start = Offset(
+                    center.x + (cos(angleRad) * innerR).toFloat(),
+                    center.y + (sin(angleRad) * innerR).toFloat()
+                )
+                val end = Offset(
+                    center.x + (cos(angleRad) * outerR).toFloat(),
+                    center.y + (sin(angleRad) * outerR).toFloat()
+                )
+                drawLine(
+                    color = LiquidColors.ink(alpha = if (isQuarter) 0.90f else 0.42f),
+                    start = start,
+                    end = end,
+                    strokeWidth = (if (isQuarter) 2.2.dp else 1.2.dp).toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            val sec = now.second.toFloat()
+            val min = now.minute.toFloat() + sec / 60f
+            val hr = (now.hour % 12).toFloat() + min / 60f
+
+            // Hour hand
+            val hrRad = (hr * 30.0 - 90.0) * PI / 180.0
+            drawLine(
+                color = LiquidColors.Ink,
+                start = center,
+                end = Offset(
+                    center.x + (cos(hrRad) * radius * 0.50f).toFloat(),
+                    center.y + (sin(hrRad) * radius * 0.50f).toFloat()
+                ),
+                strokeWidth = 3.2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Minute hand
+            val minRad = (min * 6.0 - 90.0) * PI / 180.0
+            drawLine(
+                color = LiquidColors.ink(alpha = 0.92f),
+                start = center,
+                end = Offset(
+                    center.x + (cos(minRad) * radius * 0.72f).toFloat(),
+                    center.y + (sin(minRad) * radius * 0.72f).toFloat()
+                ),
+                strokeWidth = 2.2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Second hand
+            val secRad = (sec * 6.0 - 90.0) * PI / 180.0
+            drawLine(
+                color = accentColor,
+                start = Offset(
+                    center.x - (cos(secRad) * radius * 0.14f).toFloat(),
+                    center.y - (sin(secRad) * radius * 0.14f).toFloat()
+                ),
+                end = Offset(
+                    center.x + (cos(secRad) * radius * 0.78f).toFloat(),
+                    center.y + (sin(secRad) * radius * 0.78f).toFloat()
+                ),
+                strokeWidth = 1.3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Center pivot cap
+            drawCircle(color = accentColor, radius = 3.6.dp.toPx(), center = center)
+            drawCircle(color = Color(0xFF101520), radius = 1.5.dp.toPx(), center = center)
+        }
+
+        // Day-of-month badge at 6 o'clock
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 18.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(LiquidColors.ink(alpha = 0.16f))
+                .border(0.6.dp, LiquidColors.inkLine(alpha = 0.34f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 5.dp, vertical = 1.dp)
+        ) {
+            Text(
+                text = todayDay,
+                color = LiquidColors.Ink,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PhotoFrameWidget(
+    photoFiles: List<String>,
+    autoRotate: Boolean,
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onPickPhotos: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var currentIndex by remember(photoFiles.size) { mutableIntStateOf(0) }
+
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(photoFiles.size, autoRotate, isLiveActive, owner) {
+        if (autoRotate && photoFiles.size > 1 && isLiveActive) owner.whileOnTop {
+            while (true) {
+                delay(45_000L)
+                currentIndex = (currentIndex + 1) % photoFiles.size
+            }
+        }
+    }
+
+    val safeIndex = if (photoFiles.isNotEmpty()) currentIndex.coerceIn(0, photoFiles.lastIndex) else 0
+    val activeFile = photoFiles.getOrNull(safeIndex)
+    var loadedBitmap by remember(activeFile) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(activeFile) {
+        loadedBitmap = activeFile?.let { PhotoWidgetHub.loadPhoto(context, it) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!isEditMode) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            if (photoFiles.isEmpty()) {
+                                onPickPhotos()
+                            } else if (photoFiles.size > 1) {
+                                currentIndex = (safeIndex + 1) % photoFiles.size
+                            } else {
+                                onPickPhotos()
+                            }
+                        },
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        if (loadedBitmap != null) {
+            Image(
+                bitmap = loadedBitmap!!,
+                contentDescription = "Zdjęcie w widżecie",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Subtle bottom vignette for glass controls legibility
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f))
+                        )
+                    )
+            )
+            if (!isEditMode) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                ) {
+                    if (photoFiles.size > 1) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.46f))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(50))
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "${safeIndex + 1}/${photoFiles.size}",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.48f), CircleShape)
+                            .clickable { onPickPhotos() }
+                    ) {
+                        LiquidIcon(LiquidIconKind.PLUS, size = 11.dp, tint = Color.White)
+                    }
+                }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(LiquidColors.ink(alpha = 0.14f))
+                        .border(0.9.dp, LiquidColors.inkLine(alpha = 0.40f), CircleShape)
+                ) {
+                    LiquidIcon(LiquidIconKind.PLUS, size = 18.dp, tint = LiquidColors.Ink)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Ramka Zdjęć",
+                    color = LiquidColors.Ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Dotknij, aby wybrać zdjęcia",
+                    color = LiquidColors.ink(alpha = 0.66f),
+                    fontSize = 10.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+/** Zdjęcia zajmują całą kartę. */
+private val NoPadding = PaddingValues(0.dp)

@@ -1,0 +1,12 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+
+# Klucz podpisu — CI dekoduje go z sekretu, nigdy nie commitujemy
+*.jks
+*.keystore

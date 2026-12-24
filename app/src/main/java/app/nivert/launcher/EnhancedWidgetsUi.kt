@@ -1,0 +1,711 @@
+package app.nivert.launcher
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Locale
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AtAGlanceSlimWidget(
+    weather: WeatherData?,
+    events: List<CalendarEventItem>,
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onRefreshWeather: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(isLiveActive) {
+        today = LocalDate.now()
+        while (isLiveActive) {
+            delay(60_000L)
+            today = LocalDate.now()
+        }
+    }
+    val dateLabel = remember(today) {
+        val pl = Locale.forLanguageTag("pl-PL")
+        today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", pl))
+            .replaceFirstChar { it.uppercase() }
+    }
+    val nextEvent = events.firstOrNull()
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!isEditMode) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            if (nextEvent != null) CalendarHub.openCalendarApp(context)
+                            else onRefreshWeather()
+                        },
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = dateLabel,
+                style = TextStyle(
+                    color = LiquidColors.Ink,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = GlassStyle.labelShadow
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            MarqueeText(
+                text = when {
+                    nextEvent != null -> "${nextEvent.timeLabel} • ${nextEvent.title}"
+                    weather != null -> "${weather.cityName} • ${WeatherHub.weatherInfo(weather.weatherCode).second}"
+                    else -> "Dotknij, aby odświeżyć pogodę"
+                },
+                style = TextStyle(
+                    color = LiquidColors.ink(alpha = 0.80f),
+                    fontSize = 11.5.sp,
+                    shadow = GlassStyle.labelShadow
+                )
+            )
+        }
+        if (weather != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(LiquidColors.ink(alpha = 0.14f))
+                    .border(0.75.dp, LiquidColors.inkLine(alpha = 0.30f), RoundedCornerShape(50))
+                    .clickable(enabled = !isEditMode) {
+                        WeatherAppLauncher.openWeatherApp(context, weather.cityName)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                LiquidWeatherVectorIcon(weatherCode = weather.weatherCode, size = 18.dp, tint = LiquidColors.Ink, animated = isLiveActive)
+                Text(
+                    text = "${weather.tempC}°",
+                    color = LiquidColors.Ink,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WeatherLargeWidget(
+    weather: WeatherData?,
+    isLoading: Boolean,
+    cityFallback: String,
+    isEditMode: Boolean,
+    isLiveActive: Boolean,
+    onRefresh: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val cityName = weather?.cityName ?: cityFallback
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!isEditMode) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        if (weather == null) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = if (isLoading) "Ładowanie pogody ($cityFallback)..." else "Dotknij, aby odświeżyć pogodę",
+                    color = LiquidColors.weatherInk(alpha = 0.78f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.clickable(enabled = !isEditMode) { onRefresh() }
+                )
+            }
+        } else {
+            val (_, desc) = WeatherHub.weatherInfo(weather.weatherCode)
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Text(
+                        text = weather.cityName.uppercase(),
+                        color = LiquidColors.weatherInk(alpha = 0.84f),
+                        fontSize = 11.sp,
+                        letterSpacing = 1.1.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${weather.tempC}°",
+                            style = TextStyle(
+                                color = LiquidColors.WeatherInk,
+                                fontSize = 40.sp,
+                                fontWeight = FontWeight.ExtraLight,
+                                shadow = GlassStyle.labelShadow
+                            )
+                        )
+                        Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                            Text(text = desc, color = LiquidColors.weatherInk(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(text = "↑${weather.maxC}°  ↓${weather.minC}°", color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 11.sp)
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    LiquidWeatherVectorIcon(weatherCode = weather.weatherCode, size = 34.dp, tint = LiquidColors.WeatherInk, animated = isLiveActive)
+                    if (!isEditMode) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .clickable { onRefresh() }
+                        ) {
+                            LiquidIcon(LiquidIconKind.REFRESH, size = 11.dp, tint = LiquidColors.weatherInk(alpha = 0.68f))
+                            Text("Odśwież", color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LiquidColors.weatherInk(alpha = 0.09f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text("💨 ${weather.windKmh} km/h", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                Text("💧 ${weather.humidity}%", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                if (weather.sunrise.isNotBlank()) {
+                    Text("🌅 ${weather.sunrise}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                }
+                if (weather.sunset.isNotBlank()) {
+                    Text("🌇 ${weather.sunset}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                }
+            }
+
+            val curvePts = weather.hourly.take(6)
+            if (curvePts.size >= 2) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                        val minT = curvePts.minOf { it.tempC }.toFloat()
+                        val maxT = curvePts.maxOf { it.tempC }.toFloat()
+                        val span = (maxT - minT).coerceAtLeast(3f)
+                        val padX = 14.dp.toPx()
+                        val padY = 8.dp.toPx()
+                        val usableW = (size.width - padX * 2).coerceAtLeast(1f)
+                        val usableH = (size.height - padY * 2).coerceAtLeast(1f)
+                        val stepX = usableW / (curvePts.size - 1)
+
+                        val points = curvePts.mapIndexed { idx, h ->
+                            val x = padX + idx * stepX
+                            val norm = (h.tempC - minT) / span
+                            val y = size.height - padY - norm * usableH
+                            Offset(x, y)
+                        }
+                        val path = Path().apply {
+                            moveTo(points.first().x, points.first().y)
+                            for (i in 0 until points.lastIndex) {
+                                val p0 = points[i]
+                                val p1 = points[i + 1]
+                                val midX = (p0.x + p1.x) / 2f
+                                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                            }
+                        }
+                        drawPath(
+                            path = path,
+                            brush = Brush.horizontalGradient(if (ActiveTheme.isLight && ActiveTheme.classic == null) {
+                                    listOf(LiquidColors.Accent, LiquidColors.Warning)
+                                } else {
+                                    listOf(Color(0xFF8BE2FF), Color(0xFFFFD88A))
+                                }),
+                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        points.forEach { pt ->
+                            drawCircle(LiquidColors.WeatherInk, radius = 3.dp.toPx(), center = pt)
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    ) {
+                        curvePts.forEach { h ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${h.tempC}°", color = LiquidColors.WeatherInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text(h.hourLabel.take(2) + "h", color = LiquidColors.weatherInk(alpha = 0.58f), fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (weather.daily.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+                    weather.daily.take(5).forEach { day ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = day.dayLabel,
+                                color = LiquidColors.weatherInk(alpha = 0.90f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.width(44.dp)
+                            )
+                            LiquidWeatherVectorIcon(weatherCode = day.weatherCode, size = 16.dp, tint = LiquidColors.WeatherInk, animated = false)
+                            Text(
+                                text = "${day.minC}° / ${day.maxC}°",
+                                color = LiquidColors.WeatherInk,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(66.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CalendarMonthLargeWidget(
+    events: List<CalendarEventItem>,
+    hasCalendarAccess: Boolean,
+    isEditMode: Boolean,
+    onRequestPermission: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val today by TodayDateHub.currentDate.collectAsState()
+    val ym = remember(today) { YearMonth.from(today) }
+    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val monthTitle = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("LLLL yyyy", plLocale))
+            .replaceFirstChar { it.uppercase() }
+    }
+    val firstDowOffset = ym.atDay(1).dayOfWeek.value - 1
+    val daysInMonth = ym.lengthOfMonth()
+    val eventDayNumbers = remember(events, ym) {
+        events.mapNotNull { ev ->
+            try {
+                val cal = Calendar.getInstance().apply { timeInMillis = ev.startMs }
+                if (cal.get(Calendar.YEAR) == ym.year &&
+                    cal.get(Calendar.MONTH) + 1 == ym.monthValue
+                ) {
+                    cal.get(Calendar.DAY_OF_MONTH)
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }.toSet()
+    }
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!isEditMode) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            if (hasCalendarAccess) CalendarHub.openCalendarApp(context)
+                            else onRequestPermission()
+                        },
+                        onLongClick = onLongClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = monthTitle,
+                color = LiquidColors.Ink,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = if (hasCalendarAccess) "${events.size} nadch." else "Włącz kalendarz",
+                color = LiquidColors.AccentLight,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd").forEach { wd ->
+                Text(
+                    text = wd,
+                    color = LiquidColors.ink(alpha = 0.78f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        val totalCells = ((firstDowOffset + daysInMonth + 6) / 7) * 7
+        val rowsCount = (totalCells / 7).coerceIn(4, 6)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+            for (r in 0 until rowsCount) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    for (c in 0 until 7) {
+                        val dayNum = r * 7 + c - firstDowOffset + 1
+                        val inMonth = dayNum in 1..daysInMonth
+                        val isToday = inMonth && dayNum == today.dayOfMonth
+                        val hasEv = inMonth && dayNum in eventDayNumbers
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isToday) LiquidColors.Accent else Color.Transparent)
+                            ) {
+                                if (inMonth) {
+                                    Text(
+                                        text = dayNum.toString(),
+                                        color = if (isToday) LiquidColors.OnAccent else LiquidColors.ink(alpha = 0.90f),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(3.5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (hasEv) Color(0xFFFFB86B) else Color.Transparent)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(LiquidColors.ink(alpha = 0.08f))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            if (events.isEmpty()) {
+                Text(
+                    text = if (hasCalendarAccess) "Brak nadchodzących wydarzeń" else "Dotknij, aby połączyć Kalendarz",
+                    color = LiquidColors.ink(alpha = 0.65f),
+                    fontSize = 10.5.sp,
+                    maxLines = 1
+                )
+            } else {
+                events.take(2).forEach { ev ->
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        MarqueeText(
+                            text = "• ${ev.title}",
+                            color = LiquidColors.Ink,
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                        )
+                        Text(
+                            text = ev.timeLabel,
+                            color = LiquidColors.ink(alpha = 0.68f),
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TimerWideWidget(
+    isEditMode: Boolean
+) {
+    val context = LocalContext.current
+    val timer by TimerHub.state.collectAsState()
+
+    val rawProgress = when (timer.mode) {
+        TimerMode.STOPWATCH -> ((timer.elapsedSeconds % 60).toFloat() / 60f)
+        else -> if (timer.totalSeconds > 0) {
+            (timer.remainingSeconds.toFloat() / timer.totalSeconds.toFloat()).coerceIn(0f, 1f)
+        } else 0f
+    }
+    val progress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 240),
+        label = "timerWideRing"
+    )
+    val displaySec = if (timer.mode == TimerMode.STOPWATCH) timer.elapsedSeconds else timer.remainingSeconds
+    val timeFormatted = String.format(Locale.US, "%02d:%02d", displaySec / 60, displaySec % 60)
+
+    val ringAccent = when {
+        timer.isFinished -> LiquidColors.Danger
+        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> LiquidColors.Success
+        timer.mode == TimerMode.POMODORO -> LiquidColors.adapt(Color(0xFFFF9B7A), LiquidColors.LightWarning)
+        timer.mode == TimerMode.STOPWATCH -> LiquidColors.Accent
+        else -> LiquidColors.Ink
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxHeight()
+                .aspectRatio(1f)
+                .padding(2.dp)
+                .clickable(enabled = !isEditMode) { TimerHub.toggleStartPause(context) }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 6.dp.toPx()
+                drawArc(
+                    color = LiquidColors.ink(alpha = 0.16f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = ringAccent.copy(alpha = if (timer.isRunning) 0.98f else 0.78f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = timeFormatted,
+                    color = LiquidColors.Ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Light
+                )
+                Text(
+                    text = when {
+                        timer.isFinished -> "KONIEC"
+                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> "PRZERWA"
+                        timer.mode == TimerMode.POMODORO -> "PRACA #${timer.pomodoroSessions + 1}"
+                        timer.isRunning -> "⏸ pauza"
+                        else -> "▶ start"
+                    },
+                    color = ringAccent.copy(alpha = 0.88f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.weight(1f).fillMaxHeight()
+        ) {
+            if (ActiveTheme.isFlat) {
+                TimerModeChips(current = timer.mode, isEditMode = isEditMode, drop = null)
+            } else {
+                GlassDropGroup(
+                    count = TimerMode.entries.size,
+                    selected = timer.mode.ordinal,
+                    onSelect = { TimerHub.setMode(TimerMode.entries[it]) },
+                    style = DropStyle(
+                        fill = LiquidColors.ink(alpha = 0.24f),
+                        rim = LiquidColors.inkLine(alpha = 0.85f),
+                        corner = 10.dp
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isEditMode
+                ) {
+                    TimerModeChips(current = timer.mode, isEditMode = isEditMode, drop = this)
+                }
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ringAccent.copy(alpha = if (timer.isRunning) 0.28f else 0.18f))
+                    .border(0.9.dp, ringAccent.copy(alpha = 0.62f), RoundedCornerShape(14.dp))
+                    .clickable(enabled = !isEditMode) { TimerHub.toggleStartPause(context) }
+                    .padding(vertical = 7.dp)
+            ) {
+                Text(
+                    text = if (timer.isRunning) "⏸ Pauza" else "▶ Start",
+                    color = LiquidColors.Ink,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                when (timer.mode) {
+                    TimerMode.TIMER -> {
+                        TimerWideChip("+1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(60) }
+                        TimerWideChip("+5m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(300) }
+                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.75f)) { TimerHub.reset() }
+                    }
+                    TimerMode.STOPWATCH -> {
+                        TimerWideChip("↺ Wyzeruj stoper", !isEditMode, Modifier.weight(1f)) { TimerHub.reset() }
+                    }
+                    TimerMode.POMODORO -> {
+                        TimerWideChip(
+                            if (timer.pomodoroIsBreak) "→ Praca 25m" else "→ Przerwa 5m",
+                            !isEditMode,
+                            Modifier.weight(1.3f)
+                        ) { TimerHub.togglePomodoroPhase() }
+                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.6f)) { TimerHub.reset() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerWideChip(
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(LiquidColors.ink(alpha = 0.13f))
+            .border(0.7.dp, LiquidColors.inkLine(alpha = 0.32f), RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(vertical = 5.dp, horizontal = 4.dp)
+    ) {
+        Text(
+            text = label,
+            color = LiquidColors.Ink,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Minutnik, stoper i pomodoro. Z [drop] zaznaczenie rysuje kropla, bez niego same przyciski. */
+@Composable
+private fun TimerModeChips(current: TimerMode, isEditMode: Boolean, drop: GlassDropScope?) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        TimerMode.entries.forEachIndexed { index, mode ->
+            val sel = drop == null && current == mode
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (drop != null) with(drop) { Modifier.dropItem(index) } else Modifier)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (sel) LiquidColors.ink(alpha = 0.24f) else LiquidColors.ink(alpha = 0.08f))
+                    .border(
+                        width = if (sel) 1.dp else 0.6.dp,
+                        color = if (sel) LiquidColors.inkLine(alpha = 0.75f) else LiquidColors.inkLine(alpha = 0.22f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .clickable(enabled = !isEditMode) { TimerHub.setMode(mode) }
+                    .padding(vertical = 5.dp)
+            ) {
+                Text(
+                    text = mode.label,
+                    color = LiquidColors.Ink,
+                    fontSize = 9.5.sp,
+                    fontWeight = if (drop != null) FontWeight.Medium else if (sel) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}

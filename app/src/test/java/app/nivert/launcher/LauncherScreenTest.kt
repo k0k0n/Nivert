@@ -1,0 +1,436 @@
+package app.nivert.launcher
+
+import android.Manifest
+import android.app.Application
+import android.content.ComponentName
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Looper
+import android.provider.ContactsContract
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowToast
+import java.time.Duration
+
+/**
+ * Cały launcher na zwykłej JVM: prawdziwa aktywność, aplikacje podane przez system i układ wczytany z zapisu.
+ * Testy pojedynczych reguł nie widzą, jak części ekranu działają razem, np. że ukryta wyszukiwarka woła klawiaturę.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w393dp-h851dp-xhdpi")
+class LauncherScreenTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private lateinit var launcher: ActivityController<MainActivity>
+    private val context get() = ApplicationProvider.getApplicationContext<Application>()
+
+    @Before fun start() {
+        // Bez sieci: pogoda i sprawdzanie aktualizacji nie mogą zmieniać wyniku.
+        System.setProperty("https.proxyHost", "127.0.0.1")
+        System.setProperty("https.proxyPort", "9")
+        rule.mainClock.autoAdvance = false
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
+        repeat(12) { install("app.$it", "Apka $it") }
+        fun app(i: Int, col: Int, row: Int, page: Int = 0) =
+            HomeItem(id = "i$i", page = page, col = col, row = row, packageName = "app.$i")
+        val items = listOf(
+            HomeItem(id = "w", page = 0, col = 0, row = 0, widgetType = WidgetType.NOTES_SMALL),
+            app(0, 0, 4),
+            app(1, 1, 4),
+            HomeItem(id = "f", page = 0, col = 2, row = 4, label = "Teczka", folderPackages = listOf("app.2", "app.3")),
+            app(4, 0, 0, page = 1)
+        )
+        // Zapis idzie w tle i mógł tam jeszcze czekać układ z poprzedniego testu, więc czekamy na swój.
+        val mark = ++layouts
+        val storage = firstApp ?: context.also { firstApp = it }
+        TileStorage.saveState(storage, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
+        while (TileStorage.loadState(storage)?.stepGoal != mark) Thread.sleep(5)
+        launcher = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true)
+        repeat(100) { if ("Apka 0" !in shown()) pass(100) } // Aplikacje wczytują się w tle.
+        pass(1_500)
+    }
+
+    @After fun stop() {
+        launcher.pause().stop().destroy()
+        System.clearProperty("https.proxyHost")
+        System.clearProperty("https.proxyPort")
+    }
+
+    @Test fun keyboardComesOnlyWithSearch() {
+        pass(4_000) // W tej ciszy launcher przygotowuje ukrytą kopię wyszukiwarki.
+        assertTrue("jest pole wyszukiwarki", count(hasSetTextAction()) > 0)
+        repeat(2) { round ->
+            assertFalse("klawiatura na pulpicie ($round)", keyboardVisible())
+            assertEquals("fokus na pulpicie ($round)", 0, count(isFocused()))
+            swipe(EMPTY, EMPTY.copy(y = 150f), 16)
+            assertTrue("klawiatura w wyszukiwarce ($round)", keyboardVisible())
+            assertShown("Anuluj")
+            back()
+            assertHidden("Anuluj")
+            pass(3_000)
+        }
+        assertFalse(keyboardVisible())
+    }
+
+    @Test fun searchFindsAndLaunchesApp() {
+        tap("Szukaj")
+        rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Apka 11")
+        pass(1_500)
+        assertShown("Apka 11") // Najlepszy wynik jest na górze listy, a nie przewinięty ponad nią.
+        tap("Apka 11")
+        assertEquals("app.11", launched())
+    }
+
+    /** „Pulpit” to też słowo z polecenia „Ustawienia Nivert” i nazwisko w kontaktach. */
+    @Test fun searchPutsAppsFirst() {
+        install("app.remote", "Pulpit zdalny")
+        context.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:app.remote")))
+        pass(3_000)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, OneContact("Jan Pulpitowski"))
+        tap("Szukaj")
+        rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("pulpit")
+        repeat(100) { if ("Jan Pulpitowski" !in shown()) pass(100) } // Kontakty czyta wątek w tle.
+        pass(500)
+        val (app, command, contact) = listOf("Pulpit zdalny", "Ustawienia Nivert", "Jan Pulpitowski").map { place(it).y }
+        assertTrue("aplikacja $app, polecenie $command, kontakt $contact", app < command && command < contact)
+    }
+
+    @Test fun iconLaunchesApp() {
+        tap("Apka 1")
+        assertEquals("app.1", launched())
+    }
+
+    @Test fun pagesAndHomeButton() {
+        assertShown("Apka 0", "Teczka", "Apka 5")
+        swipe(LEFT, RIGHT)
+        assertShown("TRYB PULPITU")
+        home()
+        assertShown("Apka 0")
+        swipe(RIGHT, LEFT)
+        assertShown("Apka 4", "Apka 5")
+        swipe(RIGHT, LEFT)
+        assertShown("Biblioteka aplikacji", "Ostatnio dodane")
+        home()
+        assertShown("Apka 0")
+    }
+
+    @Test fun holdMenuAndItsWindows() {
+        hold("Apka 0")
+        assertShown("Odinstaluj aplikację", "Przypnij do Docka")
+        tap("Edytuj nazwę i ikonę")
+        assertHidden("Odinstaluj aplikację")
+        assertShown("Zapisz zmiany")
+        home()
+        assertHidden("Zapisz zmiany")
+
+        hold("Apka 0")
+        tap("Usuń z ekranu głównego")
+        assertHidden("Apka 0")
+        assertShown("Apka 1")
+    }
+
+    /** Menu nie może zmieniać treści w trakcie ruchu, bo cała karta przeskakuje. */
+    @Test fun holdMenuKeepsItsContentWhileMoving() {
+        val owner = object : ContextWrapper(context) { override fun getPackageName() = "app.0" }
+        val shortcut = ShortcutInfo.Builder(owner, "skrot").setShortLabel("Nowa karta").setIntent(Intent(Intent.ACTION_VIEW)).build()
+        shadowOf(launcher.get().getSystemService(LauncherApps::class.java)).run {
+            setHasShortcutHostPermission(true)
+            addDynamicShortcut(shortcut)
+        }
+        val heights = mutableSetOf<Int>()
+        fun watch(frames: Int): Int = (1..frames).count {
+            Thread.sleep(3)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            Snapshot.sendApplyNotifications()
+            rule.mainClock.advanceTimeByFrame()
+            val open = "Przypnij do Docka" in shown()
+            if (open) {
+                assertShown("Nowa karta")
+                heights += place("Przypnij do Docka").y.toInt()
+            }
+            open
+        }
+        val at = place("Apka 0")
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        screen.performTouchInput { longClick(at, 600) }
+        assertTrue("menu się otworzyło", watch(60) > 0)
+        assertTrue("pierwsze menu wypływa z ikony: $heights", heights.size > 5)
+        launcher.get().onBackPressedDispatcher.onBackPressed()
+        assertTrue("menu się zamyka na oczach", watch(40) in 3..30)
+
+        // Usunięta ikona też nie zabiera menu jego treści.
+        hold("Apka 0")
+        val remove = place("Usuń z ekranu głównego")
+        screen.performTouchInput { down(remove) }
+        screen.performTouchInput { up() }
+        assertTrue("menu usuniętej ikony zamyka się na oczach", watch(5) in 3..5)
+        // Drugie stuknięcie w zamykane menu nie może przywrócić układu sprzed pierwszego.
+        val pin = place("Przypnij do Docka")
+        screen.performTouchInput { down(pin) }
+        screen.performTouchInput { up() }
+        pass(1_500)
+        assertHidden("Przypnij do Docka")
+        assertHidden("Apka 0")
+    }
+
+    @Test fun messagesStayInTheLauncher() {
+        LiquidToast.show(context, "Pierwszy komunikat")
+        pass(500)
+        assertShown("Pierwszy komunikat")
+        LiquidToast.show(context, "Drugi komunikat")
+        pass(500)
+        assertHidden("Pierwszy komunikat")
+        assertShown("Drugi komunikat")
+        pass(3_500)
+        assertHidden("Drugi komunikat")
+        assertNull("Android nie pokazuje drugiego", ShadowToast.getLatestToast())
+
+        LiquidToast.show(context, "Zaraz inny ekran")
+        launcher.pause()
+        pass(500)
+        assertEquals("Zaraz inny ekran", ShadowToast.getTextOfLatestToast())
+        LiquidToast.show(context, "Poza launcherem")
+        assertEquals("Poza launcherem", ShadowToast.getTextOfLatestToast())
+        launcher.resume()
+        pass(500)
+        assertHidden("Zaraz inny ekran")
+    }
+
+    @Test fun folderChecklistAndCategory() {
+        tap("Teczka")
+        assertShown("Apka 2", "Apka 3")
+        back()
+        tap("Checklista")
+        assertShown("Checklista i Notatki")
+        home()
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Inne")
+        assertShown("12 aplikacji • przytrzymaj i przesuń albo puść")
+        hold("Apka 7")
+        tap("Przenieś do kategorii")
+        val sheet = setOf("Przenieś do kategorii", "Apka 7", "Kategoria systemowa: Inne")
+        assertShown(*sheet.toTypedArray())
+        val category = place("Inne")
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        screen.performTouchInput { down(category) }
+        screen.performTouchInput { up() }
+        val closing = (1..20).count {
+            Thread.sleep(3)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            Snapshot.sendApplyNotifications()
+            rule.mainClock.advanceTimeByFrame()
+            val open = "Przenieś do kategorii" in shown()
+            if (open) assertShown(*sheet.toTypedArray())
+            open
+        }
+        assertTrue("arkusz znika na oczach: $closing", closing in 3..18)
+        pass(1_000)
+        assertShown("Biblioteka aplikacji")
+        tap("Ustawienia Nivert")
+        assertShown("Aktualizacje i co nowego", "Profile skupienia")
+        home()
+        assertShown("Apka 0")
+    }
+
+    @Test fun homeMenusOpenTheirWindows() {
+        hold("Szukaj")
+        assertShown("Strona 1 z 2")
+        tap("Przegląd stron")
+        assertHidden("Strona 1 z 2")
+        assertShown("Strony ekranu głównego", "Nowa strona")
+        home()
+
+        hold("Teczka")
+        assertShown("Folder • 2 aplikacji", "Rozwiąż folder")
+        tap("Edytuj folder")
+        assertShown("Tryb Cover Folder")
+        home()
+
+        hold("Checklista")
+        assertShown("Zmień rozmiar (2×2)", "Usuń widżet")
+        tap("Edytuj widżet")
+        assertShown("Tryb bezramkowy")
+        home()
+
+        hold("Apka 5")
+        assertShown("Zamień w folder w Docku")
+        tap("Wyjmij z Docka na pulpit")
+        assertTrue("ikona wyszła z docka", place("Apka 5").y < place("Apka 6").y - 100f)
+    }
+
+    /** Profil „Praca” pokazuje tylko pierwszą stronę, a przegląd wszystkie, więc numery muszą dotyczyć układu. */
+    @Test fun focusProfileDoesNotMixUpPages() {
+        swipe(LEFT, RIGHT)
+        tap("Praca")
+        home()
+        hold("Szukaj")
+        assertShown("Strona 1 z 1")
+        tap("Przegląd stron")
+        tap("Usuń stronę 2")
+        tap("Gotowe")
+        assertShown("Apka 0", "Teczka")
+
+        hold("Szukaj")
+        tap("Przegląd stron")
+        tap("Nowa strona") // Też schowana przez profil, więc zostajemy na pulpicie, a nie w Bibliotece.
+        assertShown("Apka 0")
+        assertHidden("Biblioteka aplikacji")
+    }
+
+    @Test fun editModeWindows() {
+        editMode()
+        tap("Apka 1")
+        assertShown("Utwórz nowy folder", "Dodaj do: Teczka")
+        tap("Strona 2 →")
+        assertHidden("Apka 0")
+        assertShown("Apka 1", "Apka 4")
+        home()
+        assertHidden("Apka 1")
+
+        editMode()
+        tap("Widżet")
+        assertShown("Dodaj widżet")
+        tap("Zegar analogowy")
+        assertHidden("Dodaj widżet")
+        assertEquals("rozmiary widżetów", 2, nodesOnScreen().count { "2×2" in texts(it) })
+        tap("Gotowe")
+        assertHidden("Gotowe")
+    }
+
+    private fun install(pkg: String, label: String) {
+        val activity = ComponentName(pkg, "$pkg.Main")
+        shadowOf(context.packageManager).run {
+            addOrUpdateActivity(ActivityInfo().apply {
+                packageName = pkg
+                name = activity.className
+                nonLocalizedLabel = label
+                exported = true
+                applicationInfo = ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label }
+            })
+            addIntentFilterForActivity(activity, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+    }
+
+    /** Czas launchera i jego praca w tle posuwają się razem, bez czekania na zegar komputera. */
+    private fun pass(ms: Long) = repeat((ms / 100).toInt()) {
+        Thread.sleep(3)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        Snapshot.sendApplyNotifications() // W aplikacji robi to wątek główny, ale tylko w pierwszym teście.
+        rule.mainClock.advanceTimeBy(100)
+    }
+
+    private fun texts(node: SemanticsNode): List<String> =
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+
+    private fun nodesOnScreen(): List<SemanticsNode> =
+        rule.onAllNodes(SemanticsMatcher("ma napis") { texts(it).isNotEmpty() }, useUnmergedTree = true)
+            .fetchSemanticsNodes(false)
+            .filter { it.layoutInfo.isPlaced && it.boundsInRoot.width > 0f && it.boundsInRoot.center.x in 0f..WIDTH }
+
+    private fun shown(): Set<String> = nodesOnScreen().flatMap(::texts).toSet()
+    private fun assertShown(vararg expected: String) = shown().let { all ->
+        expected.forEach { assertTrue("Brakuje „$it”, na ekranie: $all", it in all) }
+    }
+    private fun assertHidden(text: String) = assertFalse("Dalej widać „$text”", text in shown())
+
+    /** Ostatni pasujący napis leży na wierzchu. */
+    private fun place(text: String): Offset = nodesOnScreen().lastOrNull { text in texts(it) }?.boundsInRoot?.center
+        ?: throw AssertionError("Nie ma „$text”, na ekranie: ${shown()}")
+
+    private fun tap(text: String) = place(text).let { swipe(it, it, 3) }
+    private fun hold(text: String) {
+        val at = place(text)
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { longClick(at, 900) }
+        pass(1_000)
+    }
+    /** Palec klatka po klatce, jak na ekranie. */
+    private fun swipe(from: Offset, to: Offset, frames: Int = 8) {
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        screen.performTouchInput { down(from) }
+        for (i in 1..frames) {
+            screen.performTouchInput { moveTo(from + (to - from) * (i / frames.toFloat())) }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        screen.performTouchInput { up() }
+        pass(1_500)
+    }
+    /** Przytrzymanie pustego miejsca. */
+    private fun editMode() {
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { longClick(EMPTY, 900) }
+        pass(1_000)
+        assertShown("Gotowe")
+    }
+    private fun back() {
+        launcher.get().onBackPressedDispatcher.onBackPressed()
+        pass(1_000)
+    }
+    private fun home() {
+        launcher.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        pass(1_500)
+    }
+    private fun count(what: SemanticsMatcher) = rule.onAllNodes(what, useUnmergedTree = true).fetchSemanticsNodes(false).size
+    private fun keyboardVisible() = shadowOf(launcher.get().getSystemService(InputMethodManager::class.java)).isSoftInputVisible
+    private fun launched(): String? = shadowOf(context).nextStartedActivity?.let { it.component?.packageName ?: it.`package` }
+
+    private class OneContact(val name: String) : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor =
+            MatrixCursor(columns).apply { addRow(arrayOf("1", name, "600100200")) }
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
+    }
+
+    private companion object {
+        var layouts = 10_000
+
+        /** ViewModel w całej serii testów dostaje aplikację z pierwszego z nich, więc stamtąd czyta układ. */
+        var firstApp: Application? = null
+        const val WIDTH = 786f
+        val EMPTY = Offset(600f, 800f)
+        val LEFT = Offset(100f, 1_260f)
+        val RIGHT = Offset(700f, 1_260f)
+    }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nivert" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Nivert.Home</item>
+    </style>
+
+    <!-- Domyślny powrót na pulpit u części producentów pokazuje przez chwilę samą tapetę. -->
+    <style name="Animation.Nivert.Home" parent="@android:style/Animation.Activity">
+        <item name="android:wallpaperOpenEnterAnimation">@anim/home_enter</item>
+        <item name="android:wallpaperOpenExitAnimation">@anim/app_exit_to_home</item>
+    </style>
+</resources>

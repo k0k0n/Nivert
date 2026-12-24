@@ -1,0 +1,121 @@
+name: Build Nivert APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Dwa szybkie pushe nie publikują równolegle tego samego wydania — drugi czeka na pierwszy.
+concurrency:
+  group: nivert-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Wersja Gradle pochodzi z gradle/wrapper/gradle-wrapper.properties;
+      # setup-gradle sprawdza też sumę kontrolną gradle-wrapper.jar.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # Android 15 dla testu całego pulpitu (LauncherScreenTest): raz pobrany zostaje na kolejne buildy.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.18.1-sdk35
+
+      # Bramka 1: testy jednostkowe JVM.
+      - name: Unit tests
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: Upload test report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nivert-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      # Bramka 2: Android Lint (weryfikuje nowe błędy powyżej app/lint-baseline.xml).
+      - name: Android Lint
+        run: ./gradlew lintRelease --no-daemon
+
+      - name: Upload lint report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nivert-lint-report
+          path: |
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
+          if-no-files-found: ignore
+
+      - name: Decode Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "BLAD: Brak sekretu KEYSTORE_BASE64!"
+            exit 1
+          fi
+          mkdir -p app
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > app/release.jks
+
+      - name: Assemble Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nivert-release-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish GitHub Release for OTA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]//g')
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="v${VERSION_NAME}-b${VERSION_CODE}"
+          APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          cp "$APK_SRC" Nivert.apk
+
+          # Ta sama wersja nie może dostać drugiego, innego APK: telefony, które już ją mają,
+          # i tak by go nie pobrały, a w obiegu byłyby dwa różne pliki pod jednym numerem.
+          # Push bez podbicia wersji (README, CI, porządki) przechodzi na zielono, ale bez wydania.
+          # Jeśli zmieniła się aplikacja, a wydania brak — podbij versionCode/versionName.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::warning::Wydanie $TAG już istnieje — pomijam publikację OTA. Jeśli ten push zmienia aplikację, podbij versionCode (i versionName) w app/build.gradle.kts. APK z tego builda jest w artefaktach."
+            exit 0
+          fi
+
+          # Opis wydania = numer wersji (czyta go aplikacja) + lista zmian z res/raw/changelog.md
+          # (ten sam plik pokazuje ekran „Co nowego” po aktualizacji).
+          {
+            echo "versionName: ${VERSION_NAME}, versionCode: ${VERSION_CODE}"
+            if [ -f app/src/main/res/raw/changelog.md ]; then
+              echo
+              cat app/src/main/res/raw/changelog.md
+            fi
+          } > release-notes.md
+
+          gh release create "$TAG" Nivert.apk \
+            --title "Nivert v${VERSION_NAME} (build ${VERSION_CODE})" \
+            --notes-file release-notes.md \
+            --latest

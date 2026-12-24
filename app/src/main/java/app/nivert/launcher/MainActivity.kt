@@ -1,0 +1,146 @@
+package app.nivert.launcher
+
+import android.app.ActivityOptions
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.mutableIntStateOf
+
+class MainActivity : ComponentActivity() {
+    private val launcherViewModel: LauncherViewModel by viewModels()
+    private val homePressTrigger = mutableIntStateOf(0)
+    private val returnFromAppTrigger = mutableIntStateOf(0)
+    private val runUpdateTrigger = mutableIntStateOf(0)
+    private val windowFocusTrigger = mutableIntStateOf(0)
+    private val homeEntrance = HomeEntrance()
+    private var leftToExternalApp: Boolean = false
+    /** Aktualizacje obcych widżetów przychodzą paczką; czekają, aż pulpit narysuje się po powrocie. */
+    private val startWidgetUpdates = Runnable { NativeWidgetHostManager.startListening(this) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        NativeWidgetHostManager.ensureHost(this)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
+
+        if (intent?.getBooleanExtra(OtaHub.EXTRA_RUN_UPDATE, false) == true) {
+            runUpdateTrigger.intValue += 1
+        }
+
+        setContent {
+            StartScreen(
+                homePressTrigger = homePressTrigger,
+                returnFromAppTrigger = returnFromAppTrigger,
+                runUpdateTrigger = runUpdateTrigger.intValue,
+                windowFocusTrigger = windowFocusTrigger,
+                homeEntrance = homeEntrance,
+                launcherViewModel = launcherViewModel,
+                onLaunchApp = { packageName ->
+                    launchPackage(packageName)
+                }
+            )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (leftToExternalApp) {
+            homeEntrance.onReturn()
+            window.decorView.postDelayed(startWidgetUpdates, AFTER_RETURN_MS)
+        } else {
+            startWidgetUpdates.run()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (leftToExternalApp) {
+            leftToExternalApp = false
+            returnFromAppTrigger.intValue += 1
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            windowFocusTrigger.intValue += 1
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        launcherViewModel.flushPendingSave()
+        leftToExternalApp = true
+        homeEntrance.onLeave()
+        window.decorView.removeCallbacks(startWidgetUpdates)
+        NativeWidgetHostManager.stopListening()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (NativeWidgetHostManager.handleActivityResult(requestCode, resultCode)) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Od razu, bo system już zwija aplikację i czeka na miejsce, w którym ma wylądować.
+        GestureNavContract.reply(intent) { packageName ->
+            val decor = window.decorView
+            AppReturnTargets.find(packageName, decor.width.toFloat(), decor.height.toFloat())
+        }
+        setIntent(intent)
+        if (intent.getBooleanExtra(OtaHub.EXTRA_RUN_UPDATE, false)) {
+            runUpdateTrigger.intValue += 1
+        } else {
+            homePressTrigger.intValue += 1
+        }
+    }
+
+    /** Wszystko, co otwieramy z pulpitu, także z widżetów, pojawia się tak samo. */
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        super.startActivity(intent, options ?: fadeIn())
+    }
+
+    /**
+     * Aplikacja przenika się z pulpitem i nie rośnie. Własnych plików animacji system przy zmianie aplikacji nie przyjmuje,
+     * a „powiększanie” od pełnego ekranu do pełnego ekranu zostawia z jego animacji samo przenikanie.
+     */
+    private fun fadeIn(): Bundle? {
+        val decor = window?.decorView?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+        return ActivityOptions.makeScaleUpAnimation(decor, 0, 0, decor.width, decor.height).toBundle()
+    }
+
+    private fun launchPackage(packageName: String) {
+        try {
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launchIntent)
+            } else {
+                LiquidToast.show(this, "Nie można uruchomić aplikacji", Toast.LENGTH_SHORT)
+            }
+        } catch (_: Exception) {
+            try {
+                val fallback = packageManager.getLaunchIntentForPackage(packageName)
+                if (fallback != null) {
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(fallback)
+                }
+            } catch (_: Exception) {
+                LiquidToast.show(this, "Błąd uruchamiania aplikacji", Toast.LENGTH_SHORT)
+            }
+        }
+    }
+}

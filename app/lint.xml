@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Prywatny launcher po polsku: wyciszamy hałas nieistotny dla tego projektu,
+         zostawiając realne błędy (NewApi, MissingPermission, wycieki, Recycle, CommitPrefEdits). -->
+    <issue id="MissingTranslation" severity="ignore" />
+    <issue id="ExtraTranslation" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+    <issue id="ObsoleteSdkInt" severity="warning" />
+</lint>

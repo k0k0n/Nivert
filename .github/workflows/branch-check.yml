@@ -1,0 +1,69 @@
+name: Branch check (bez wydania)
+
+# Kompilacja, testy i lint dla gałęzi roboczych oraz pull requestów do main.
+# Nic nie publikuje: wydanie OTA robi wyłącznie build.yml po pushu na main.
+on:
+  push:
+    branches: [ 'praca/**' ]
+    # Sprawdzian na emulatorach ma własny workflow i nie zmienia aplikacji.
+    paths-ignore:
+      - '.github/workflows/device-check.yml'
+      - 'tools/device-check/**'
+      - '.github/workflows/gesture-check.yml'
+      - 'tools/gesture-check/**'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Nowy push na tę samą gałąź anuluje poprzednie, nieaktualne sprawdzenie.
+concurrency:
+  group: branch-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # Android 15 dla testu całego pulpitu (LauncherScreenTest): raz pobrany zostaje na kolejne buildy.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.18.1-sdk35
+
+      # Testy jednostkowe kompilują też cały kod release (Kotlin + Compose).
+      - name: Unit tests
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: Upload test report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nivert-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Android Lint
+        run: ./gradlew lintRelease --no-daemon
+
+      - name: Upload lint report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nivert-lint-report
+          path: |
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
+          if-no-files-found: ignore

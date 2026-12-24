@@ -1,0 +1,11 @@
+# Nivert Baseline Profile (Android ART HRF)
+# Kompilowany automatycznie przez AGP (compileReleaseArtProfile) do assets/dexopt/baseline.prof
+# i instalowany na urządzeniu przez androidx.profileinstaller (również dla APK z OTA / sideload).
+# W połączeniu z wbudowanymi profilami Jetpack Compose przyspiesza start i pierwsze przewijania.
+
+# Klasy inicjalizowane przy starcie i na ekranie głównym
+Lapp/nivert/launcher/**;
+
+# Cały launcher kompilowany z góry. Lista pojedynczych plików starzała się z każdą wersją:
+# motywy, wyspa, stosy i nowsze widżety działały bez kompilacji i szarpały na świeżo zainstalowanej aplikacji.
+HSPLapp/nivert/launcher/**;->**(**)**

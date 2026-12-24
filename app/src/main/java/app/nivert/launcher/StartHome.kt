@@ -1,0 +1,896 @@
+package app.nivert.launcher
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
+import kotlin.math.absoluteValue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+// Pulpit: strony, dock i pasek edycji.
+
+/** Rozmiary pulpitu: siatka i dock mają te same ikony, a rząd docka trafia w kolumny siatki. */
+internal data class HomeMetrics(
+    val sidePadding: Dp,
+    val bottomPadding: Dp,
+    val iconSize: Dp,
+    val dockSlotWidth: Dp,
+    val dockHeight: Dp,
+    val navigationBar: Dp
+)
+
+internal fun homeMetrics(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    settings: LauncherSettings,
+    navigationBar: Dp,
+    /** Motyw Paleta ma pod dockiem pasek wyszukiwania. */
+    hasSearchBar: Boolean
+): HomeMetrics {
+    val homeHorizontalPad = 16.dp
+    val homeGridSpacing = 10.dp
+    val gridColsCount = settings.gridCols.coerceIn(4, 5)
+    val iconScaleClamped = settings.iconScale.coerceIn(0.80f, 1.20f)
+    val gridAreaWidthDp = (maxWidth - homeHorizontalPad * 2).coerceAtLeast(1.dp)
+    val homeCellWDp = ((gridAreaWidthDp - homeGridSpacing * (gridColsCount - 1)) / gridColsCount).coerceAtLeast(1.dp)
+    val dockSlotWDp = ((gridAreaWidthDp - homeGridSpacing * 3) / 4).coerceAtLeast(1.dp)
+
+    val maxDockVPadDp = (11.5f * iconScaleClamped).coerceIn(8.5f, 13f).dp
+    val searchBarSpaceDp = if (hasSearchBar) {
+        MATERIAL_SEARCH_BAR_HEIGHT + MATERIAL_SEARCH_BAR_GAP
+    } else {
+        0.dp
+    }
+    val estGridHDp = (maxHeight - 8.dp - 134.dp - searchBarSpaceDp).coerceAtLeast(240.dp)
+    val estCellHDp = ((estGridHDp - homeGridSpacing * (TileGridEngine.GRID_ROWS - 1)) / TileGridEngine.GRID_ROWS).coerceAtLeast(1.dp)
+    val estIconSizeDp = minOf(
+        computeHomeIconSizeDp(homeCellWDp, estCellHDp, settings),
+        dockSlotWDp * 0.82f
+    )
+    val estDockHPadDp = ((dockSlotWDp - estIconSizeDp) / 2f).coerceAtLeast(7.dp)
+    val estDockVPadDp = minOf(estDockHPadDp, maxDockVPadDp).coerceAtLeast(7.dp)
+    val navBarBottomDp = if (settings.hideNavigationBar) {
+        0.dp
+    } else {
+        navigationBar
+    }
+    val estDockHeightDp = estIconSizeDp + estDockVPadDp * 2
+    val homeBottomPadDp = (estDockHeightDp + 44.dp + navBarBottomDp + searchBarSpaceDp)
+        .coerceAtLeast(112.dp)
+
+    val exactGridHDp = (maxHeight - 8.dp - homeBottomPadDp).coerceAtLeast(240.dp)
+    val exactCellHDp = ((exactGridHDp - homeGridSpacing * (TileGridEngine.GRID_ROWS - 1)) / TileGridEngine.GRID_ROWS).coerceAtLeast(1.dp)
+    val unifiedIconSizeDp = minOf(
+        computeHomeIconSizeDp(homeCellWDp, exactCellHDp, settings),
+        dockSlotWDp * 0.82f
+    )
+    val dockHPadDp = ((dockSlotWDp - unifiedIconSizeDp) / 2f).coerceAtLeast(7.dp)
+    val dockVPadDp = minOf(dockHPadDp, maxDockVPadDp).coerceAtLeast(7.dp)
+    val dockHeightDp = unifiedIconSizeDp + dockVPadDp * 2
+
+    return HomeMetrics(
+        sidePadding = homeHorizontalPad,
+        bottomPadding = homeBottomPadDp,
+        iconSize = unifiedIconSizeDp,
+        dockSlotWidth = dockSlotWDp,
+        dockHeight = dockHeightDp,
+        navigationBar = navBarBottomDp
+    )
+}
+
+/** Zawartość pulpitu: banery, pasek edycji, strony i dock. */
+@Composable
+internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        StartScreenTopBanners(
+            isEditMode = isEditMode,
+            activeCrash = lastCrashReport,
+            settings = settings,
+            onCopyCrash = { crashText ->
+                CrashLog.copyToClipboard(context, crashText)
+                LiquidToast.show(context, "Skopiowano raport błędu do schowka", Toast.LENGTH_SHORT)
+            },
+            onDismissCrash = {
+                CrashLog.clear(context)
+                lastCrashReport = null
+            },
+            onRunUpdate = { OtaHub.runAvailableUpdate(context) }
+        )
+
+        if (isEditMode) HomeEditBar()
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            val metrics = homeMetrics(
+                maxWidth = maxWidth,
+                maxHeight = maxHeight,
+                settings = settings,
+                navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                hasSearchBar = LocalGlassPalette.current.tonal != null
+            )
+            val swipeUpPackages = remember(state.appCustomizations) {
+                state.appCustomizations
+                    .filterValues { !it.swipeUpPackage.isNullOrBlank() }
+                    .keys
+            }
+            HomePager(metrics, swipeUpPackages, smartSuggestions)
+            HomeDock(metrics, swipeUpPackages, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+/** Uszczypnięcie dwoma palcami otwiera przegląd stron. */
+internal fun Modifier.pinchToPageOverview(stage: StartStage): Modifier = with(stage) {
+    this@pinchToPageOverview
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                var initialDistance = 0f
+                var pinchTriggered = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val changes = event.changes
+                    var pressedCount = 0
+                    var firstIdx = -1
+                    var secondIdx = -1
+                    for (idx in changes.indices) {
+                        if (changes[idx].pressed) {
+                            if (firstIdx == -1) firstIdx = idx
+                            else if (secondIdx == -1) secondIdx = idx
+                            pressedCount++
+                        }
+                    }
+                    if (pressedCount == 0) break
+
+                    if (pressedCount >= 2 && !isEditMode && !isTodayEditMode && !anyOverlayOpen) {
+                        val dist = (changes[firstIdx].position - changes[secondIdx].position).getDistance()
+                        if (initialDistance == 0f) {
+                            initialDistance = dist
+                        } else if (!pinchTriggered && initialDistance > 70f && dist < initialDistance * 0.78f) {
+                            pinchTriggered = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            // Uszczypnięcie „zmniejsza” pulpit do przeglądu stron.
+                            showPageOverview = true
+                            for (idx in changes.indices) {
+                                if (changes[idx].pressed) changes[idx].consume()
+                            }
+                        }
+                    } else {
+                        initialDistance = 0f
+                    }
+                }
+            }
+        }
+}
+
+@Composable
+private fun StartStage.HomeEditBar() {
+    // Pasek trybu edycji: bez przewijania w poziomie (wcześniej ucinał przyciski
+    // i zaokrąglenia). „Widżet” z podpisem, reszta jako okrągłe ikony, „Gotowe” po prawej.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        LiquidPillButton(
+            text = "Widżet",
+            icon = LiquidIconKind.PLUS,
+            settings = settings,
+            onClick = {
+                widgetPickerDestination = NativeWidgetDestination.HOME
+                showWidgetPicker = true
+            }
+        )
+        LiquidPillButton(
+            text = null,
+            icon = LiquidIconKind.LAYERS,
+            settings = settings,
+            onClick = { showPageOverview = true }
+        )
+        LiquidPillButton(
+            text = null,
+            icon = LiquidIconKind.SPARKLES,
+            settings = settings,
+            onClick = {
+                settingsOpenAppearance = true
+                showSettings = true
+            }
+        )
+        LiquidPillButton(
+            text = null,
+            icon = LiquidIconKind.SETTINGS,
+            settings = settings,
+            onClick = { showSettings = true }
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        LiquidPillButton(
+            text = "Gotowe",
+            settings = settings,
+            bold = true,
+            onClick = {
+                editingItemId = null
+                isEditMode = false
+            }
+        )
+    }
+}
+
+private fun StartStage.isHomeGesturesAllowed(): Boolean =
+    !isEditMode && pagerState.currentPage in 1..homePageCount
+
+// Jeden gest dla pulpitu i docka: przy ruchu w górę wyszukiwarka idzie za palcem.
+private suspend fun PointerInputScope.homeSwipes(stage: StartStage, fromDock: Boolean) = with(stage) {
+    var dragTotal = 0f
+    var handled = false
+    var pulling = false
+    val velocity = VelocityTracker()
+    fun swipeUpAction(): GestureAction = state.settings.swipeUpAction
+        .let { if (fromDock && it == GestureAction.NONE) GestureAction.SEARCH else it }
+    fun act(direction: Int) {
+        if (handled || direction == 0 || (direction > 0 && fromDock)) return
+        handled = true
+        executeGestureAction(if (direction > 0) state.settings.swipeDownAction else swipeUpAction())
+    }
+    detectSteepDrag(
+        onStart = {
+            dragTotal = 0f
+            pulling = false
+            handled = false
+            velocity.resetTracking()
+            isHomeGesturesAllowed()
+        },
+        onDrag = { change, amount ->
+            velocity.addPosition(change.uptimeMillis, change.position)
+            dragTotal += amount
+            val total = dragTotal.toDp().value
+            if (handled) {
+                // Akcja już poszła, reszta ruchu nic nie znaczy.
+            } else if (pulling || (swipeUpAction() == GestureAction.SEARCH && total < 0f)) {
+                // Wyszukiwarka idzie za palcem i decyduje dopiero po puszczeniu.
+                val progress = PullRules.searchProgress(-total)
+                if (pulling || progress > 0f) {
+                    pulling = true
+                    searchPull.dragTo(progress)
+                }
+            } else if (abs(total) > PullRules.ACTION) {
+                act(if (total > 0f) 1 else -1)
+            }
+        },
+        onEnd = {
+            val speed = velocity.calculateVelocity().y.toDp().value
+            if (pulling) {
+                if (PullRules.opensSearch(searchPull.goal, -speed)) showSearch = true
+                else searchPull.settle(open = false)
+            } else {
+                act(PullRules.flick(dragTotal.toDp().value, speed))
+            }
+        },
+        onCancel = { if (pulling) searchPull.settle(open = false) }
+    )
+}
+
+/** Widok Dzisiaj, strony pulpitu i Biblioteka. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StartStage.HomePager(
+    metrics: HomeMetrics,
+    swipeUpPackages: Set<String>,
+    smartSuggestions: List<Pair<AppInfo, SuggestionReason>>
+) {
+    val pagerFlingBehavior = rememberCalmPageFling(pagerState)
+    val widgetExtras = rememberWidgetExtras()
+    // Za ostatnią stroną system rozciągał cały ekran i ten wracał, co wyglądało jak przycięcie. Listy na stronach mają to dalej.
+    val listOverscroll = LocalOverscrollConfiguration.current
+    CompositionLocalProvider(LocalOverscrollConfiguration provides null) { HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = (homePageCount + 1).coerceAtMost(3),
+        pageSpacing = 12.dp,
+        flingBehavior = pagerFlingBehavior,
+        // Ikona niesiona z pulpitu musi być nad dockiem, a nie pod nim.
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (dockDrag.homeDragging) 1f else 0f)
+    ) { page ->
+        // Ta sama przezroczystość, którą strona ma niżej w swojej warstwie.
+        val pageFade: () -> Float = remember(pagerState, page, homePageCount, appLibraryPageIndex) {
+            {
+                val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                if (page == 0 || page == appLibraryPageIndex) {
+                    lerpFloat(1f, 0.42f, (at - page).absoluteValue.coerceIn(0f, 1f))
+                } else {
+                    lerpFloat(1f, 0.72f, maxOf(1f - at, at - homePageCount, 0f).coerceAtMost(1f))
+                }
+            }
+        }
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalOverscrollConfiguration provides listOverscroll) {
+            when (page) {
+                0 -> TodayPage(page, widgetExtras, smartSuggestions)
+                appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions)
+                else -> HomePage(page, metrics, widgetExtras, swipeUpPackages)
+            }
+        }
+    } }
+}
+
+/** Widok Dzisiaj i Biblioteka lekko maleją i gasną, gdy odjeżdżają na bok. */
+private fun Modifier.sidePageMotion(pagerState: PagerState, page: Int): Modifier =
+    graphicsLayer {
+        val pageOffset = (pagerState.currentPage - page) +
+            pagerState.currentPageOffsetFraction
+        val absOff = pageOffset.absoluteValue.coerceIn(0f, 1f)
+        val scale = lerpFloat(1f, 0.95f, absOff)
+        scaleX = scale
+        scaleY = scale
+        alpha = lerpFloat(1f, 0.42f, absOff)
+        translationX = pageOffset * 18.dp.toPx()
+    }
+
+@Composable
+private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+    val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
+    val hasNotificationAccess = rememberNotificationAccess()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .sidePageMotion(pagerState, page)
+    ) {
+        val isTodayVisible by remember(pagerState) {
+            derivedStateOf {
+                pagerState.settledPage == 0 && !pagerState.isScrollInProgress
+            }
+        }
+        TodayViewPage(
+            todayWidgets = state.todayWidgets,
+            settings = settings,
+            liveDataMap = liveDataMap,
+            hasNotificationAccess = hasNotificationAccess,
+            widgetExtras = widgetExtras,
+            isEditMode = isTodayEditMode,
+            onSetEditMode = { isTodayEditMode = it },
+            onOpenSearch = { showSearch = true },
+            onOpenAddWidgetPicker = {
+                widgetPickerDestination = NativeWidgetDestination.TODAY
+                showWidgetPicker = true
+            },
+            onReorderTodayWidgets = { reordered ->
+                updateState(state.copy(todayWidgets = reordered))
+            },
+            onResizeTodayEntry = { entry ->
+                val resized = entry.cycledSize()
+                updateState(
+                    state.copy(
+                        todayWidgets = state.todayWidgets.map {
+                            if (it.id == entry.id) resized else it
+                        }
+                    )
+                )
+            },
+            onRemoveTodayEntry = { entry ->
+                entry.appWidgetId?.let { awId ->
+                    NativeWidgetHostManager.deleteWidgetId(context, awId)
+                }
+                updateState(
+                    state.copy(
+                        todayWidgets = state.todayWidgets.filterNot { it.id == entry.id }
+                    )
+                )
+            },
+            onWidgetLongPress = { entry, anchor ->
+                hapticTarget = HapticMenuTarget.TodayTarget(entry.id, anchor)
+            },
+            onResetDefault = {
+                state.todayWidgets.forEach { entry ->
+                    entry.appWidgetId?.let { awId ->
+                        NativeWidgetHostManager.deleteWidgetId(context, awId)
+                    }
+                }
+                updateState(state.copy(todayWidgets = defaultTodayWidgets()))
+                LiquidToast.show(context, "Przywrócono domyślny Widok Dzisiaj", Toast.LENGTH_SHORT)
+            },
+            onLaunchApp = { launchTrackedApp(it) },
+            onOpenNotificationSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                )
+            },
+            onRefreshWeather = {
+                scope.launch { WeatherHub.refreshIfNeeded(settings, force = true) }
+            },
+            focusProfiles = state.focusProfiles,
+            activeProfileId = state.activeProfileId,
+            onSelectFocusProfile = { pid -> activateFocusProfile(pid) },
+            isVisible = isTodayVisible,
+            smartSuggestions = if (isTodayEditMode) emptyList() else smartSuggestions
+        )
+    }
+}
+
+@Composable
+private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+    val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
+    val smartSuggestionApps = remember(smartSuggestions) { smartSuggestions.map { it.first } }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .sidePageMotion(pagerState, page)
+    ) {
+        AppLibraryPage(
+            apps = libraryApps,
+            categoryOrder = state.libraryCategoryOrder,
+            hiddenCategories = state.hiddenLibraryCategories,
+            isEditMode = isLibraryEditMode,
+            onSetEditMode = { isLibraryEditMode = it },
+            onUpdateLayout = { order, hidden ->
+                updateState(
+                    state.copy(
+                        libraryCategoryOrder = order,
+                        hiddenLibraryCategories = hidden
+                    )
+                )
+            },
+            appOrder = state.libraryAppOrder,
+            onResetLayout = {
+                updateState(
+                    state.copy(
+                        libraryCategoryOrder = emptyList(),
+                        hiddenLibraryCategories = emptySet(),
+                        libraryAppOrder = emptyMap()
+                    )
+                )
+            },
+            usageCounts = state.usageCounts,
+            hiddenLockedPackages = state.hiddenLockedPackages,
+            hiddenAppPackages = state.hiddenAppPackages,
+            smartSuggestions = smartSuggestionApps,
+            settings = settings,
+            liveDataMap = liveDataMap,
+            onLaunchApp = { launchTrackedApp(it) },
+            onAppLongPress = { pkg, anchor ->
+                hapticTarget = HapticMenuTarget.LibraryTarget(pkg, anchor)
+            },
+            onExpandCategory = { cat ->
+                expandedLibraryCategory = cat
+            },
+            onOpenHiddenFolder = {
+                BiometricAuth.authenticate(
+                    context = context,
+                    title = "Zablokowane aplikacje",
+                    subtitle = "Potwierdź tożsamość, aby otworzyć folder Zablokowane",
+                    onSuccess = { showHiddenVault = true }
+                )
+            },
+            onOpenSettings = { showSettings = true }
+        )
+    }
+}
+
+@Composable
+private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: WidgetExtras, swipeUpPackages: Set<String>) {
+    val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
+    val hasNotificationAccess = rememberNotificationAccess()
+    val tiltState = LocalTiltState.current
+    val homePage = visibleHomePages.getOrElse(page - 1) { 0 }
+    val pageItems = remember(state.items, homePage) {
+        state.items.filter { it.page == homePage }
+    }
+    val depthFactor = if (isEditMode || dockDrag.active) 0f else settings.depth3DMode.tiltFactor
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { homeSwipes(this@HomePage, fromDock = false) }
+            .graphicsLayer {
+                val scrollPos = pagerState.currentPage +
+                    pagerState.currentPageOffsetFraction
+                val pageOffset = scrollPos - page
+                val absOff = pageOffset.absoluteValue.coerceIn(0f, 1f)
+                val restFactor = (1f - absOff * 1.4f).coerceIn(0f, 1f)
+                val edgeOut = when {
+                    scrollPos < 1f -> (1f - scrollPos).coerceIn(0f, 1f)
+                    scrollPos > homePageCount.toFloat() ->
+                        (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)
+                    else -> 0f
+                }
+
+                if (depthFactor > 0f && restFactor > 0f) {
+                    val tilt = tiltState.value
+                    cameraDistance = 16f * density
+                    rotationY = tilt.x * 3.8f * depthFactor * restFactor
+                    rotationX = -tilt.y * 2.8f * depthFactor * restFactor
+                    translationX = tilt.x * 8.dp.toPx() * depthFactor * restFactor
+                    translationY = tilt.y * 6.dp.toPx() * depthFactor * restFactor
+                } else {
+                    rotationY = 0f
+                    rotationX = 0f
+                    translationX = 0f
+                    translationY = 0f
+                }
+
+                val homeScale = lerpFloat(1f, 0.955f, edgeOut)
+                scaleX = homeScale
+                scaleY = homeScale
+                alpha = lerpFloat(1f, 0.72f, edgeOut)
+            }
+            .padding(start = metrics.sidePadding, end = metrics.sidePadding, top = 8.dp, bottom = metrics.bottomPadding)
+    ) {
+        val isHomePageVisible by remember(pagerState, page) {
+            derivedStateOf {
+                pagerState.settledPage == page && !pagerState.isScrollInProgress
+            }
+        }
+        HomePageGrid(
+            pageItems = pageItems,
+            currentPage = homePage,
+            appsByPackage = appsByPackage,
+            settings = settings,
+            liveDataMap = liveDataMap,
+            hasNotificationAccess = hasNotificationAccess,
+            widgetExtras = widgetExtras,
+            isEditMode = isEditMode,
+            actions = HomeGridActions(
+                onLaunchApp = { launchTrackedApp(it) },
+                onFolderClick = { folder ->
+                    openFolderInEditMode = false
+                    openFolderId = folder.id
+                },
+                onOpenNotificationSettings = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    )
+                },
+                onRefreshWeather = {
+                    scope.launch { WeatherHub.refreshIfNeeded(settings, force = true) }
+                },
+                // Jedna zasada: przytrzymanie elementu (ikona, folder, widżet) = menu
+                // kontekstowe; przytrzymanie pustego miejsca = tryb edycji pulpitu.
+                onItemLongPress = { item, anchor ->
+                    // W trybie edycji przytrzymanie służy do przeciągania — menu
+                    // nie może wyskoczyć w trakcie (widżety mają własne onLongClick).
+                    if (!isEditMode) {
+                        hapticTarget = HapticMenuTarget.HomeTarget(item.id, anchor)
+                    }
+                },
+                onEmptySpaceLongPress = {
+                    isEditMode = true
+                },
+                onMoveItem = { id, col, row ->
+                    updateState(TileGridEngine.moveItemOnPage(state, id, col, row))
+                },
+                onMergeIntoFolder = { draggedId, targetId ->
+                    updateState(TileGridEngine.mergeIntoFolder(state, draggedId, targetId))
+                },
+                onMergeIntoWidgetStack = { draggedId, targetId ->
+                    updateState(TileGridEngine.mergeIntoWidgetStack(state, draggedId, targetId))
+                    LiquidToast.show(context, "Połączono w stos widżetów", Toast.LENGTH_SHORT)
+                },
+                onEdgeCross = { itemId, direction ->
+                    val targetHomePage = (homePage + direction).coerceAtLeast(0)
+                    val updated = TileGridEngine.moveItemToPage(state, itemId, targetHomePage)
+                    updateState(updated)
+                    goToHomePage(targetHomePage)
+                },
+                onRemoveWidget = { id ->
+                    state.items.find { it.id == id }?.appWidgetId?.let { awId ->
+                        NativeWidgetHostManager.deleteWidgetId(context, awId)
+                    }
+                    updateState(state.copy(items = state.items.filterNot { it.id == id }))
+                },
+                onResizeWidget = { id ->
+                    updateState(TileGridEngine.cycleWidgetSizeOnHome(state, id))
+                },
+                onRemoveAppFromHome = { pkg ->
+                    val updated = TileGridEngine.removeAppFromHome(state, pkg, appsByPackage)
+                    updateState(updated)
+                    LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                },
+                onEditItemTap = { item ->
+                    editingItemId = item.id
+                },
+                onItemSwipeUp = { item ->
+                    when {
+                        item.isFolder && item.isCoverFolder -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            openFolderInEditMode = false
+                            openFolderId = item.id
+                        }
+                        item.isApp && item.packageName != null -> {
+                            handleAppSwipeUp(item.packageName)
+                        }
+                    }
+                },
+                onDropOnDock = { item, target ->
+                    val folderId = state.dockPackages.getOrNull(target.index)?.dockFolderIdOrNull()
+                    val pkg = item.packageName
+                    updateState(
+                        if (target.action == DockTarget.Action.ADD_TO_FOLDER && folderId != null && pkg != null) {
+                            TileGridEngine.addAppToDockFolder(state, folderId, pkg, appsByPackage)
+                        } else {
+                            TileGridEngine.moveHomeItemToDock(state, item.id, target.index, appsByPackage)
+                        }
+                    )
+                },
+                onDropOnTrash = { item ->
+                    removeWithUndo(
+                        label = item.packageName?.let { appsByPackage[it]?.label } ?: item.label,
+                        appWidgetId = item.appWidgetId,
+                        updated = TileGridEngine.removeHomeItem(state, item.id)
+                    )
+                }
+            ),
+            dockDrag = dockDrag,
+            syncedIconSize = metrics.iconSize,
+            swipeUpPackages = swipeUpPackages,
+            isPageVisible = isHomePageVisible
+        )
+    }
+}
+
+/** Pigułka „Szukaj”, dock i pasek wyszukiwania. Zjeżdża na bok razem ze stronami pulpitu. */
+@Composable
+private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<String>, modifier: Modifier) {
+    val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
+    val tiltState = LocalTiltState.current
+    val tonalColors = LocalGlassPalette.current.tonal
+    val dockDepthFactor = if (isEditMode || dockDrag.active) 0f else settings.depth3DMode.tiltFactor
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp + metrics.navigationBar)
+            .graphicsLayer {
+                val scrollPos = pagerState.currentPage +
+                    pagerState.currentPageOffsetFraction
+                val leftSlide = (1f - scrollPos).coerceIn(0f, 1f)
+                val rightSlide = (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)
+                val edgeSlide = maxOf(leftSlide, rightSlide)
+                val restFactor = (1f - edgeSlide * 1.5f).coerceIn(0f, 1f)
+
+                val fullyHidden = edgeSlide >= 0.985f
+                val offscreenPad = if (fullyHidden) 96.dp.toPx() else 12.dp.toPx()
+                val dockSlideX = (leftSlide - rightSlide) * (size.width + offscreenPad)
+                val dockScale = lerpFloat(1f, 0.955f, edgeSlide)
+
+                var gyroTx = 0f
+                var gyroTy = 0f
+                if (dockDepthFactor > 0f && restFactor > 0f && !fullyHidden) {
+                    val tilt = tiltState.value
+                    cameraDistance = 14f * density
+                    gyroTx = tilt.x * 13.dp.toPx() * dockDepthFactor * restFactor
+                    gyroTy = tilt.y * 9.dp.toPx() * dockDepthFactor * restFactor
+                    rotationY = tilt.x * 5.2f * dockDepthFactor * restFactor
+                    rotationX = -tilt.y * 3.8f * dockDepthFactor * restFactor
+                } else {
+                    rotationY = 0f
+                    rotationX = 0f
+                }
+
+                translationX = dockSlideX + gyroTx
+                translationY = gyroTy
+                scaleX = dockScale
+                scaleY = dockScale
+                alpha = if (fullyHidden) 0f else (1f - edgeSlide * 0.95f).coerceIn(0f, 1f)
+            }
+            .pointerInput(Unit) { homeSwipes(this@HomeDock, fromDock = true) }
+    ) {
+        SearchPillOrPageDots(
+            pagerState = pagerState,
+            isEditMode = isEditMode,
+            homePageCount = homePageCount,
+            settings = settings,
+            onOpenSearch = { showSearch = true },
+            onOpenPageOverview = { showPageOverview = true },
+            onOpenScreenMenu = { anchor ->
+                hapticTarget = HapticMenuTarget.ScreenTarget(pagerState.currentPage, anchor)
+            },
+            onJumpToPage = { targetIdx ->
+                scope.launch { pagerState.animateScrollToPage(targetIdx) }
+            }
+        )
+
+        GlassDock(
+            dockPackages = state.dockPackages,
+            dockFolders = state.dockFolders,
+            appsByPackage = appsByPackage,
+            settings = settings,
+            liveDataMap = liveDataMap,
+            isEditMode = isEditMode,
+            iconSize = metrics.iconSize,
+            dockHeight = metrics.dockHeight,
+            slotWidth = metrics.dockSlotWidth,
+            swipeUpPackages = swipeUpPackages,
+            onLaunchApp = { launchTrackedApp(it) },
+            onOpenDockFolder = { fid ->
+                openFolderInEditMode = false
+                openFolderId = "$DOCK_FOLDER_PREFIX$fid"
+            },
+            onDockLongPress = { pkg, anchor ->
+                hapticTarget = HapticMenuTarget.DockTarget(pkg, anchor)
+            },
+            onDockFolderLongPress = { fid, anchor ->
+                hapticTarget = HapticMenuTarget.DockFolderTarget(fid, anchor)
+            },
+            onDockSwipeUp = { pkg ->
+                handleAppSwipeUp(pkg)
+            },
+            onRemoveFromDock = { slot ->
+                val fid = slot.dockFolderIdOrNull()
+                if (fid != null) {
+                    updateState(TileGridEngine.dissolveDockFolder(state, fid, appsByPackage))
+                    LiquidToast.show(context, "Rozwiązano folder w Docku", Toast.LENGTH_SHORT)
+                } else {
+                    updateState(TileGridEngine.removeAppFromDock(state, slot, appsByPackage))
+                    LiquidToast.show(context, "Przeniesiono z Docka na pulpit", Toast.LENGTH_SHORT)
+                }
+            },
+            onAddDockSlot = { showDockPicker = true },
+            dockDrag = dockDrag,
+            onMoveSlot = { slot, index -> updateState(TileGridEngine.moveDockSlot(state, slot, index)) },
+            onMoveSlotToHome = { slot, cell ->
+                updateState(
+                    TileGridEngine.moveDockSlotToHome(state, slot, cell.page, cell.col, cell.row, appsByPackage)
+                )
+            },
+            onDropSlotOnTrash = { slot ->
+                removeWithUndo(
+                    label = if (slot.isDockFolderSlot()) "folder" else appsByPackage[slot]?.label ?: "aplikację",
+                    appWidgetId = null,
+                    updated = TileGridEngine.removeDockSlot(state, slot)
+                )
+            }
+        )
+
+        if (tonalColors != null) {
+            PaletteSearchBar(
+                colors = tonalColors,
+                enabled = !isEditMode,
+                onOpenSearch = { showSearch = true },
+                onOpenScreenMenu = { anchor ->
+                    hapticTarget = HapticMenuTarget.ScreenTarget(pagerState.currentPage, anchor)
+                }
+            )
+        }
+    }
+}
+
+/** Dane i akcje widżetów, które są takie same na pulpicie i w Widoku Dzisiaj. */
+@Composable
+private fun StartStage.rememberWidgetExtras(): WidgetExtras {
+    return remember(
+        hasCalendarAccess,
+        state.checklist,
+        settings.photoWidgetFiles,
+        settings.photoWidgetAutoRotate,
+        state.stepGoal,
+        state.habits,
+        state.countdowns,
+        state.quickContacts
+    ) {
+        WidgetExtras(
+            hasCalendarAccess = hasCalendarAccess,
+            checklist = state.checklist,
+            onRequestCalendarPermission = {
+                launchers.calendar.launch(Manifest.permission.READ_CALENDAR)
+            },
+            onRefreshCalendar = {
+                scope.launch { CalendarHub.refreshEvents(context) }
+            },
+            onToggleChecklistItem = { itemId ->
+                launcherViewModel.toggleChecklistItem(itemId)
+            },
+            onOpenChecklistEditor = { showChecklistEditor = true },
+            photoFiles = settings.photoWidgetFiles,
+            photoAutoRotate = settings.photoWidgetAutoRotate,
+            onPickPhotoWidgetImages = {
+                launchers.widgetPhotos.launch("image/*")
+            },
+            stepGoal = state.stepGoal,
+            habits = state.habits,
+            countdowns = state.countdowns,
+            quickContacts = state.quickContacts,
+            onRequestBluetoothPermission = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    launchers.bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                } else {
+                    BluetoothBatteryHub.refresh(context)
+                }
+            },
+            onRefreshBluetoothBattery = {
+                BluetoothBatteryHub.refresh(context)
+            },
+            onRequestActivityPermission = {
+                launchers.steps.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+            },
+            onTapHabit = { habitId ->
+                launcherViewModel.tapHabit(habitId)
+            },
+            onDecrementHabit = { habitId ->
+                launcherViewModel.decrementHabit(habitId)
+            },
+            onOpenHabitsEditor = { showHabitsEditor = true },
+            onOpenQuickContactsEditor = { showQuickContactsEditor = true },
+            onOpenSearchFromWidget = { showSearch = true },
+            onRefreshSystemMonitor = {
+                SystemMonitorHub.refresh(context)
+            }
+        )
+    }
+}
+
+@Composable
+private fun LiquidPillButton(
+    text: String?,
+    settings: LauncherSettings,
+    icon: LiquidIconKind? = null,
+    bold: Boolean = false,
+    onClick: () -> Unit
+) {
+    // To samo szkło co grupy ustawień i menu: kolor z tapety, frost i pryzmatyczna krawędź.
+    val palette = LocalGlassPalette.current
+    val fill = rememberGlassFillBrush(settings, palette)
+    val backdrop = rememberWidgetBackdropColor(settings, palette, onCopy = false)
+    val rim = remember(settings.prismGlassEnabled, palette) { palette.prismaticRimBrush(settings.prismGlassEnabled) }
+    val shape = RoundedCornerShape(50)
+    InkShaded {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(shape)
+                .background(backdrop)
+                .background(fill)
+                .liquidFrostGlassSurface(settings.glassFrost)
+                .lightGlassEdge(shape)
+                .border(1.dp, rim, shape)
+                .clickable { onClick() }
+                .then(if (text == null) Modifier.size(40.dp) else Modifier)
+                .padding(horizontal = if (text == null) 0.dp else 14.dp, vertical = if (text == null) 0.dp else 8.dp)
+        ) {
+            if (icon != null) {
+                LiquidIcon(kind = icon, size = 18.dp, tint = LiquidColors.Ink)
+            }
+            if (text != null) {
+                Text(
+                    text = text,
+                    color = LiquidColors.Ink,
+                    fontSize = 14.sp,
+                    fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
+                )
+            }
+        }
+    }
+}

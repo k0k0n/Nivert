@@ -1,0 +1,491 @@
+package app.nivert.launcher
+
+import android.Manifest
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.*
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Okna, w których coś się ustawia: ikony, widżety, strony, checklista, nawyki, kopie i profile.
+
+@Composable
+internal fun StartStage.ItemEditWindow() {
+    var cachedEditingItem by remember { mutableStateOf<HomeItem?>(null) }
+    LaunchedEffect(activeEditingItem) {
+        if (activeEditingItem != null) cachedEditingItem = activeEditingItem
+    }
+    AnimatedVisibility(
+        visible = activeEditingItem != null,
+        enter = sheetEnter,
+        exit = sheetExit
+    ) {
+        val editItem = activeEditingItem ?: cachedEditingItem
+        if (editItem != null) {
+            SwipeDownToDismissContainer(
+                isVisible = activeEditingItem != null,
+                onDismiss = { editingItemId = null }
+            ) {
+            ItemEditDialog(
+                item = editItem,
+                pageCount = state.pageCount,
+                settings = settings,
+                existingFolders = existingFolders,
+                onDismiss = { editingItemId = null },
+                onMoveToPage = { newPage ->
+                    val updated = TileGridEngine.moveItemToPage(state, editItem.id, newPage)
+                    updateState(updated)
+                    editingItemId = null
+                    goToHomePage(newPage)
+                },
+                onResizeNativeWidget = if (editItem.isNativeWidget) {
+                    { newSize ->
+                        updateState(TileGridEngine.resizeNativeWidget(state, editItem.id, newSize))
+                    }
+                } else {
+                    null
+                },
+                onToggleFrameless = if (editItem.isBuiltInWidget) {
+                    {
+                        val updated = TileGridEngine.toggleWidgetFrameless(state, editItem.id)
+                        updateState(updated)
+                        val nowFrameless = updated.items.find { it.id == editItem.id }?.isFrameless == true
+                        LiquidToast.show(
+                            context,
+                            if (nowFrameless) "Tryb bezramkowy włączony" else "Przywrócono szklaną kartę widżetu",
+                            Toast.LENGTH_SHORT
+                        )
+                    }
+                } else {
+                    null
+                },
+                onAddWidgetToStack = if (editItem.isBuiltInWidget) {
+                    { wType ->
+                        updateState(TileGridEngine.addWidgetToStack(state, editItem.id, wType))
+                    }
+                } else {
+                    null
+                },
+                onRemoveWidgetFromStack = if (editItem.isWidgetStack) {
+                    { wType ->
+                        updateState(TileGridEngine.removeWidgetFromStack(state, editItem.id, wType))
+                    }
+                } else {
+                    null
+                },
+                onPromoteWidgetInStack = if (editItem.isWidgetStack) {
+                    { wType ->
+                        updateState(TileGridEngine.moveWidgetToTopOfStack(state, editItem.id, wType))
+                    }
+                } else {
+                    null
+                },
+                onSplitWidgetStack = if (editItem.isWidgetStack) {
+                    {
+                        updateState(TileGridEngine.splitWidgetStack(state, editItem.id))
+                        editingItemId = null
+                    }
+                } else {
+                    null
+                },
+                onCreateFolderWithApp = if (editItem.isApp) {
+                    {
+                        val (updated, folderId) = TileGridEngine.convertAppToFolder(state, editItem.id)
+                        updateState(updated)
+                        editingItemId = null
+                        if (folderId != null) {
+                            openFolderInEditMode = true
+                            openFolderId = folderId
+                        }
+                    }
+                } else {
+                    null
+                },
+                onAddAppToFolder = if (editItem.isApp && editItem.packageName != null) {
+                    { folderId ->
+                        updateState(
+                            TileGridEngine.addAppPackageToFolder(state, editItem.packageName, folderId)
+                        )
+                        editingItemId = null
+                    }
+                } else {
+                    null
+                },
+                onOpenFolderEditor = if (editItem.isFolder) {
+                    {
+                        editingItemId = null
+                        openFolderInEditMode = true
+                        openFolderId = editItem.id
+                    }
+                } else {
+                    null
+                },
+                onDissolveFolder = if (editItem.isFolder) {
+                    {
+                        updateState(TileGridEngine.dissolveFolder(state, editItem.id, appsByPackage))
+                        editingItemId = null
+                    }
+                } else {
+                    null
+                },
+                onPinToDock = editItem.packageName?.takeIf { editItem.isApp }?.let { pkg ->
+                    {
+                        updateState(TileGridEngine.pinAppToDock(state, pkg, appsByPackage))
+                        editingItemId = null
+                        LiquidToast.show(context, "Przypięto do Docka", Toast.LENGTH_SHORT)
+                    }
+                },
+                onRemoveWidget = if (editItem.isWidget) {
+                    {
+                        editItem.appWidgetId?.let { awId ->
+                            NativeWidgetHostManager.deleteWidgetId(context, awId)
+                        }
+                        updateState(state.copy(items = state.items.filterNot { it.id == editItem.id }))
+                        editingItemId = null
+                    }
+                } else {
+                    null
+                },
+                onRemoveAppFromHome = editItem.packageName?.takeIf { editItem.isApp }?.let { pkg ->
+                    {
+                        editingItemId = null
+                        updateState(TileGridEngine.removeAppFromHome(state, pkg, appsByPackage))
+                        LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                    }
+                },
+                onUninstallApp = editItem.packageName?.takeIf { editItem.isApp }?.let { pkg ->
+                    {
+                        editingItemId = null
+                        uninstallPackage(pkg)
+                    }
+                }
+            )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.AppCustomizationWindow() {
+    var cachedCustomizingPkg by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(customizingAppPkg) {
+        if (customizingAppPkg != null) cachedCustomizingPkg = customizingAppPkg
+    }
+    AnimatedVisibility(
+        visible = customizingAppPkg != null,
+        enter = sheetEnter,
+        exit = sheetExit
+    ) {
+        val activeCustPkg = customizingAppPkg ?: cachedCustomizingPkg
+        val activeCustApp = activeCustPkg?.let { appsByPackage[it] }
+        if (activeCustPkg != null && activeCustApp != null) {
+            SwipeDownToDismissContainer(
+                isVisible = customizingAppPkg != null,
+                onDismiss = { customizingAppPkg = null }
+            ) {
+                AppCustomizationDialog(
+                    app = activeCustApp,
+                    allApps = apps,
+                    initialCustomization = state.appCustomizations[activeCustPkg] ?: AppCustomization(),
+                    installedIconPacks = installedIconPacks,
+                    settings = settings,
+                    onDismiss = { customizingAppPkg = null },
+                    onSave = { updatedCust ->
+                        val cur = state
+                        val oldCust = cur.appCustomizations[activeCustPkg]
+                        if (oldCust?.customIconFileName != null && oldCust.customIconFileName != updatedCust.customIconFileName) {
+                            IconPackManager.deleteCustomIconFile(context, oldCust.customIconFileName)
+                        }
+                        val newMap = cur.appCustomizations.toMutableMap()
+                        if (updatedCust.isEmpty) {
+                            newMap.remove(activeCustPkg)
+                        } else {
+                            newMap[activeCustPkg] = updatedCust
+                        }
+                        updateState(cur.copy(appCustomizations = newMap))
+                        customizingAppPkg = null
+                        LiquidToast.show(context, "Zapisano wygląd aplikacji", Toast.LENGTH_SHORT)
+                    },
+                    onPickGalleryIcon = {
+                        launchers.iconPhoto.launch("image/*")
+                    },
+                    onResetDefault = {
+                        val cur = state
+                        IconPackManager.deleteCustomIconFile(context, cur.appCustomizations[activeCustPkg]?.customIconFileName)
+                        val newMap = cur.appCustomizations.toMutableMap().apply { remove(activeCustPkg) }
+                        updateState(cur.copy(appCustomizations = newMap))
+                        customizingAppPkg = null
+                        LiquidToast.show(context, "Przywrócono domyślną nazwę i ikonę", Toast.LENGTH_SHORT)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.WidgetPickerWindow() {
+    AnimatedVisibility(
+        visible = showWidgetPicker,
+        enter = sheetEnter,
+        exit = sheetExit
+    ) {
+        SwipeDownToDismissContainer(
+            isVisible = showWidgetPicker,
+            onDismiss = { showWidgetPicker = false }
+        ) {
+        WidgetPickerDialog(
+            settings = settings,
+            onDismiss = { showWidgetPicker = false },
+            onSelectNativeWidget = { info, chosenSize ->
+                requestAddNativeWidget(info, chosenSize, widgetPickerDestination)
+            },
+            onSelectWidget = { widgetType ->
+                if (widgetPickerDestination == NativeWidgetDestination.TODAY) {
+                    val newEntry = TodayWidgetEntry(
+                        id = UUID.randomUUID().toString(),
+                        builtInType = widgetType
+                    )
+                    updateState(state.copy(todayWidgets = state.todayWidgets + newEntry))
+                    showWidgetPicker = false
+                    LiquidToast.show(context, "Dodano do Widoku Dzisiaj: ${widgetType.title}", Toast.LENGTH_SHORT)
+                } else {
+                    val targetPage = currentHomePageIndex()
+                    val newWidget = HomeItem(
+                        id = UUID.randomUUID().toString(),
+                        page = targetPage,
+                        col = 0,
+                        row = 0,
+                        widgetType = widgetType
+                    )
+                    val updated = TileGridEngine.addItem(state, newWidget, preferredPage = targetPage)
+                    updateState(updated)
+                    showWidgetPicker = false
+                    val placedPage = updated.items.lastOrNull()?.page ?: targetPage
+                    goToHomePage(placedPage)
+                }
+            }
+        )
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.DockPickerWindow() {
+    AnimatedVisibility(
+        visible = showDockPicker,
+        enter = sheetEnter,
+        exit = sheetExit
+    ) {
+        SwipeDownToDismissContainer(
+            isVisible = showDockPicker,
+            onDismiss = { showDockPicker = false }
+        ) {
+            DockAppPickerDialog(
+                apps = apps.filterNot { it.packageName in TileGridEngine.collectDockAppPackages(state) },
+                settings = settings,
+                onDismiss = { showDockPicker = false },
+                onSelectApp = { app ->
+                    updateState(TileGridEngine.pinAppToDock(state, app.packageName, appsByPackage))
+                    showDockPicker = false
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.ChecklistWindow() {
+    AnimatedVisibility(
+        visible = showChecklistEditor,
+        enter = sheetEnter,
+        exit = sheetExit
+    ) {
+        SwipeDownToDismissContainer(
+            isVisible = showChecklistEditor,
+            onDismiss = { showChecklistEditor = false }
+        ) {
+        ChecklistEditorOverlay(
+            checklist = state.checklist,
+            settings = settings,
+            onDismiss = { showChecklistEditor = false },
+            onAddItem = { text ->
+                val newItem = ChecklistItem(id = UUID.randomUUID().toString(), text = text)
+                updateState(state.copy(checklist = listOf(newItem) + state.checklist))
+            },
+            onToggleItem = { itemId ->
+                val toggled = state.checklist.map { entry ->
+                    if (entry.id == itemId) entry.copy(isDone = !entry.isDone) else entry
+                }
+                updateState(state.copy(checklist = toggled))
+            },
+            onDeleteItem = { itemId ->
+                updateState(state.copy(checklist = state.checklist.filterNot { it.id == itemId }))
+            },
+            onClearCompleted = {
+                updateState(state.copy(checklist = state.checklist.filterNot { it.isDone }))
+            }
+        )
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.HabitsAndContactsWindows() {
+    StartScreenProWidgetOverlays(
+        showHabitsEditor = showHabitsEditor,
+        showQuickContactsEditor = showQuickContactsEditor,
+        habits = state.habits,
+        countdowns = state.countdowns,
+        stepGoal = state.stepGoal,
+        quickContacts = state.quickContacts,
+        hasContactsAccess = hasContactsAccess,
+        settings = settings,
+        onDismissHabitsEditor = { showHabitsEditor = false },
+        onSaveHabitsAndGoal = { newHabits, newCountdowns, newGoal ->
+            updateState(
+                state.copy(
+                    habits = newHabits,
+                    countdowns = newCountdowns,
+                    stepGoal = newGoal
+                )
+            )
+            showHabitsEditor = false
+            LiquidToast.show(context, "Zapisano nawyki, odliczanie i cel kroków", Toast.LENGTH_SHORT)
+        },
+        onDismissQuickContactsEditor = { showQuickContactsEditor = false },
+        onRequestContactsAccess = {
+            launchers.contacts.launch(Manifest.permission.READ_CONTACTS)
+        },
+        onSaveQuickContacts = { newContacts ->
+            updateState(state.copy(quickContacts = newContacts))
+            showQuickContactsEditor = false
+            LiquidToast.show(context, "Zapisano Szybkie Kontakty", Toast.LENGTH_SHORT)
+        }
+    )
+}
+
+@Composable
+internal fun StartStage.PageOverviewWindow() {
+    AnimatedVisibility(
+        visible = showPageOverview,
+        enter = modalEnter,
+        exit = modalExit
+    ) {
+        SwipeDownToDismissContainer(
+            isVisible = showPageOverview,
+            slides = false,
+            onDismiss = { showPageOverview = false }
+        ) {
+            PageOverviewDialog(
+                state = state,
+                appsByPackage = appsByPackage,
+                activeHomePage = currentHomePageIndex(),
+                settings = settings,
+                onDismiss = { showPageOverview = false },
+                onSelectPage = { pageIdx ->
+                    showPageOverview = false
+                    goToHomePage(pageIdx)
+                },
+                onAddPage = {
+                    showPageOverview = false
+                    addPageAndGo()
+                },
+                onSwapPages = { pageA, pageB ->
+                    updateState(TileGridEngine.swapHomePages(state, pageA, pageB))
+                },
+                onDeletePage = { pageIdx ->
+                    deletePageAndSync(pageIdx)
+                },
+                onClearPage = { pageIdx ->
+                    clearPageAndSync(pageIdx)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.LibraryCategoryPickerWindow() {
+    val choices = remember(libraryApps) { LibraryLayout.categoryChoices(libraryApps.map { it.category }) }
+    LibraryCategoryPickerSheet(
+        move = libraryMovePackage?.let { pkg ->
+            LibraryMove(
+                packageName = pkg,
+                app = appsByPackage[pkg],
+                currentCategory = state.libraryCategoryOverrides[pkg] ?: appsByPackage[pkg]?.category,
+                hasOverride = pkg in state.libraryCategoryOverrides,
+                choices = choices
+            )
+        },
+        settings = settings,
+        onPick = { pkg, category ->
+            val systemCategory = appsByPackage[pkg]?.category
+            val updated = if (category == null || category == systemCategory) {
+                state.libraryCategoryOverrides - pkg
+            } else {
+                state.libraryCategoryOverrides + (pkg to category)
+            }
+            updateState(state.copy(libraryCategoryOverrides = updated))
+            libraryMovePackage = null
+        },
+        onDismiss = { libraryMovePackage = null }
+    )
+}
+
+@Composable
+internal fun StartStage.BackupAndProfileWindows() {
+    StartScreenBackupAndProfileOverlays(
+        editingProfile = state.focusProfiles.find { it.id == editingFocusProfileId },
+        totalPageCount = state.pageCount,
+        allPresets = remember(state.customPresets) { builtInAppearancePresets() + state.customPresets },
+        showExportBackupDialog = showExportBackupDialog,
+        showImportPasswordDialog = pendingEncryptedImportBytes != null,
+        importPasswordError = importPasswordError,
+        settings = settings,
+        onDismissProfileEditor = { editingFocusProfileId = null },
+        onSaveProfile = { edited ->
+            val updatedProfiles = state.focusProfiles.map { if (it.id == edited.id) edited else it }
+            var nextState = state.copy(focusProfiles = updatedProfiles)
+            if (nextState.activeProfileId == edited.id) {
+                nextState = FocusProfileEngine.applyProfileToState(nextState, edited.id)
+            }
+            updateState(nextState)
+            editingFocusProfileId = null
+            LiquidToast.show(context, "Zapisano profil: ${edited.name}", Toast.LENGTH_SHORT)
+        },
+        onDismissExportDialog = { showExportBackupDialog = false },
+        onConfirmExportPassword = { pwd ->
+            showExportBackupDialog = false
+            pendingExportPassword = pwd
+            val today = LocalDate.now().toString()
+            launchers.exportBackup.launch("Nivert-backup-$today.nivertbackup")
+        },
+        onDismissImportPassword = {
+            pendingEncryptedImportBytes = null
+            importPasswordError = null
+        },
+        onConfirmImportPassword = { pwd ->
+            val bytes = pendingEncryptedImportBytes ?: return@StartScreenBackupAndProfileOverlays
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    EncryptedBackupManager.importBackupBytes(context, bytes, password = pwd, installedApps = apps)
+                }
+                when (res) {
+                    is BackupImportResult.Success -> applyRestoredBackup(res.state, res.restoredAssetsCount)
+                    BackupImportResult.WrongPassword -> {
+                        importPasswordError = "Nieprawidłowe hasło — spróbuj ponownie"
+                    }
+                    else -> {
+                        pendingEncryptedImportBytes = null
+                        importPasswordError = null
+                        LiquidToast.show(context, "Uszkodzony plik kopii zapasowej", Toast.LENGTH_LONG)
+                    }
+                }
+            }
+        }
+    )
+}

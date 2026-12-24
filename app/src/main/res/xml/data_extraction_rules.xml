@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: co trafia do kopii w chmurze i przy przenoszeniu na nowe urządzenie. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Stan aktualizacji dotyczy tylko tego telefonu. -->
+        <exclude domain="sharedpref" path="nivert_ota_prefs.xml" />
+        <!-- Zrzuty awarii mogą zawierać szczegóły urządzenia — nie wysyłamy ich do chmury. -->
+        <exclude domain="sharedpref" path="nivert_crash_log_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="nivert_ota_prefs.xml" />
+        <exclude domain="sharedpref" path="nivert_crash_log_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Litera N: dwa lodowe słupki i szklana wstęga. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,38 V70 A6.5,6.5 0 0 1 33,70 V38 A6.5,6.5 0 0 1 46,38 Z M75,38 V70 A6.5,6.5 0 0 1 62,70 V38 A6.5,6.5 0 0 1 75,38 Z" />
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M44.32,33.64 L73.32,65.64 A6.5,6.5 0 0 1 63.68,74.36 L34.68,42.36 A6.5,6.5 0 0 1 44.32,33.64 Z" />
+</vector>

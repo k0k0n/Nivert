@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10–11 (minSdk 29): reguły Auto Backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="nivert_ota_prefs.xml" />
+    <exclude domain="sharedpref" path="nivert_crash_log_prefs.xml" />
+</full-backup-content>

@@ -1,0 +1,639 @@
+package app.nivert.launcher
+
+import android.util.Log
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Geocoder
+import android.location.Location
+import android.net.Uri
+import android.os.Process
+import android.provider.AlarmClock
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Locale
+
+data class ScreenTimeCategoryStat(
+    val name: String,
+    val minutes: Int,
+    val color: Color
+)
+
+data class ScreenTimeData(
+    val totalMinutes: Int = 0,
+    val hourlyMinutes: List<Int> = List(24) { 0 },
+    val topCategories: List<ScreenTimeCategoryStat> = emptyList(),
+    val isSystemExact: Boolean = false
+)
+
+object ScreenTimeHub {
+    private val _data = MutableStateFlow(ScreenTimeData())
+    val data: StateFlow<ScreenTimeData> = _data.asStateFlow()
+
+    private val categoryPalette = listOf(
+        Color(0xFF64D2FF),
+        Color(0xFF5E9EFF),
+        Color(0xFFFFB86C),
+        LiquidColors.SuccessLight
+    )
+
+    fun hasUsageAccess(context: Context): Boolean {
+        return try {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+                ?: return false
+            val mode = appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun openUsageAccessSettings(context: Context) {
+        try {
+            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            LiquidToast.show(context, "Nie można otworzyć ustawień dostępu", Toast.LENGTH_SHORT)
+        }
+    }
+
+    private const val DAILY_PREFS = "nivert_screentime_daily"
+    private const val KEY_DAY = "st_day_key"
+    private const val KEY_HOURLY = "st_hourly_launches"
+    private const val KEY_PKGS = "st_pkg_launches"
+
+    fun recordLaunchToday(context: Context, packageName: String) {
+        try {
+            val prefs = context.applicationContext.getSharedPreferences(DAILY_PREFS, Context.MODE_PRIVATE)
+            val todayKey = LocalDate.now().toString()
+            val savedDay = prefs.getString(KEY_DAY, "")
+            val hourly = if (savedDay == todayKey) {
+                val parts = prefs.getString(KEY_HOURLY, "").orEmpty().split(',')
+                IntArray(24) { idx -> parts.getOrNull(idx)?.toIntOrNull() ?: 0 }
+            } else {
+                IntArray(24)
+            }
+            val pkgJson = if (savedDay == todayKey) {
+                try {
+                    JSONObject(prefs.getString(KEY_PKGS, "{}") ?: "{}")
+                } catch (_: Exception) {
+                    JSONObject()
+                }
+            } else {
+                JSONObject()
+            }
+
+            val curHour = LocalTime.now().hour.coerceIn(0, 23)
+            hourly[curHour] = (hourly[curHour] + 1).coerceAtMost(40)
+            pkgJson.put(packageName, pkgJson.optInt(packageName, 0) + 1)
+
+            prefs.edit()
+                .putString(KEY_DAY, todayKey)
+                .putString(KEY_HOURLY, hourly.joinToString(","))
+                .putString(KEY_PKGS, pkgJson.toString())
+                .apply()
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+
+    suspend fun refresh(
+        context: Context,
+        apps: List<AppInfo>,
+        usageCounts: Map<String, Int>
+    ) = withContext(Dispatchers.IO) {
+        val exact = hasUsageAccess(context)
+        if (exact) {
+            val parsed = querySystemUsageToday(context, apps)
+            if (parsed != null) {
+                _data.value = parsed
+                return@withContext
+            }
+        }
+        _data.value = buildEstimatedFromLaunches(context, apps)
+    }
+
+    private fun querySystemUsageToday(
+        context: Context,
+        apps: List<AppInfo>
+    ): ScreenTimeData? {
+        return try {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return null
+            val zone = ZoneId.systemDefault()
+            val startOfDayMs = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+            val nowMs = System.currentTimeMillis()
+            if (nowMs <= startOfDayMs) return null
+
+            val events = usm.queryEvents(startOfDayMs, nowMs) ?: return null
+            val event = UsageEvents.Event()
+            val activeStarts = mutableMapOf<String, Long>()
+            val pkgDurationMs = mutableMapOf<String, Long>()
+            val hourlyMs = LongArray(24)
+            val selfPkg = context.packageName
+
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val pkg = event.packageName ?: continue
+                if (pkg == selfPkg) continue
+                when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED -> {
+                        activeStarts[pkg] = event.timeStamp
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        val start = activeStarts.remove(pkg) ?: continue
+                        val dur = (event.timeStamp - start).coerceIn(0L, 4L * 3600_000L)
+                        if (dur > 0L) {
+                            pkgDurationMs[pkg] = (pkgDurationMs[pkg] ?: 0L) + dur
+                            val hour = ((start - startOfDayMs) / 3600_000L).toInt().coerceIn(0, 23)
+                            hourlyMs[hour] += dur
+                        }
+                    }
+                }
+            }
+
+            activeStarts.forEach { (pkg, start) ->
+                val dur = (nowMs - start).coerceIn(0L, 2L * 3600_000L)
+                if (dur > 0L) {
+                    pkgDurationMs[pkg] = (pkgDurationMs[pkg] ?: 0L) + dur
+                    val hour = ((start - startOfDayMs) / 3600_000L).toInt().coerceIn(0, 23)
+                    hourlyMs[hour] += dur
+                }
+            }
+
+            val appsByPkg = apps.associateBy { it.packageName }
+            val catMs = mutableMapOf<String, Long>()
+            pkgDurationMs.forEach { (pkg, ms) ->
+                val cat = appsByPkg[pkg]?.category?.ifBlank { "Inne" } ?: "System"
+                catMs[cat] = (catMs[cat] ?: 0L) + ms
+            }
+
+            val totalMin = (pkgDurationMs.values.sum() / 60_000L).toInt()
+            val hourlyMin = hourlyMs.map { (it / 60_000L).toInt().coerceIn(0, 60) }
+            val topCats = catMs.entries
+                .sortedByDescending { it.value }
+                .take(3)
+                .mapIndexed { idx, entry ->
+                    ScreenTimeCategoryStat(
+                        name = entry.key,
+                        minutes = (entry.value / 60_000L).toInt().coerceAtLeast(1),
+                        color = categoryPalette[idx % categoryPalette.size]
+                    )
+                }
+
+            ScreenTimeData(
+                totalMinutes = totalMin,
+                hourlyMinutes = hourlyMin,
+                topCategories = topCats,
+                isSystemExact = true
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun buildEstimatedFromLaunches(
+        context: Context,
+        apps: List<AppInfo>
+    ): ScreenTimeData {
+        val prefs = context.applicationContext.getSharedPreferences(DAILY_PREFS, Context.MODE_PRIVATE)
+        val todayKey = LocalDate.now().toString()
+        val isSameDay = prefs.getString(KEY_DAY, "") == todayKey
+
+        val hourlyLaunches = if (isSameDay) {
+            val parts = prefs.getString(KEY_HOURLY, "").orEmpty().split(',')
+            List(24) { idx -> parts.getOrNull(idx)?.toIntOrNull() ?: 0 }
+        } else {
+            List(24) { 0 }
+        }
+
+        val todayPkgCounts = mutableMapOf<String, Int>()
+        if (isSameDay) {
+            try {
+                val obj = JSONObject(prefs.getString(KEY_PKGS, "{}") ?: "{}")
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optInt(k, 0)
+                    if (v > 0) todayPkgCounts[k] = v
+                }
+            } catch (e: Exception) {
+                Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+            }
+        }
+
+        val appsByPkg = apps.associateBy { it.packageName }
+        val catCounts = mutableMapOf<String, Int>()
+        var totalLaunchesToday = 0
+        todayPkgCounts.forEach { (pkg, count) ->
+            totalLaunchesToday += count
+            val cat = appsByPkg[pkg]?.category?.ifBlank { "Inne" } ?: "Inne"
+            catCounts[cat] = (catCounts[cat] ?: 0) + count
+        }
+
+        val now = LocalTime.now()
+        val elapsedTodayMin = (now.hour * 60 + now.minute).coerceAtLeast(1)
+        val hourlyMin = hourlyLaunches.map { (it * 3).coerceIn(0, 58) }
+        val rawEstTotal = (totalLaunchesToday * 3).coerceAtMost(elapsedTodayMin)
+
+        val topCats = if (catCounts.isEmpty()) {
+            apps.groupBy { it.category.ifBlank { "Inne" } }
+                .entries
+                .sortedByDescending { it.value.size }
+                .take(3)
+                .mapIndexed { idx, entry ->
+                    ScreenTimeCategoryStat(
+                        name = entry.key,
+                        minutes = 0,
+                        color = categoryPalette[idx % categoryPalette.size]
+                    )
+                }
+        } else {
+            catCounts.entries
+                .sortedByDescending { it.value }
+                .take(3)
+                .mapIndexed { idx, entry ->
+                    ScreenTimeCategoryStat(
+                        name = entry.key,
+                        minutes = (entry.value * 3).coerceIn(1, rawEstTotal.coerceAtLeast(1)),
+                        color = categoryPalette[idx % categoryPalette.size]
+                    )
+                }
+        }
+
+        return ScreenTimeData(
+            totalMinutes = rawEstTotal,
+            hourlyMinutes = hourlyMin,
+            topCategories = topCats,
+            isSystemExact = false
+        )
+    }
+
+    fun formatDuration(totalMinutes: Int): String {
+        if (totalMinutes <= 0) return "0 min"
+        val h = totalMinutes / 60
+        val m = totalMinutes % 60
+        return when {
+            h > 0 && m > 0 -> "${h}h ${m}min"
+            h > 0 -> "${h}h"
+            else -> "${m} min"
+        }
+    }
+}
+
+data class LocationCompassData(
+    val placeTitle: String = "Warszawa",
+    val subtitle: String = "Lokalizacja przybliżona",
+    val lat: Double = 52.2297,
+    val lon: Double = 21.0122,
+    val hasGpsFix: Boolean = false
+)
+
+object LocationCompassHub {
+    private val _location = MutableStateFlow(LocationCompassData())
+    val location: StateFlow<LocationCompassData> = _location.asStateFlow()
+
+    @SuppressLint("MissingPermission")
+    suspend fun refreshLocation(
+        context: Context,
+        settings: LauncherSettings
+    ) = withContext(Dispatchers.IO) {
+        val hasPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        var bestLoc: Location? = null
+        if (hasPerm) {
+            bestLoc = WeatherHub.fetchFreshDeviceLocation(context)
+        }
+
+        val lat = bestLoc?.latitude ?: settings.weatherLat
+        val lon = bestLoc?.longitude ?: settings.weatherLon
+        val hasFix = bestLoc != null
+
+        var title = settings.weatherCity
+        var sub = if (hasFix) {
+            String.format(Locale.US, "%.4f°N, %.4f°E", lat, lon)
+        } else {
+            "Miasto z pogody • włącz GPS"
+        }
+
+        if (hasFix) {
+            try {
+                @Suppress("DEPRECATION")
+                val addresses = Geocoder(context, Locale.forLanguageTag("pl-PL"))
+                    .getFromLocation(lat, lon, 1)
+                val addr = addresses?.firstOrNull()
+                if (addr != null) {
+                    val street = listOfNotNull(addr.thoroughfare, addr.subThoroughfare)
+                        .joinToString(" ")
+                        .trim()
+                    val area = addr.subLocality ?: addr.locality ?: settings.weatherCity
+                    if (street.isNotBlank()) {
+                        title = street
+                        sub = area
+                    } else if (area.isNotBlank()) {
+                        title = area
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+            }
+        }
+
+        _location.value = LocationCompassData(
+            placeTitle = title,
+            subtitle = sub,
+            lat = lat,
+            lon = lon,
+            hasGpsFix = hasFix
+        )
+    }
+
+    fun openMapsApp(context: Context, lat: Double, lon: Double, label: String) {
+        try {
+            val encodedLabel = Uri.encode(label)
+            val geoUri = Uri.parse("geo:$lat,$lon?q=$lat,$lon($encodedLabel)")
+            val intent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lon")
+                context.startActivity(Intent(Intent.ACTION_VIEW, webUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                LiquidToast.show(context, "Nie można otworzyć Map", Toast.LENGTH_SHORT)
+            }
+        }
+    }
+
+    fun headingToCardinal(degrees: Float): String {
+        val norm = ((degrees % 360f) + 360f) % 360f
+        val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val index = (((norm + 22.5f) % 360f) / 45f).toInt().coerceIn(0, 7)
+        return dirs[index]
+    }
+}
+
+@Composable
+fun rememberCompassHeadingState(enabled: Boolean): State<Float> {
+    val context = LocalContext.current
+    val headingState = remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(context, enabled) {
+        if (!enabled) {
+            return@DisposableEffect onDispose {}
+        }
+
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sm?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        if (sm == null || rotSensor == null) {
+            return@DisposableEffect onDispose {}
+        }
+
+        val rotMatrix = FloatArray(9)
+        val orientation = FloatArray(3)
+        var smoothDeg = 0f
+        var initialized = false
+        var registered = false
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                SensorManager.getOrientation(rotMatrix, orientation)
+                val deg = ((Math.toDegrees(orientation[0].toDouble()).toFloat()) + 360f) % 360f
+                if (!initialized) {
+                    smoothDeg = deg
+                    initialized = true
+                } else {
+                    var delta = deg - smoothDeg
+                    if (delta > 180f) delta -= 360f
+                    if (delta < -180f) delta += 360f
+                    smoothDeg = (smoothDeg + delta * 0.18f + 360f) % 360f
+                }
+                // Pół stopnia jest niewidoczne, a każda zmiana rysuje widżet od nowa.
+                if (kotlin.math.abs(headingState.floatValue - smoothDeg) >= 0.5f) headingState.floatValue = smoothDeg
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+
+        fun register() {
+            if (!registered) {
+                sm.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_UI)
+                registered = true
+            }
+        }
+
+        fun unregister() {
+            if (registered) {
+                sm.unregisterListener(listener)
+                registered = false
+            }
+        }
+
+        whileResumed(context, start = ::register, stop = ::unregister)
+    }
+
+    return headingState
+}
+
+object WeatherAppLauncher {
+    private val knownWeatherPackages = listOf(
+        "com.google.android.apps.weather",
+        "com.sec.android.daemonapp",
+        "com.miui.weather2",
+        "com.huawei.android.totemweather",
+        "com.coloros.weather2",
+        "com.oplus.weather",
+        "net.oneplus.weather",
+        "com.motorola.timeweatherwidget",
+        "com.accuweather.android",
+        "com.weather.Weather",
+        "cz.seznam.windy"
+    )
+
+    fun openWeatherApp(context: Context, cityQuery: String = "") {
+        val pm = context.packageManager
+        if (startFirst(context, knownWeatherPackages)) return
+
+        try {
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val match = pm.queryIntentActivities(mainIntent, 0).firstOrNull { ri ->
+                val pkg = ri.activityInfo.packageName
+                val lbl = ri.loadLabel(pm).toString().lowercase()
+                pkg != context.packageName &&
+                    (pkg.contains("weather", ignoreCase = true) ||
+                        lbl.contains("pogoda") ||
+                        lbl.contains("weather"))
+            }
+            if (match != null) {
+                val launchIntent = pm.getLaunchIntentForPackage(match.activityInfo.packageName)
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launchIntent)
+                    return
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+
+        val query = if (cityQuery.isNotBlank()) "pogoda $cityQuery" else "pogoda"
+        SystemActions.searchGoogle(context, query)
+    }
+}
+
+
+object WidgetAppLauncher {
+    private val knownClockPackages = listOf(
+        "com.google.android.deskclock",
+        "com.sec.android.app.clockpackage",
+        "com.android.deskclock",
+        "com.oneplus.deskclock",
+        "com.coloros.alarmclock",
+        "com.miui.clock",
+        "com.huawei.deskclock"
+    )
+
+    private val knownWellbeingPackages = listOf(
+        "com.google.android.apps.wellbeing",
+        "com.samsung.android.forest",
+        "com.oneplus.brickmode",
+        "com.xiaomi.misettings"
+    )
+
+    fun openClockApp(context: Context) {
+        try {
+            val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            return
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+
+        val pm = context.packageManager
+        if (startFirst(context, knownClockPackages)) return
+
+        try {
+            val main = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val match = pm.queryIntentActivities(main, 0).firstOrNull { ri ->
+                val p = ri.activityInfo.packageName
+                val lbl = ri.loadLabel(pm).toString().lowercase()
+                p != context.packageName &&
+                    (p.contains("clock", ignoreCase = true) ||
+                        lbl.contains("zegar") ||
+                        lbl.contains("clock"))
+            }
+            if (match != null) {
+                pm.getLaunchIntentForPackage(match.activityInfo.packageName)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(it)
+                    return
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+
+        LiquidToast.show(context, "Nie znaleziono aplikacji Zegar", Toast.LENGTH_SHORT)
+    }
+
+    fun openBatterySettings(context: Context) {
+        val candidates = listOf(
+            Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
+            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                return
+            } catch (e: Exception) {
+                Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+            }
+        }
+    }
+
+    fun openDigitalWellbeing(context: Context) {
+        if (startFirst(context, knownWellbeingPackages)) return
+
+        try {
+            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            LiquidToast.show(context, "Nie można otworzyć statystyk użycia", Toast.LENGTH_SHORT)
+        }
+    }
+
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun expandNotificationShade(context: Context) {
+        try {
+            val statusBarService = context.getSystemService("statusbar") ?: return
+            val statusBarManager = Class.forName("android.app.StatusBarManager")
+            val method = try {
+                statusBarManager.getMethod("expandNotificationsPanel")
+            } catch (_: NoSuchMethodException) {
+                statusBarManager.getMethod("expand")
+            }
+            method.invoke(statusBarService)
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+}
+
+/** Uruchamia pierwszą zainstalowaną aplikację z listy. False, gdy żadna się nie otworzyła. */
+private fun startFirst(context: Context, packages: List<String>): Boolean {
+    for (pkg in packages) {
+        try {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return true
+        } catch (e: Exception) {
+            Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+    return false
+}

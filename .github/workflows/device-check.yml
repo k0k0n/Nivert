@@ -1,0 +1,71 @@
+name: Sprawdzian na emulatorach
+
+# Tylko na żądanie: jeden przebieg to kilkadziesiąt minut Actions, a ich pula jest ograniczona.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Układ w dp jak na telefonie z nazwy, ale mniej pikseli: grafikę liczy tu procesor.
+          - { name: a10-slaby-telefon, api: 29, size: 360x800, density: 140, ram: 2048, cores: 2, gpu: swiftshader_indirect }
+          - { name: a11-maly-ekran, api: 30, size: 360x640, density: 160, ram: 2048, cores: 2, gpu: swiftshader_indirect }
+          - { name: a12-telefon, api: 31, size: 540x1170, density: 220, ram: 3072, cores: 2, gpu: swiftshader_indirect }
+          - { name: a13-jak-S23, api: 33, size: 540x1170, density: 240, ram: 3072, cores: 2, gpu: swiftshader_indirect }
+          - { name: a15-telefon, api: 35, size: 540x1170, density: 220, ram: 3072, cores: 2, gpu: swangle_indirect }
+          - { name: a16-skladany, api: 36, size: 906x1088, density: 210, ram: 3072, cores: 2, gpu: swangle_indirect }
+    steps:
+      - uses: actions/checkout@v5
+
+      # Dokładnie ten plik, który trafia na telefony.
+      - name: Pobierz ostatnie wydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download -p Nivert.apk
+
+      - name: Uruchom emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install emulator "$IMG" >/dev/null
+          echo no | avdmanager create avd -n t -k "$IMG" -d pixel_5
+          # Kod wyjścia trafia do logu, bo emulator potrafi zniknąć bez słowa.
+          nohup bash -c 'emulator -avd t -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics \
+            -camera-back none -memory ${{ matrix.ram }} -cores ${{ matrix.cores }}; echo "EMULATOR KOD WYJSCIA $?"' > emulator.log 2>&1 &
+          sleep 5; pgrep -f "avd t" >/dev/null || { cat emulator.log; exit 1; }
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+          sleep 40
+
+      - name: Sprawdzian
+        run: |
+          command -v montage >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null
+          free -m; nproc
+          python3 tools/device-check/check.py ${{ matrix.name }} ${{ matrix.size }} ${{ matrix.density }}
+
+      - name: Log emulatora po błędzie
+        if: failure()
+        run: grep -v "androidboot\|Extensions" emulator.log | tail -40; sudo dmesg | tail -8; timeout 20 adb logcat -d -t 80 2>/dev/null | cut -c1-200 || true
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: sprawdzian-${{ matrix.name }}
+          path: wynik/
+          if-no-files-found: ignore

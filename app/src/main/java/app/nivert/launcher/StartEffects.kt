@@ -1,0 +1,361 @@
+package app.nivert.launcher
+
+import android.app.Activity
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.runtime.*
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.LocalTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val REMOVAL_UNDO_MS = 5_000L
+
+// To, co na ekranie głównym dzieje się samo: reakcje na system, zegar i powrót na pulpit.
+
+/** Strony i tryby edycji: usunięta strona, przejście na Bibliotekę albo Widok Dzisiaj, zamknięte ustawienia. */
+@Composable
+internal fun StartStage.KeepPagesInOrder() {
+    LaunchedEffect(showSettings) {
+        if (!showSettings) settingsOpenAppearance = false
+    }
+    LaunchedEffect(homePageCount) {
+        if (pagerState.currentPage > homePageCount + 1) {
+            pagerState.scrollToPage(1)
+        }
+    }
+    LaunchedEffect(pagerState, appLibraryPageIndex) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { curPage ->
+                val onToday = curPage == 0
+                val onLib = curPage >= appLibraryPageIndex
+                if ((onLib || onToday) && isEditMode) {
+                    isEditMode = false
+                }
+                if (!onToday && isTodayEditMode) {
+                    isTodayEditMode = false
+                }
+            }
+    }
+    LaunchedEffect(pagerState) {
+        // Tryb edycji Biblioteki kończy się po przejściu na inną stronę.
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { isLibraryEditMode = false }
+    }
+}
+
+/** Przycisk domu, wejście na pulpit i aktualizacja uruchomiona z powiadomienia. */
+@Composable
+internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdateTrigger: Int) {
+    LaunchedEffect(Unit) {
+        // Bez collectLatest: wyjście w połowie ruchu cofa postęp, a ten sam ruch po prostu leci dalej.
+        snapshotFlow { homeEntrance.round }.collect { homeEntrance.play() }
+    }
+    val latestOnHomePressed by rememberUpdatedState { onHomePressed() }
+    LaunchedEffect(Unit) {
+        snapshotFlow { homePressTrigger.intValue }.collect { if (it > 0) latestOnHomePressed() }
+    }
+
+    LaunchedEffect(runUpdateTrigger) {
+        if (runUpdateTrigger > 0) OtaHub.runAvailableUpdate(context)
+    }
+}
+
+/** Wyszukiwarka otwiera się i zamyka jednym ruchem, a jej okno czeka gotowe. */
+@Composable
+internal fun StartStage.PrepareSearch() {
+    LaunchedEffect(searchPull, showSearch) { searchPull.settle(open = showSearch) }
+    // Budowanie okna wyszukiwarki trwa kilka klatek, więc robimy to w ciszy, a nie pod palcem.
+    // Po zamknięciu stara kopia znika razem z wpisanym tekstem i po chwili powstaje świeża.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow {
+                SearchFlowRules.preparation(
+                    onScreen = showSearch || searchPull.inTree,
+                    busy = isLoading || fingerOnScreen || anyOverlayOpen || pagerState.isScrollInProgress || islandExpanded.value
+                )
+            }.collectLatest { step ->
+                when (step) {
+                    SearchFlowRules.Preparation.IN_USE -> searchPrepared = false
+                    SearchFlowRules.Preparation.WAIT -> Unit
+                    SearchFlowRules.Preparation.QUIET -> if (!searchPrepared) {
+                        delay(SearchFlowRules.QUIET_MS)
+                        searchPrepared = true
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Usunięty element można chwilę przywrócić z kosza. */
+@Composable
+internal fun StartStage.ForgetRemovalInTime() {
+    LaunchedEffect(homeRemoval) {
+        val removal = homeRemoval ?: return@LaunchedEffect
+        // Kosz zamyka się po chwili albo gdy ktoś w tym czasie przestawił pulpit.
+        withTimeoutOrNull(REMOVAL_UNDO_MS) {
+            snapshotFlow { state }.dropWhile { !removal.canUndo(it) }.first { !removal.canUndo(it) }
+        }
+        forgetRemoval()
+    }
+}
+
+/** Dane widżetów i aktualizacje: przy starcie, po zmianie ustawień i co jakiś czas. */
+@Composable
+internal fun StartStage.KeepDataFresh() {
+    val hasNotificationAccess = rememberNotificationAccess()
+    LaunchedEffect(hasNotificationAccess) {
+        if (hasNotificationAccess) {
+            MediaHub.bind(context)
+        }
+    }
+
+    LaunchedEffect(hasCalendarAccess, isLoading) {
+        if (!isLoading && hasCalendarAccess) {
+            CalendarHub.refreshEvents(context)
+        }
+    }
+
+    DisposableEffect(context) {
+        StepCounterHub.start(context)
+        onDispose {
+            StepCounterHub.stop(context)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        QuickControlsHub.init(context)
+        BluetoothBatteryHub.refresh(context)
+        SystemMonitorHub.refresh(context)
+        OtaHub.checkSilentlyIfDue(context)
+        while (true) {
+            delay(3L * 60L * 1000L)
+            val lifecycle = (context as? ComponentActivity)?.lifecycle
+            if (lifecycle == null || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                OtaHub.checkSilentlyIfDue(context)
+            }
+        }
+    }
+
+    LaunchedEffect(isLoading, settings.autoGpsWeather) {
+        if (!isLoading && settings.autoGpsWeather) {
+            maybeRefreshAutoGpsWeather(force = true)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            TodayDateHub.refreshIfChanged()
+            delay(60_000L)
+        }
+    }
+
+    LaunchedEffect(settings.weatherLat, settings.weatherLon, settings.weatherCity, isLoading) {
+        if (!isLoading) {
+            WeatherHub.refreshIfNeeded(settings)
+            LocationCompassHub.refreshLocation(context, settings)
+        }
+    }
+
+    LaunchedEffect(apps, state.usageCounts, isLoading) {
+        if (!isLoading && apps.isNotEmpty()) {
+            ScreenTimeHub.refresh(context, apps, state.usageCounts)
+        }
+    }
+}
+
+/** Profil skupienia włączany o wyznaczonej godzinie. */
+@Composable
+internal fun StartStage.FollowProfileSchedule() {
+    var lastAutoScheduledProfileId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.autoProfileScheduleEnabled, state.focusProfiles) {
+        if (!state.autoProfileScheduleEnabled) {
+            lastAutoScheduledProfileId = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            val hour = LocalTime.now().hour
+            val matched = FocusProfileEngine.resolveScheduledProfileId(state.focusProfiles, hour)
+            if (matched != null && matched != lastAutoScheduledProfileId) {
+                lastAutoScheduledProfileId = matched
+                if (state.activeProfileId != matched) {
+                    activateFocusProfile(matched, showToast = false)
+                }
+            }
+            delay(60_000L)
+        }
+    }
+}
+
+/** Gest i przycisk Wstecz: najpierw okna, potem tryby edycji, na końcu pierwsza strona. */
+@Composable
+internal fun StartStage.HandleBack() {
+    // Od Androida 14 okno na wierzchu uchyla się razem z gestem Wstecz; wcześniej postęp nie przychodzi.
+    PredictiveBackHandler(enabled = true) { progress ->
+        try {
+            progress.collect { event -> if (overlays.anyOpen) overlayMotion.back = event.progress }
+        } catch (cancelled: CancellationException) {
+            scope.launch {
+                animate(overlayMotion.back ?: 0f, 0f, animationSpec = tween(180)) { value, _ -> overlayMotion.back = value }
+                overlayMotion.back = null
+            }
+            throw cancelled
+        }
+        overlayMotion.back = null
+        // Najpierw nakładki (kolejność: StartOverlay.backPriority), potem tryby edycji, na końcu powrót na pulpit.
+        val closed = overlays.closeTopmost()
+        when {
+            closed is StartOverlay.ImportBackupPassword -> importPasswordError = null
+            closed is StartOverlay.Folder -> openFolderInEditMode = false
+            closed != null -> Unit
+            isTodayEditMode -> isTodayEditMode = false
+            isEditMode -> isEditMode = false
+            pagerState.currentPage != 1 || !pagerState.isAligned -> scope.launch { pagerState.animateScrollToPage(1) }
+        }
+    }
+}
+
+/** Kolor ikon systemu nad pulpitem i pasek nawigacji. Po powrocie odświeża też to, co mogło się zmienić poza launcherem. */
+@Composable
+internal fun StartStage.KeepSystemBars(
+    palette: WallpaperGlassPalette,
+    photoTone: PhotoTone?,
+    windowFocusTrigger: IntState,
+    returnFromAppTrigger: IntState
+) {
+    // Góra zdjęcia bywa inna niż reszta, np. jasne niebo nad ciemnym lasem.
+    val lightUnderStatusBar = photoTone?.lightTop ?: palette.isLightWallpaper
+    val latestLightUnderStatusBar by rememberUpdatedState(lightUnderStatusBar)
+    val latestIsLightWallpaper by rememberUpdatedState(palette.isLightWallpaper)
+    fun applySystemBarsAppearance() {
+        val act = context as? Activity ?: return
+        val win = act.window ?: return
+        val onHomeDesktop = pagerState.settledPage in 1..homePageCount
+        // Biblioteka i Widok Dzisiaj mają w jasnym motywie jasną zasłonę.
+        val lightBehindBars = if (onHomeDesktop) latestIsLightWallpaper else ActiveTheme.isLight
+        val lightBehindStatusBar = if (onHomeDesktop) latestLightUnderStatusBar else ActiveTheme.isLight
+        val lightOverlayScrim = ActiveTheme.lightGlass?.hasLightScrim == true
+        val darkIconsAllowed = !anyOverlayOpen || lightOverlayScrim
+        val hideNav = state.settings.hideNavigationBar
+        try {
+            val ctrl = WindowInsetsControllerCompat(win, win.decorView)
+            ctrl.isAppearanceLightStatusBars = lightBehindStatusBar && darkIconsAllowed
+            ctrl.isAppearanceLightNavigationBars = lightBehindBars && darkIconsAllowed
+            ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (hideNav) {
+                ctrl.hide(WindowInsetsCompat.Type.navigationBars())
+            } else {
+                ctrl.show(WindowInsetsCompat.Type.navigationBars())
+            }
+        } catch (e: Exception) {
+            Log.w("Nivert/StartScreen", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+
+    DisposableEffect(context) {
+        val lifecycle = (context as? ComponentActivity)?.lifecycle
+        var refreshJob: Job? = null
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                refreshJob?.cancel()
+                StepCounterHub.start(context, live = false)
+            }
+            if (event == Lifecycle.Event.ON_PAUSE && showHiddenVault) {
+                showHiddenVault = false
+            }
+            if (event == Lifecycle.Event.ON_RESUME) {
+                applySystemBarsAppearance()
+                TodayDateHub.refreshIfChanged()
+                refreshJob?.cancel()
+                refreshJob = scope.launch {
+                    delay(120L)
+                    applySystemBarsAppearance()
+                    // Reszta czeka na koniec powrotu: to odczyty z systemu i dysku, które zabierały pierwsze klatki.
+                    delay(AFTER_RETURN_MS)
+                    hasPostNotificationsAccess = OtaHub.hasPostNotificationsPermission(context)
+                    lastCrashReport = CrashLog.getLastCrash(context)
+                    BluetoothBatteryHub.refresh(context)
+                    SystemMonitorHub.refresh(context)
+                    StepCounterHub.start(context)
+                    maybeRefreshAutoGpsWeather(force = false)
+                    if (apps.isNotEmpty()) {
+                        ScreenTimeHub.refresh(context, apps, state.usageCounts)
+                    }
+                    delay(1800L)
+                    OtaHub.checkSilentlyIfDue(context)
+                }
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(
+        palette.isLightWallpaper,
+        lightUnderStatusBar,
+        ActiveTheme.isLight,
+        anyOverlayOpen,
+        homePageCount,
+        settings.hideNavigationBar
+    ) {
+        snapshotFlow { windowFocusTrigger.intValue to returnFromAppTrigger.intValue }.collectLatest {
+            applySystemBarsAppearance()
+            if (state.settings.hideNavigationBar) {
+                delay(140L)
+                applySystemBarsAppearance()
+            }
+        }
+    }
+
+    // Zmiana strony w HorizontalPager odświeża kolor ikon paska stanu przez snapshotFlow,
+    // bez wywoływania pełnej rekompozycji StartScreen() przy każdym przesunięciu.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { applySystemBarsAppearance() }
+    }
+}
+
+/** Zmienia się po powrocie na pulpit, a z nim zaczynają od nowa długie teksty. */
+@Composable
+internal fun rememberMarqueeRound(returnFromAppTrigger: IntState): Int {
+    // Liczniki z MainActivity czytamy w efektach, a nie w kompozycji: inaczej każdy powrót na pulpit
+    // składałby cały ekran od nowa, zanim pokaże się pierwsza klatka.
+    var marqueeRound by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { returnFromAppTrigger.intValue }.collectLatest { round ->
+            if (round > 0) {
+                delay(AFTER_RETURN_MS)
+                marqueeRound = round
+            }
+        }
+    }
+    return marqueeRound
+}
+
+@Composable
+internal fun StartStage.rememberNotificationAccess(): Boolean {
+    val isListenerConnected by NotificationHub.isConnected.collectAsStateWithLifecycle()
+    return isListenerConnected || NotificationHub.isPermissionGranted(context)
+}
