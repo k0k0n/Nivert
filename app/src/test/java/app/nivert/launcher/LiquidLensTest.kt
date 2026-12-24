@@ -50,6 +50,14 @@ class LiquidLensTest {
         assertTrue("uniform float${LensSurface.MAX_GLASSES} corners;" in LENS_SHADER)
     }
 
+    /** Tęcza i smugi na ikonach pod paskiem: obraz czytany jest raz, więc nie ma z czego zrobić rozmycia ani rozszczepienia. */
+    @Test
+    fun barsAboveListsAreClear() {
+        val water = LENS_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")
+        assertEquals(1, Regex("content\\.eval").findAll(water).count())
+        assertTrue("w pasku zostaje spokojny środek", LensLook.DEPTH < PAGE_PILL / 2)
+    }
+
     /** Nazwa jak wbudowana funkcja odrzuca cały shader, a wtedy soczewka znika bez żadnego błędu na ekranie. */
     @Test
     fun shaderNamesDoNotClashWithBuiltIns() {

@@ -50,6 +50,9 @@ internal val ICON_RIM = 10.dp
 /** Środek karty powiększa tapetę jak grube szkło, więc przy ruchu widać ją w całym widżecie, a nie tylko na brzegu. */
 private const val CARD_ZOOM = 1.24f
 private const val RIM_RAINBOW = 0.05f
+/** Jak szybko załamanie rośnie ku krawędzi. Pasek nad listą jest niski, więc jego środek musi zostać spokojny. */
+private const val RIM_CURVE = 2.2f
+private const val WATER_CURVE = 4f
 private val WINDOW_DEPTH = 30.dp
 private val WINDOW_BEND = 34.dp
 
@@ -84,6 +87,7 @@ internal class WallpaperRims {
         val depth: Dp,
         val stack: RimStack?,
         val layer: Int,
+        val water: Boolean,
         val order: () -> Float,
         val strength: () -> Float
     ) {
@@ -140,7 +144,7 @@ internal class WallpaperRims {
                 if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone)
                 if (own * strength > 0.01f) {
                     // Kopia środka ma już gotowe kolory, więc brzeg bierze je z niej, zamiast liczyć w każdej klatce.
-                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx())
+                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water)
                 }
             }
             if (window == null) glass() else {
@@ -224,11 +228,12 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         drawIntoCanvas { it.nativeCanvas.drawRoundRect(card.left, card.top, card.right, card.bottom, radius, radius, solid) }
     }
 
-    private fun place(scope: DrawScope, card: Rect, radius: Float, depth: Float, bend: Float, strength: Float, zone: RimZone, magnify: Float) = with(scope) {
+    private fun place(scope: DrawScope, card: Rect, radius: Float, depth: Float, bend: Float, strength: Float, zone: RimZone, magnify: Float, rainbow: Float = RIM_RAINBOW) = with(scope) {
         shader.setFloatUniform("magnify", 1f / magnify)
         shader.setFloatUniform("joined", 0f)
+        shader.setFloatUniform("curve", RIM_CURVE)
         shader.setFloatUniform("card", card.center.x, card.center.y, card.width / 2f, card.height / 2f)
-        shader.setFloatUniform("rim", radius, depth, bend, RIM_RAINBOW)
+        shader.setFloatUniform("rim", radius, depth, bend, rainbow)
         shader.setFloatUniform("mid", center.x, center.y, photo.width / 2f, photo.height / 2f)
         shader.setFloatUniform("zoom", photo.width / (size.width * WallpaperCopy.systemZoom))
         shader.setFloatUniform("power", strength)
@@ -236,11 +241,14 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** [toned] = 1 daje brzegowi to samo powiększenie co środkowi. Inaczej w karcie widać ramkę. */
-    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float) = with(scope) {
+    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float, water: Boolean) = with(scope) {
         val half = minOf(card.width, card.height) / 2f
-        val depth = minOf(deep, half)
         val radius = minOf(corner, half)
-        place(this, card, radius, depth, RIM_BEND.toPx() * depth / RIM_DEPTH.toPx(), strength, zone, 1f + (CARD_ZOOM - 1f) * toned)
+        // Pasek wygina tapetę tak samo jak ikony, które pod nim przejeżdżają.
+        val depth = if (water) minOf(LensLook.DEPTH.toPx(), radius) else minOf(deep, half)
+        val bend = if (water) LensLook.BEND.toPx() else RIM_BEND.toPx() * depth / RIM_DEPTH.toPx()
+        place(this, card, radius, depth, bend, strength, zone, 1f + (CARD_ZOOM - 1f) * toned, rainbow = if (water) 0f else RIM_RAINBOW)
+        if (water) shader.setFloatUniform("curve", WATER_CURVE)
         shader.setFloatUniform("whole", 0f)
         shader.setFloatUniform("joined", toned)
         shader.setFloatUniform("gloss", 1f)
@@ -264,7 +272,7 @@ internal fun rimPenOf(photo: Bitmap?): RimPen? {
 
 /**
  * Zgłasza kartę do załamania tapety. [strength] gasi brzeg, np. gdy karta stosu właśnie odjeżdża.
- * Karta z wyższą [layer] leży na tych z niższą, np. ikona na docku.
+ * Karta z wyższą [layer] leży na tych z niższą, np. ikona na docku. [water] to pasek nad listą: czysta kropla bez tęczy.
  */
 @Composable
 internal fun Modifier.wallpaperRim(
@@ -273,6 +281,7 @@ internal fun Modifier.wallpaperRim(
     depth: Dp = RIM_DEPTH,
     stack: RimStack? = null,
     layer: Int = 0,
+    water: Boolean = false,
     strength: () -> Float = { 1f }
 ): Modifier {
     val rims = LocalWallpaperRims.current
@@ -281,8 +290,8 @@ internal fun Modifier.wallpaperRim(
     val pageFade by rememberUpdatedState(LocalRimFade.current)
     val surface = LocalRimSurface.current
     val lift by rememberUpdatedState(LocalRimLift.current)
-    val card = remember(rims, corner, surface, depth, stack, layer) {
-        WallpaperRims.Card(corner, surface, depth, stack, layer, { lift() + (stack?.order?.invoke() ?: 0f) }) { latestStrength() * pageFade() }
+    val card = remember(rims, corner, surface, depth, stack, layer, water) {
+        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }) { latestStrength() * pageFade() }
     }
     DisposableEffect(rims, card) {
         rims.add(card)
@@ -325,6 +334,7 @@ uniform float whole;
 uniform float gloss;
 uniform float magnify;
 uniform float joined;
+uniform float curve;
 
 half4 at(float2 p) {
     return photo.eval((card.xy + (p - card.xy) * magnify - mid.xy) * zoom + mid.zw);
@@ -334,7 +344,7 @@ half4 main(float2 p) {
     float d = edge(p, card, rim.x);
     float t = clamp(1.0 + d / rim.y, 0.0, 1.0);
     float2 o = outward(p, card, rim.x);
-    float2 n = o * rim.z * pow(t, 2.2);
+    float2 n = o * rim.z * pow(t, curve);
     half4 r = at(p - n * (1.0 - rim.w));
     half4 g = at(p - n);
     half4 b = at(p - n * (1.0 + rim.w));

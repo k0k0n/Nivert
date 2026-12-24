@@ -71,12 +71,10 @@ internal val lensWorks: Boolean by lazy {
 
 /** Wygląd soczewki w jednym miejscu, żeby pasek, Biblioteka i krople były z tego samego szkła. */
 internal object LensLook {
-    /** O ile krawędź przesuwa obraz. */
-    val BEND = 32.dp
-    /** Jak szeroki jest wygięty brzeg. */
-    val DEPTH = 22.dp
-    val BLUR = 2.6.dp
-    const val RAINBOW = 0.10f
+    /** O ile krawędź paska nad listą przesuwa obraz. Wartości wybrane na makiecie: pełna soczewka, bez tęczy i rozmycia. */
+    val BEND = 58.dp
+    /** Jak szeroki jest wygięty brzeg. Głębiej jest spokojny środek. */
+    val DEPTH = 24.dp
     val DROP_BEND = 9.dp
     const val DROP_RAINBOW = 0.09f
     const val DROP_ZOOM = 0.14f
@@ -214,7 +212,7 @@ private fun Modifier.underGlass(
                 shader.setFloatUniform("above", above)
                 shader.setFloatUniform("header", header.toPx(), PAGE_FADE.toPx())
                 shader.setFloatUniform("below", bottom.toPx(), below)
-                shader.setFloatUniform("look", LensLook.BEND.toPx(), LensLook.DEPTH.toPx(), LensLook.BLUR.toPx(), LensLook.RAINBOW)
+                shader.setFloatUniform("look", LensLook.BEND.toPx(), LensLook.DEPTH.toPx())
                 shader.setFloatUniform("light", if (lightInk) 1f else 0f)
                 band.clip = true
                 band.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
@@ -319,39 +317,18 @@ uniform float glass;
 uniform float above;
 uniform float2 header;
 uniform float2 below;
-uniform float4 look;
+uniform float2 look;
 uniform float light;
 
-half4 soft(float2 p, float r) {
-    float a = r * 0.92;
-    float b = r * 0.38;
-    half4 c = content.eval(p) * 2.0;
-    c += content.eval(p + float2(a, b)) + content.eval(p - float2(a, b));
-    c += content.eval(p + float2(-b, a)) + content.eval(p + float2(b, -a));
-    c += content.eval(p + float2(a, -a) * 0.62) + content.eval(p + float2(-a, a) * 0.62);
-    return c / 8.0;
-}
-
 half4 through(float2 p, float4 g, float r, float d) {
-    // Gruby brzeg: im bliżej krawędzi, tym mocniej obraz ucieka do środka szkła.
-    float t = clamp(1.0 + d / look.y, 0.0, 1.0);
-    float bend = look.x * (1.0 - sqrt(max(0.0, 1.0 - t * t)));
-    // Na karcie leżą przyciski: w głębi obraz jest mocniej rozmyty, a na brzegu zostaje wyraźny.
+    // Czyste grube szkło: środek stoi spokojnie, a im bliżej brzegu, tym mocniej obraz ucieka w głąb, jak pod kroplą.
+    // Jedno odczytanie, bez rozmycia i bez rozszczepiania kolorów.
+    float t = clamp(1.0 + d / min(look.y, r), 0.0, 1.0);
+    half4 c = content.eval(p - outward(p, g, r) * look.x * (1.0 - sqrt(max(0.0, 1.0 - t * t))));
+    // Kolory zostają żywe. Cichnie tylko obraz pod samym napisem, a na karcie, gdzie leżą przyciski, cały środek.
     float card = smoothstep(28.5 * dp, 32.0 * dp, g.w);
-    float blur = look.z * (1.0 - 0.5 * t) * (1.0 + 1.4 * card * (1.0 - t));
-    half4 c;
-    if (bend < 0.5) {
-        c = soft(p, blur);
-    } else {
-        float2 n = outward(p, g, r) * bend;
-        half4 a = soft(p - n * (1.0 - look.w), blur);
-        half4 m = soft(p - n, blur);
-        half4 b = soft(p - n * (1.0 + look.w), blur);
-        c = half4(a.r, m.g, b.b, max(m.a, max(a.a, b.a)));
-    }
-    // Pod napisem na szkle obraz cichnie, żeby biała ikona nie zjadła białych liter.
-    float2 q = (p - g.xy) / float2(min(g.z, 92.0 * dp), g.w * 1.1);
-    float quiet = mix(0.14 + 0.38 * exp(-dot(q, q)), 0.16 + 0.42 * (1.0 - t), card);
+    float2 q = (p - g.xy) / float2(min(g.z, 64.0 * dp), 16.0 * dp);
+    float quiet = mix(0.48 * exp(-dot(q, q)), 0.10 + 0.42 * (1.0 - t), card);
     c.rgb = half3(mix(float3(c.rgb), float3(c.a * light), quiet));
     return c;
 }

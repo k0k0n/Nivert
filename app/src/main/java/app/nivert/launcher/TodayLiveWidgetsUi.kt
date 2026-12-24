@@ -713,7 +713,7 @@ fun TodayViewPage(
                         .fillMaxWidth()
                         .height(PAGE_PILL)
                         .then(lensSurface.glass("szukaj"))
-                        .wallpaperRim(PAGE_PILL / 2)
+                        .wallpaperRim(PAGE_PILL / 2, water = true)
                         .clip(RoundedCornerShape(50))
                         .background(backdrop)
                         .background(fill)
@@ -738,7 +738,7 @@ fun TodayViewPage(
                 }
                 if (pinned && focusProfiles.isNotEmpty()) {
                     DisposableEffect(lensSurface) { onDispose { lensSurface.remove("tryb") } }
-                    FocusStrip(lensSurface.glass("tryb", FOCUS_STRIP_CORNER).wallpaperRim(FOCUS_STRIP_CORNER))
+                    FocusStrip(lensSurface.glass("tryb", FOCUS_STRIP_CORNER).wallpaperRim(FOCUS_STRIP_CORNER, water = true))
                 }
             }
         }
@@ -788,7 +788,7 @@ fun TodayViewPage(
                     )
                 } else {
                     if (!pinned && focusProfiles.isNotEmpty()) {
-                        FocusStrip(Modifier.wallpaperRim(FOCUS_STRIP_CORNER))
+                        FocusStrip(Modifier.wallpaperRim(FOCUS_STRIP_CORNER, water = true))
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                     if (smartSuggestions.isNotEmpty()) {

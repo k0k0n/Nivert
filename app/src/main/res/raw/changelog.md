@@ -1,3 +1,2 @@
-### Fixed
-- Without permission, Nivert silently skipped update notifications. The update window now offers once to turn them on
-- “Turn on update notifications” opens Android settings when the system no longer asks for permission
+### Changed
+- The bars above lists (Search, Home screen mode, App library) are now clear glass: a strongly bent edge like a drop, with no rainbow or blur
