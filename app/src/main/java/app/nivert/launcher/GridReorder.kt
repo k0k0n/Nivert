@@ -45,6 +45,9 @@ internal class GridReorder(val grid: LazyGridState, private val scope: Coroutine
     fun <T> arrange(items: List<T>, idOf: (T) -> String): List<T> =
         order?.let { LibraryLayout.arrange(items, idOf, it, emptySet(), includeHidden = true) } ?: items
 
+    /** Trwa przeciąganie albo niesiony element wraca jeszcze na miejsce. */
+    val isActive: Boolean get() = dragging != null || settling != null
+
     fun isMoving(id: String): Boolean = dragging == id || settling == id
 
     fun offsetOf(id: String): Offset = when (id) {
@@ -128,8 +131,7 @@ internal class GridReorder(val grid: LazyGridState, private val scope: Coroutine
 }
 
 @Composable
-internal fun rememberGridReorder(key: Any?, source: Any?): GridReorder {
-    val grid = rememberLazyGridState()
+internal fun rememberGridReorder(key: Any?, source: Any?, grid: LazyGridState = rememberLazyGridState()): GridReorder {
     val scope = rememberCoroutineScope()
     val reorder = remember(key, grid) { GridReorder(grid, scope) }
     val density = LocalDensity.current

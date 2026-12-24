@@ -1,3 +1,2 @@
 ### Naprawiono
-- Klawiatura chowa się po wyjściu z wyszukiwania w Bibliotece, także przyciskiem ekranu głównego
-- Tryb edycji, menu przytrzymania, foldery i ustawienia otwierają się płynniej, zwłaszcza na słabszych telefonach
+- Płynniejsze przewijanie Biblioteki: karty są gotowe, zanim wjadą na ekran, a ikony nie są rysowane od nowa w każdej klatce

@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppLibraryPage(
     apps: List<AppInfo>,
@@ -74,6 +76,8 @@ fun AppLibraryPage(
     liveDataMap: Map<String, LiveTileData>,
     /** Czy to ta strona jest teraz przed użytkownikiem. */
     isCurrent: Boolean,
+    /** Czy launcher akurat się rusza, więc nie ma miejsca na dodatkową pracę. */
+    isBusy: () -> Boolean,
     onLaunchApp: (String) -> Unit,
     onAppLongPress: (String, Rect?) -> Unit,
     onExpandCategory: (AppLibraryCategory) -> Unit,
@@ -198,8 +202,14 @@ fun AppLibraryPage(
         LibraryLayout.arrange(autoCategories, { it.id }, categoryOrder, hiddenCategories, includeHidden = isEditMode)
     }
 
-    val reorder = rememberGridReorder(key = Unit, source = categoryOrder)
+    val cardsAhead = remember { ReadyCards() }
+    val reorder = rememberGridReorder(key = Unit, source = categoryOrder, grid = rememberLazyGridState(prefetchStrategy = cardsAhead))
     val shownCategories = reorder.arrange(categories) { it.id }
+    LaunchedEffect(cardsAhead, reorder.isActive) { if (reorder.isActive) cardsAhead.forget() }
+    val latestIsBusy by rememberUpdatedState(isBusy)
+    LaunchedEffect(cardsAhead, reorder) {
+        cardsAhead.prepare { latestIsBusy() || reorder.grid.isScrollInProgress || reorder.isActive }
+    }
 
     val filteredAlphaApps = remember(visibleApps, searchQuery) {
         val q = searchQuery.trim()
@@ -438,6 +448,7 @@ fun AppLibraryPage(
                     }
             ) {
                 items(shownCategories, key = { it.id }) { category ->
+                    KeepCard { !reorder.isActive }
                     val isMoving = reorder.isMoving(category.id)
                     AppLibraryCategoryCard(
                         reorder = reorder,
@@ -451,7 +462,8 @@ fun AppLibraryPage(
                             .zIndex(if (isMoving) 10f else 0f)
                             .animateItem(
                                 fadeInSpec = null,
-                                placementSpec = if (isMoving) null else spring(stiffness = Spring.StiffnessMediumLow),
+                                // Tylko przy przeciąganiu: gotowa karta czeka poza ekranem w innym miejscu i leciałaby stamtąd.
+                                placementSpec = if (isMoving || !reorder.isActive) null else spring(stiffness = Spring.StiffnessMediumLow),
                                 fadeOutSpec = null
                             ),
                         category = category,
@@ -855,6 +867,7 @@ private fun AppLibraryCategoryCard(
                 .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
                 .lightGlassEdge(cardShape, glass)
                 .border(1.15.dp, rim, cardShape)
+                .iconPicture()
                 .padding(12.dp)
         ) {
             val slotGap = 10.dp
@@ -1110,7 +1123,8 @@ private fun AppLibraryAlphaRow(
             size = 42.dp,
             settings = settings,
             badgeCount = badgeCount,
-            showBadge = true
+            showBadge = true,
+            lightweight = true
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

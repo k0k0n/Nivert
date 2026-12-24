@@ -452,6 +452,7 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
         AppLibraryPage(
             apps = libraryApps,
             isCurrent = isCurrent,
+            isBusy = { pagerState.isScrollInProgress },
             categoryOrder = state.libraryCategoryOrder,
             hiddenCategories = state.hiddenLibraryCategories,
             isEditMode = isLibraryEditMode,

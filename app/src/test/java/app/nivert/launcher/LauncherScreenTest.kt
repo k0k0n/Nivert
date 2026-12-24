@@ -18,6 +18,9 @@ import android.net.Uri
 import android.os.Looper
 import android.provider.ContactsContract
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
@@ -199,6 +202,74 @@ class LauncherScreenTest {
         assertCalm("folder się zamyka", 10) { close() }
         editMode()
         assertCalm("ikony się kołyszą", 2) { pass(1_000) }
+    }
+
+    /** Karta to kilkanaście ikon. Składana dopiero w klatce, w której wjeżdża, szarpała przewijaniem Biblioteki. */
+    @OptIn(InternalComposeTracingApi::class)
+    @Test fun libraryCardsAreReadyBeforeScrolling() {
+        listOf("camera", "spotify", "reddit", "chrome", "whatsapp", "allegro", "uber", "bank").forEach { name ->
+            repeat(5) { install("app.$name$it", "$name $it") }
+        }
+        context.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:app.bank0")))
+        pass(3_000)
+        // Aplikacje wczytują się w tle i dokładają strony pulpitu, więc droga do Biblioteki może się wydłużyć.
+        var calm = 0
+        repeat(150) {
+            val now = shown()
+            when {
+                "Edytuj Bibliotekę" !in now -> { swipe(RIGHT, LEFT); calm = 0 }
+                "Foto i Wideo" !in now -> { Thread.sleep(20); pass(100) }
+                calm < 30 -> { calm++; pass(100) }
+            }
+        }
+        assertShown("Edytuj Bibliotekę", "Foto i Wideo")
+        assertTrue("karty nie mieszczą się na ekranie: ${shown()}", "Zablokowane" !in shown())
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        var composed = 0
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = true
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) { if ("AppLibraryCategoryCard" in info) composed++ }
+            override fun traceEventEnd() = Unit
+        })
+        try {
+            for ((from, to) in listOf(1_300f to 300f, 300f to 1_250f)) {
+                screen.performTouchInput { down(Offset(WIDTH / 2, from)) }
+                for (i in 1..25) {
+                    screen.performTouchInput { moveTo(Offset(WIDTH / 2, from + (to - from) * i / 25f)) }
+                    Snapshot.sendApplyNotifications()
+                    rule.mainClock.advanceTimeByFrame()
+                }
+                screen.performTouchInput { up() }
+                if (from > to) assertShown("Zablokowane")
+            }
+        } finally {
+            Composer.setTracer(object : CompositionTracer {
+                override fun isTraceInProgress() = false
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) = Unit
+                override fun traceEventEnd() = Unit
+            })
+        }
+        assertEquals("karty składane w trakcie przewijania", 0, composed)
+    }
+
+    @Test fun libraryCardsChangePlaces() {
+        repeat(5) { if ("Edytuj Bibliotekę" !in shown()) swipe(RIGHT, LEFT) }
+        pass(2_000)
+        val from = place("Ostatnio dodane")
+        val to = place("Sugestie")
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        val card = Offset(0f, -150f) // Podpis leży pod kartą.
+        screen.performTouchInput { down(from + card) }
+        pass(1_000)
+        for (i in 1..20) {
+            screen.performTouchInput { moveTo(from + card + (to - from) * (i / 20f)) }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        pass(500)
+        screen.performTouchInput { up() }
+        pass(1_500)
+        assertEquals("przeniesiona karta", to, place("Ostatnio dodane"))
+        assertEquals("ustąpiła miejsca", from, place("Sugestie"))
     }
 
     @Test fun holdMenuAndItsWindows() {
@@ -413,7 +484,7 @@ class LauncherScreenTest {
     private fun nodesOnScreen(): List<SemanticsNode> =
         rule.onAllNodes(SemanticsMatcher("ma napis") { texts(it).isNotEmpty() }, useUnmergedTree = true)
             .fetchSemanticsNodes(false)
-            .filter { it.layoutInfo.isPlaced && it.boundsInRoot.width > 0f && it.boundsInRoot.center.x in 0f..WIDTH }
+            .filter { it.layoutInfo.isPlaced && it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f && it.boundsInRoot.center.x in 0f..WIDTH }
 
     private fun shown(): Set<String> = nodesOnScreen().flatMap(::texts).toSet()
     private fun assertShown(vararg expected: String) = shown().let { all ->
