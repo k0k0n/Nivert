@@ -277,7 +277,7 @@ fun FocusProfileEditorDialog(
                         .clickable { presetId = null }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text(str(R.string.no_change), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (noPreset) FontWeight.Bold else FontWeight.Normal)
+                    Text(str(R.string.my_look), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (noPreset) FontWeight.Bold else FontWeight.Normal)
                 }
                 allPresets.forEach { preset ->
                     val sel = presetId == preset.id

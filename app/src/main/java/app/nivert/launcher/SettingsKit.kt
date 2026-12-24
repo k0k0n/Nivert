@@ -37,6 +37,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -413,6 +416,38 @@ fun SettingsCheckRow(
         SettingsLabels(label, subtitle)
         if (selected) {
             LiquidIcon(kind = LiquidIconKind.CHECK, size = 18.dp, tint = SettingsTokens.Accent, strokeWidthDp = 2.4.dp)
+        }
+    }
+}
+
+/** Tryb pulpitu: dotknięcie włącza, a ołówek otwiera ustawienia. Obok nazwy jest napisane, co tryb zmienia. */
+@Composable
+internal fun SettingsModeRow(
+    label: String,
+    subtitle: String,
+    icon: LiquidIconKind,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val haptics = rememberLiquidHaptics()
+    val edit = str(R.string.edit_mode_of, label)
+    SettingsRowBase(icon = icon, iconColor = SettingsTokens.Gray, onClick = { haptics.segment(); onSelect() }) {
+        SettingsLabels(label, subtitle, labelColor = if (selected) SettingsTokens.Accent else LiquidColors.Ink)
+        if (selected) {
+            LiquidIcon(kind = LiquidIconKind.CHECK, size = 18.dp, tint = SettingsTokens.Accent, strokeWidthDp = 2.4.dp)
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .glassDrop(ROUND, depth = ICON_RIM, layer = 1)
+                .clip(CircleShape)
+                .background(LiquidColors.ink(alpha = 0.10f))
+                .clickable(onClickLabel = edit, role = Role.Button) { haptics.tap(); onEdit() }
+                .semantics { contentDescription = edit }
+        ) {
+            LiquidIcon(kind = LiquidIconKind.PENCIL, size = 17.dp, tint = LiquidColors.ink(alpha = 0.90f))
         }
     }
 }

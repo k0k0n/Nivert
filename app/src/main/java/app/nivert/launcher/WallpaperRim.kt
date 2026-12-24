@@ -150,7 +150,7 @@ internal class WallpaperRims {
             val corner = card.corner.toPx() * rect.width / at.size.width
             val window = card.stack?.frame?.invoke()?.takeIf { rect.top < it.top - 0.5f }
             val glass = {
-                if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone)
+                if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone, tone)
                 if (own * strength > 0.01f) {
                     // Kopia środka ma już gotowe kolory, więc brzeg bierze je z niej, zamiast liczyć w każdej klatce.
                     (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
@@ -184,7 +184,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** Środek karty bez wygięcia. Shader wchodzi tylko na pasek, w którym karta znika pod nieruchomą górą listy lub przy dole. */
-    fun under(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone) = with(scope) {
+    fun under(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, tone: ColorFilter? = null) = with(scope) {
         val radius = minOf(corner, card.width / 2f, card.height / 2f)
         val clearTop = zone.top + zone.topFade
         val clearBottom = zone.bottom - zone.bottomFade
@@ -193,6 +193,8 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         matrix.postTranslate(center.x - photo.width / 2f * scale, center.y - photo.height / 2f * scale)
         matrix.postScale(CARD_ZOOM, CARD_ZOOM, card.center.x, card.center.y)
         plainPhoto.setLocalMatrix(matrix)
+        plain.colorFilter = tone
+        solid.colorFilter = tone
         plain.alpha = (strength * 255f).roundToInt().coerceIn(0, 255)
         drawIntoCanvas { canvas ->
             val target = canvas.nativeCanvas
@@ -233,6 +235,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         place(this, card, radius, depth, WINDOW_BEND.toPx() * depth / WINDOW_DEPTH.toPx(), strength, RimZone.Everywhere, 1f, rainbow = 0f)
         shader.setFloatUniform("whole", 1f)
         shader.setFloatUniform("gloss", 1f)
+        solid.colorFilter = null
         solid.shader = shader
         drawIntoCanvas { it.nativeCanvas.drawRoundRect(card.left, card.top, card.right, card.bottom, radius, radius, solid) }
     }

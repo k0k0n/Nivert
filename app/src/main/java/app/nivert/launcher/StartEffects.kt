@@ -213,21 +213,18 @@ internal fun StartStage.KeepDataFresh() {
 /** Profil skupienia włączany o wyznaczonej godzinie. */
 @Composable
 internal fun StartStage.FollowProfileSchedule() {
-    var lastAutoScheduledProfileId by remember { mutableStateOf<String?>(null) }
+    // Po ponownym uruchomieniu wracamy do tego, co zegar już włączył.
+    var seen by remember { mutableStateOf(state.clockProfileId) }
     LaunchedEffect(state.autoProfileScheduleEnabled, state.focusProfiles) {
         if (!state.autoProfileScheduleEnabled) {
-            lastAutoScheduledProfileId = null
+            seen = null
             return@LaunchedEffect
         }
         while (true) {
             val hour = LocalTime.now().hour
-            val matched = FocusProfileEngine.resolveScheduledProfileId(state.focusProfiles, hour)
-            if (matched != null && matched != lastAutoScheduledProfileId) {
-                lastAutoScheduledProfileId = matched
-                if (state.activeProfileId != matched) {
-                    activateFocusProfile(matched, showToast = false)
-                }
-            }
+            val change = FocusProfileEngine.clockChange(state, hour, seen)
+            seen = FocusProfileEngine.resolveScheduledProfileId(state.focusProfiles, hour)
+            if (change != null) activateFocusProfile(change, byClock = true)
             delay(60_000L)
         }
     }

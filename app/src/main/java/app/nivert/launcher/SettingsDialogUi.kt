@@ -416,8 +416,8 @@ fun LauncherSettingsDialog(
     }
 }
 
-/** Jaką część koloru okna dostaje brzeg kropli. Pełna gasiłaby załamanie. */
-private const val DROP_VEIL = 0.7f
+/** Jaką część koloru okna dostają karty. Pod napisami jest ostra tapeta, więc pełną. */
+private const val DROP_VEIL = 1f
 
 @Composable
 private fun SettingsTopBar(
@@ -1593,18 +1593,24 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
 
 @Composable
 private fun FocusPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
-    FocusProfileStrip(
-        profiles = dialogState.focusProfiles,
-        activeProfileId = dialogState.activeProfileId,
-        settings = dialogState.settings.forRendering(),
-        onSelectProfile = actions.onSelectFocusProfile,
-        onEditProfile = { profile ->
-            actions.onDismiss()
-            actions.onEditFocusProfile(profile)
-        }
-    )
     SettingsGroup(
-        footer = str(R.string.tap_a_profile_to_switch_pages)
+        footer = str(R.string.modes_explained),
+        separatorInset = SettingsTokens.IconInset
+    ) {
+        dialogState.focusProfiles.forEach { profile ->
+            SettingsModeRow(
+                label = profile.title,
+                subtitle = FocusProfileEngine.describe(profile, dialogState.pageCount, dialogState.customPresets),
+                icon = FocusProfileEngine.icon(profile),
+                selected = profile.id == dialogState.activeProfileId,
+                onSelect = { actions.onSelectFocusProfile(profile.id) },
+                onEdit = { actions.onEditFocusProfile(profile) }
+            )
+        }
+    }
+    val hasHours = dialogState.focusProfiles.any { it.scheduleEnabled }
+    SettingsGroup(
+        footer = if (hasHours) str(R.string.modes_after_hours) else str(R.string.modes_no_hours)
     ) {
         SettingsToggleRow(
             label = str(R.string.automatic_schedule),

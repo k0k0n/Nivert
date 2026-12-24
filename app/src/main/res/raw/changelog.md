@@ -1,6 +1,6 @@
-### Added
-- Weather now starts with the city from your time zone, without asking for your location
-- Fahrenheit: switches on by itself where it is used, and you can choose units in Settings → Weather
 ### Changed
-- The drop edge now also covers cards and buttons in Settings, library editing and the home screen edit bar
-- Window glass is clear, with no rainbow at the edges
+- Cards and buttons in Settings are now clear glass all the way through, also under text
+- Home screen modes have a clear list that says what each one changes
+### Fixed
+- Going back to Normal brings back your own icon and glass look
+- Hours set in a mode work right away, and Normal comes back when they end

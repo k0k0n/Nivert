@@ -264,10 +264,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Aktywuje profil skupienia i zwraca jego obiekt (albo null, gdy nie istnieje). */
-    fun activateFocusProfile(profileId: String): FocusProfile? {
+    fun activateFocusProfile(profileId: String, byClock: Boolean = false): FocusProfile? {
         val cur = _state.value
         val target = cur.focusProfiles.find { it.id == profileId } ?: return null
-        updateState(FocusProfileEngine.applyProfileToState(cur, target.id))
+        updateState(FocusProfileEngine.applyProfileToState(cur, target.id).copy(clockProfileId = target.id.takeIf { byClock && it != FOCUS_PROFILE_NORMAL_ID }))
         return target
     }
 

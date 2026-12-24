@@ -88,6 +88,46 @@ object LauncherStateCodec {
         "SPOTLIGHT" to "SEARCH"
     )
 
+    private fun presetToDto(p: AppearancePreset): AppearancePresetDto =
+        AppearancePresetDto(
+            id = p.id,
+            name = p.name,
+            iconStyle = p.iconStyle.name,
+            tintHue = p.tintHue,
+            tintStrength = p.tintStrength,
+            tintFollowWallpaper = p.tintFollowWallpaper,
+            iconShape = p.iconShape.name,
+            depth3DMode = p.depth3DMode.name,
+            glassDarkness = p.glassDarkness,
+            glassFrost = p.glassFrost,
+            prismGlassEnabled = p.prismGlassEnabled,
+            adaptiveWallpaperTint = p.adaptiveWallpaperTint,
+            iconScale = p.iconScale,
+            iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() }
+        )
+
+    private fun presetFromDto(p: AppearancePresetDto): AppearancePreset? {
+        val name = p.name.trim()
+        if (name.isEmpty()) return null
+        return AppearancePreset(
+            id = p.id.ifBlank { UUID.randomUUID().toString() },
+            name = name,
+            iconStyle = enumOrDefault(p.iconStyle, IconStyle.COLOR),
+            tintHue = p.tintHue.coerceIn(0f, 360f),
+            tintStrength = p.tintStrength.coerceIn(0.35f, 1.0f),
+            tintFollowWallpaper = p.tintFollowWallpaper,
+            iconShape = enumOrDefault(p.iconShape, IconShapeOption.SQUIRCLE),
+            depth3DMode = enumOrDefault(p.depth3DMode, Depth3DMode.STRONG),
+            glassDarkness = p.glassDarkness.coerceIn(0.04f, 0.56f),
+            glassFrost = p.glassFrost.coerceIn(0.06f, 0.42f),
+            prismGlassEnabled = p.prismGlassEnabled,
+            adaptiveWallpaperTint = p.adaptiveWallpaperTint,
+            iconScale = p.iconScale.coerceIn(0.80f, 1.20f),
+            iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() },
+            isBuiltIn = false
+        )
+    }
+
     private inline fun <reified E : Enum<E>> enumOrDefault(raw: String?, default: E): E {
         if (raw.isNullOrBlank()) return default
         return try {
@@ -274,24 +314,9 @@ object LauncherStateCodec {
             hiddenLockedPackages = hiddenLockedPackages.toList(),
             hiddenAppPackages = hiddenAppPackages.toList(),
             appCustomizations = filteredCustomizations,
-            customPresets = customPresets.map { p ->
-                AppearancePresetDto(
-                    id = p.id,
-                    name = p.name,
-                    iconStyle = p.iconStyle.name,
-                    tintHue = p.tintHue,
-                    tintStrength = p.tintStrength,
-                    tintFollowWallpaper = p.tintFollowWallpaper,
-                    iconShape = p.iconShape.name,
-                    depth3DMode = p.depth3DMode.name,
-                    glassDarkness = p.glassDarkness,
-                    glassFrost = p.glassFrost,
-                    prismGlassEnabled = p.prismGlassEnabled,
-                    adaptiveWallpaperTint = p.adaptiveWallpaperTint,
-                    iconScale = p.iconScale,
-                    iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() }
-                )
-            },
+            customPresets = customPresets.map(::presetToDto),
+            ownLook = ownLook?.let(::presetToDto),
+            clockProfileId = clockProfileId,
             todayWidgets = encodedTodayWidgets,
             libraryCategoryOverrides = libraryCategoryOverrides.filter { (k, v) -> k.isNotBlank() && v.isNotBlank() },
             libraryCategoryOrder = libraryCategoryOrder.filter { it.isNotBlank() }.distinct(),
@@ -376,27 +401,7 @@ object LauncherStateCodec {
             }
         }
 
-        val parsedPresets = customPresets.mapNotNull { p ->
-            val name = p.name.trim()
-            if (name.isEmpty()) return@mapNotNull null
-            AppearancePreset(
-                id = p.id.ifBlank { UUID.randomUUID().toString() },
-                name = name,
-                iconStyle = enumOrDefault(p.iconStyle, IconStyle.COLOR),
-                tintHue = p.tintHue.coerceIn(0f, 360f),
-                tintStrength = p.tintStrength.coerceIn(0.35f, 1.0f),
-                tintFollowWallpaper = p.tintFollowWallpaper,
-                iconShape = enumOrDefault(p.iconShape, IconShapeOption.SQUIRCLE),
-                depth3DMode = enumOrDefault(p.depth3DMode, Depth3DMode.STRONG),
-                glassDarkness = p.glassDarkness.coerceIn(0.04f, 0.56f),
-                glassFrost = p.glassFrost.coerceIn(0.06f, 0.42f),
-                prismGlassEnabled = p.prismGlassEnabled,
-                adaptiveWallpaperTint = p.adaptiveWallpaperTint,
-                iconScale = p.iconScale.coerceIn(0.80f, 1.20f),
-                iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() },
-                isBuiltIn = false
-            )
-        }
+        val parsedPresets = customPresets.mapNotNull(::presetFromDto)
 
         val parsedTodayWidgets = if (todayWidgets != null) {
             todayWidgets.mapIndexedNotNull { idx, elem ->
@@ -557,6 +562,8 @@ object LauncherStateCodec {
             focusProfiles = parsedProfiles,
             activeProfileId = safeActiveProfileId,
             autoProfileScheduleEnabled = autoProfileScheduleEnabled,
+            ownLook = ownLook?.let(::presetFromDto),
+            clockProfileId = clockProfileId?.takeIf { it == safeActiveProfileId },
             habits = parsedHabits,
             countdowns = parsedCountdowns,
             quickContacts = parsedContacts,
@@ -597,6 +604,8 @@ private data class LauncherStateDto(
     val hiddenAppPackages: List<String> = emptyList(),
     val appCustomizations: Map<String, AppCustomizationDto> = emptyMap(),
     val customPresets: List<AppearancePresetDto> = emptyList(),
+    val ownLook: AppearancePresetDto? = null,
+    val clockProfileId: String? = null,
     val todayWidgets: List<JsonElement>? = null,
     val libraryCategoryOverrides: Map<String, String> = emptyMap(),
     val libraryCategoryOrder: List<String> = emptyList(),

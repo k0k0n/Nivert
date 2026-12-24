@@ -188,14 +188,14 @@ internal fun StartStage.handleAppSwipeUp(pkg: String) {
     }
 }
 
-internal fun StartStage.activateFocusProfile(profileId: String, showToast: Boolean = true) {
-    val target = launcherViewModel.activateFocusProfile(profileId) ?: return
+internal fun StartStage.activateFocusProfile(profileId: String, byClock: Boolean = false) {
+    val target = launcherViewModel.activateFocusProfile(profileId, byClock) ?: return
     scope.launch {
         if (pagerState.currentPage != 1) {
             pagerState.animateScrollToPage(1)
         }
     }
-    if (showToast) {
+    if (!byClock) {
         LiquidToast.show(context, str(R.string.home_screen_mode_2, target.title), Toast.LENGTH_SHORT)
     }
 }

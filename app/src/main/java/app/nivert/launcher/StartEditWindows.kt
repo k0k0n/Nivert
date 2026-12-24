@@ -449,9 +449,14 @@ internal fun StartStage.BackupAndProfileWindows() {
         onDismissProfileEditor = { editingFocusProfileId = null },
         onSaveProfile = { edited ->
             val updatedProfiles = state.focusProfiles.map { if (it.id == edited.id) edited else it }
-            var nextState = state.copy(focusProfiles = updatedProfiles)
+            val hadHours = state.focusProfiles.any { it.id == edited.id && it.scheduleEnabled }
+            var nextState = state.copy(
+                focusProfiles = updatedProfiles,
+                // Godziny ustawione w trybie mają działać od razu, bez szukania drugiego przełącznika.
+                autoProfileScheduleEnabled = state.autoProfileScheduleEnabled || (edited.scheduleEnabled && !hadHours)
+            )
             if (nextState.activeProfileId == edited.id) {
-                nextState = FocusProfileEngine.applyProfileToState(nextState, edited.id)
+                nextState = FocusProfileEngine.applyProfileToState(nextState, edited.id, before = state.focusProfiles).copy(clockProfileId = state.clockProfileId)
             }
             updateState(nextState)
             editingFocusProfileId = null

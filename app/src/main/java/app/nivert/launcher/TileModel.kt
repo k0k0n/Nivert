@@ -459,6 +459,10 @@ data class LauncherState(
     val focusProfiles: List<FocusProfile> = defaultFocusProfiles(),
     val activeProfileId: String = FOCUS_PROFILE_NORMAL_ID,
     val autoProfileScheduleEnabled: Boolean = false,
+    /** Wygląd sprzed włączenia trybu, który go zmienił. Wraca razem z trybem bez własnego stylu. */
+    val ownLook: AppearancePreset? = null,
+    /** Tryb włączony przez zegar. Null, gdy obecny ktoś wybrał ręcznie. */
+    val clockProfileId: String? = null,
     val habits: List<HabitItem> = defaultHabits(),
     val countdowns: List<CountdownItem> = emptyList(),
     val quickContacts: List<QuickContactEntry> = emptyList(),

@@ -171,9 +171,9 @@ class LauncherScreenTest {
         }
         back()
         assertHidden("Zgłoś błąd")
-        assertShown("Profile skupienia")
+        assertShown("Tryby pulpitu")
         back()
-        assertHidden("Profile skupienia")
+        assertHidden("Tryby pulpitu")
     }
 
     /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc okno aktualizacji raz o nią prosi. */
@@ -255,7 +255,7 @@ class LauncherScreenTest {
         repeat(2) { swipe(RIGHT, LEFT) }
         assertShown("App library", "Recently added", "Other")
         tap("Nivert settings")
-        assertShown("Updates and what's new", "Home screen profiles", "Normal")
+        assertShown("Updates and what's new", "Home screen modes", "Normal")
     }
 
     @Test fun iconLaunchesApp() {
@@ -504,7 +504,7 @@ class LauncherScreenTest {
         pass(1_000)
         assertShown("Biblioteka aplikacji")
         tap("Ustawienia Nivert")
-        assertShown("Aktualizacje i co nowego", "Profile skupienia")
+        assertShown("Aktualizacje i co nowego", "Tryby pulpitu")
         home()
         assertShown("Apka 0")
     }

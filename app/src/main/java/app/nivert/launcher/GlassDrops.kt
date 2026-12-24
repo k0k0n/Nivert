@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // Brzeg kropli na kartach i przyciskach, które leżą w oknie albo na przewijanej liście: w Ustawieniach i w edycji
-// Biblioteki. Wygina się tylko wąski pas przy krawędzi, więc pod napisami jest spokojnie. Wszystkie karty rysuje
-// jedna warstwa pod treścią, a gdy nic się nie rusza, nic nie jest rysowane od nowa.
+// Biblioteki. Wygina się wąski pas przy krawędzi. W oknie także środek karty jest z ostrej tapety: rozmyty gryzł się
+// z ostrym brzegiem. Wszystkie karty rysuje jedna warstwa pod treścią, a gdy nic się nie rusza, nic nie jest rysowane od nowa.
 
 /** Na tyle wąski, żeby kończył się przed ikonami i tekstem wierszy (16 dp od krawędzi). */
 private val DROP_DEPTH = 14.dp
@@ -59,7 +59,7 @@ internal class GlassDrops(private val pen: RimPen, veil: Color, private val fram
             val shown = Rect(from, size)
             clipRect {
                 inset(-from.x, -from.y, size.width + from.x - window.size.width, size.height + from.y - window.size.height) {
-                    rims.draw(this, pen, null, 1f, 0f, tone, shown) { card -> at.localBoundingBoxOf(card, clipBounds = false).translate(from) }
+                    rims.draw(this, pen, pen.takeIf { frame.inWindow }, 1f, if (frame.inWindow) 1f else 0f, tone, shown) { card -> at.localBoundingBoxOf(card, clipBounds = false).translate(from) }
                 }
             }
         }

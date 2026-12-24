@@ -102,28 +102,75 @@ object FocusProfileEngine {
         return null
     }
 
+    /**
+     * Tryb ze stylem zmienia wygląd, a tryb bez stylu oddaje ten sprzed zmiany. Wygląd poprawiony ręcznie w trakcie trybu
+     * uznajemy za własny i zostaje. [before] = tryby sprzed zapisania zmian w edytorze.
+     */
     fun applyProfileToState(
         state: LauncherState,
-        profileId: String
+        profileId: String,
+        before: List<FocusProfile> = state.focusProfiles
     ): LauncherState {
         val profile = state.focusProfiles.find { it.id == profileId }
-            ?: return state.copy(activeProfileId = FOCUS_PROFILE_NORMAL_ID)
-        val allPresets = builtInAppearancePresets() + state.customPresets
-        val linkedPreset = profile.presetId?.let { pid -> allPresets.find { it.id == pid } }
-        val updatedSettings = if (linkedPreset != null) {
-            state.settings.applyPreset(linkedPreset)
-        } else {
-            state.settings
-        }
+            ?: return state.copy(activeProfileId = FOCUS_PROFILE_NORMAL_ID, clockProfileId = null)
+        val worn = presetOf(state, before.find { it.id == state.activeProfileId })
+        val next = presetOf(state, profile)
+        val settings = state.settings
+        val untouched = worn != null && settings.applyPreset(worn) == settings
+        val own = if (untouched) state.ownLook else settings.toAppearancePreset(id = "own", name = "own")
         return state.copy(
             activeProfileId = profile.id,
-            settings = updatedSettings
+            clockProfileId = null,
+            ownLook = if (next != null) own else null,
+            settings = when {
+                next != null -> settings.applyPreset(next)
+                untouched && own != null -> settings.applyPreset(own)
+                else -> settings
+            }
         )
     }
 
+    private fun presetOf(state: LauncherState, profile: FocusProfile?): AppearancePreset? =
+        profile?.presetId?.let { id -> (builtInAppearancePresets() + state.customPresets).find { it.id == id } }
+
+    /**
+     * Co ma zrobić zegar o tej godzinie: tryb do włączenia albo null. [seen] = tryb pasujący przy poprzednim sprawdzeniu,
+     * dzięki czemu wybór ręczny w środku godzin zostaje do ich końca.
+     */
+    fun clockChange(state: LauncherState, hour: Int, seen: String?): String? {
+        val now = resolveScheduledProfileId(state.focusProfiles, hour)
+        return when {
+            now != null -> now.takeIf { it != seen && it != state.activeProfileId }
+            // Koniec godzin. Tryb wybrany ręcznie zostaje.
+            state.clockProfileId != null && state.clockProfileId == state.activeProfileId -> FOCUS_PROFILE_NORMAL_ID
+            else -> null
+        }
+    }
+
     fun formatSchedule(profile: FocusProfile): String {
-        val s = profile.startHour.coerceIn(0, 23).toString().padStart(2, '0')
-        val e = profile.endHour.coerceIn(0, 23).toString().padStart(2, '0')
-        return "$s:00–$e:00"
+        fun hour(value: Int) = AppText.clock(value.coerceIn(0, 23).toString().padStart(2, '0') + ":00")
+        return "${hour(profile.startHour)}–${hour(profile.endHour)}"
+    }
+
+    /** Co tryb zmienia, zwykłymi słowami: strony, wygląd i godziny. */
+    fun describe(profile: FocusProfile, pageCount: Int, customPresets: List<AppearancePreset>): String {
+        val pages = resolveVisiblePages(pageCount, profile, isEditMode = false)
+        val look = profile.presetId?.let { id -> (builtInAppearancePresets() + customPresets).find { it.id == id } }
+        return listOfNotNull(
+            when {
+                pages.size >= pageCount.coerceAtLeast(1) -> str(R.string.mode_all_pages)
+                pages.size == 1 -> str(R.string.mode_only_page, pages.first() + 1)
+                else -> str(R.string.mode_only_pages, pages.joinToString { "${it + 1}" })
+            },
+            if (look != null) str(R.string.mode_look, look.title) else str(R.string.mode_own_look),
+            if (profile.scheduleEnabled) formatSchedule(profile) else null
+        ).joinToString(" · ")
+    }
+
+    fun icon(profile: FocusProfile): LiquidIconKind = when (profile.id) {
+        FOCUS_PROFILE_WORK_ID -> LiquidIconKind.BRIEFCASE
+        FOCUS_PROFILE_PRIVATE_ID -> LiquidIconKind.PERSON
+        FOCUS_PROFILE_NIGHT_ID -> LiquidIconKind.MOON
+        else -> LiquidIconKind.HOME
     }
 }

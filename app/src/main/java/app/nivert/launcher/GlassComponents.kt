@@ -873,7 +873,9 @@ enum class LiquidIconKind {
     PENCIL,
     INFO,
     ARROW_UP,
-    RESIZE
+    RESIZE,
+    BRIEFCASE,
+    MOON
 }
 
 @Composable
@@ -1181,6 +1183,30 @@ fun LiquidIcon(
                 }
                 drawPath(p, tint, style = stroke)
                 drawArc(tint, 0f, 180f, false, Offset(w * 0.42f, h * 0.68f), Size(w * 0.16f, h * 0.14f), style = stroke)
+            }
+
+            LiquidIconKind.BRIEFCASE -> {
+                drawRoundRect(tint, Offset(w * 0.14f, h * 0.34f), Size(w * 0.72f, h * 0.48f), CornerRadius(w * 0.09f), style = stroke)
+                val p = Path().apply {
+                    moveTo(w * 0.37f, h * 0.34f)
+                    lineTo(w * 0.37f, h * 0.20f)
+                    lineTo(w * 0.63f, h * 0.20f)
+                    lineTo(w * 0.63f, h * 0.34f)
+                    moveTo(w * 0.14f, h * 0.55f)
+                    lineTo(w * 0.86f, h * 0.55f)
+                }
+                drawPath(p, tint, style = stroke)
+            }
+
+            LiquidIconKind.MOON -> {
+                val p = Path().apply {
+                    moveTo(w * 0.42f, h * 0.17f)
+                    cubicTo(w * 0.28f, h * 0.52f, w * 0.50f, h * 0.72f, w * 0.83f, h * 0.60f)
+                    cubicTo(w * 0.72f, h * 0.88f, w * 0.36f, h * 0.92f, w * 0.20f, h * 0.68f)
+                    cubicTo(w * 0.06f, h * 0.46f, w * 0.18f, h * 0.22f, w * 0.42f, h * 0.17f)
+                    close()
+                }
+                drawPath(p, tint, style = stroke)
             }
 
             LiquidIconKind.PERSON -> {

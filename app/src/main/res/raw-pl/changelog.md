@@ -1,6 +1,6 @@
-### Dodano
-- Pogoda na start pokazuje miasto z Twojej strefy czasowej, bez pytania o lokalizację
-- Stopnie Fahrenheita: włączają się same tam, gdzie się ich używa, a wybór jest w Ustawienia → Pogoda
 ### Zaktualizowano
-- Brzeg kropli mają teraz także karty i przyciski w Ustawieniach, edycja Biblioteki i pasek edycji pulpitu
-- Szkło okien jest czyste, bez tęczy na brzegach
+- Karty i przyciski w Ustawieniach są w całości z czystego szkła, także pod napisami
+- Tryby pulpitu mają czytelną listę: przy każdym jest napisane, co zmienia
+### Naprawiono
+- Powrót do trybu Normalny przywraca Twój wygląd ikon i szkła
+- Godziny ustawione w trybie działają od razu, a po ich końcu wraca Normalny
