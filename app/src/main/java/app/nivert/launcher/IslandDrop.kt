@@ -131,7 +131,7 @@ internal class IslandDrop {
 
     /** Jedna klatka. Zwraca false, gdy wszystko stoi. */
     fun step(dt: Float, visible: Boolean, expanded: Boolean, hasBubble: Boolean, fromBubble: Boolean): Boolean {
-        repeat(SUBSTEPS) { substep(dt / SUBSTEPS, visible, expanded, hasBubble, fromBubble) }
+        repeat(SUBSTEPS) { substep(dt * TEMPO / SUBSTEPS, visible, expanded, hasBubble, fromBubble) }
         val springs = arrayOf(appear, spread, bubble, fall, open)
         val moving = springs.any { it.moving }
         if (!moving) springs.forEach { it.rest() }
@@ -230,6 +230,9 @@ internal class IslandDrop {
     companion object {
         const val CARD_RADIUS = 34f
         const val GAP = 6f
+
+        /** Tempo całej wyspy. Czasy sprężyn są z makiety, a ruch trwa o 25% krócej i ma ten sam kształt. */
+        private const val TEMPO = 1f / 0.75f
 
         /** Odbicie 45 z makiety jako tłumienie sprężyn. */
         private const val BOUNCE = 0.725f

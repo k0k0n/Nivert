@@ -65,8 +65,8 @@ private val BACKDROP_BELOW = 26.dp
 internal val ISLAND_DISMISS_DISTANCE = 110.dp
 
 /** Rozmycie pulpitu i zasłona idą w tempie karty (sprężyny w [IslandDrop]). */
-internal const val ISLAND_OPEN_MS = 300
-internal const val ISLAND_CLOSE_MS = 240
+internal const val ISLAND_OPEN_MS = 225
+internal const val ISLAND_CLOSE_MS = 180
 
 /** Wygląd wyspy. Kształt z przodu zasłania ten z tyłu, także przy przezroczystym [fill]. */
 internal class IslandSkin(

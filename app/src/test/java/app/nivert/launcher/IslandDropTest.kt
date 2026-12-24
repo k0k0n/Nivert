@@ -151,7 +151,7 @@ class IslandDropTest {
             time += frame
             assertTrue("pusta wyspa po $time s", maxOf(drop.compactAlpha, drop.cardAlpha) > 0.3f)
         }
-        assertTrue("rozwija się w $time s", time in 0.2f..0.45f)
+        assertTrue("rozwija się w $time s", time in 0.15f..0.30f)
         drop.settle(expanded = true)
         time = 0f
         while (drop.pill.width > 172f) {
@@ -159,6 +159,6 @@ class IslandDropTest {
             drop.layout(dimens)
             time += frame
         }
-        assertTrue("zwija się w $time s", time in 0.15f..0.45f)
+        assertTrue("zwija się w $time s", time in 0.12f..0.30f)
     }
 }
