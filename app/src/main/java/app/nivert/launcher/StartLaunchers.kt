@@ -1,9 +1,11 @@
 package app.nivert.launcher
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -83,8 +85,11 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     val notifications = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasPostNotificationsAccess = granted || OtaHub.hasPostNotificationsPermission(context)
-        if (hasPostNotificationsAccess) {
+        hasPostNotificationsAccess = OtaHub.canNotify(context)
+        val notAsked = !granted && SystemClock.elapsedRealtime() - askedForNotificationsAt < NO_QUESTION_MS
+        if (notAsked || granted && !hasPostNotificationsAccess) {
+            SystemActions.openNotificationSettings(context)
+        } else if (hasPostNotificationsAccess) {
             LiquidToast.show(context, str(R.string.update_notifications_turned_on), Toast.LENGTH_SHORT)
         } else {
             LiquidToast.show(context, str(R.string.turn_on_nivert_notifications_in_android), Toast.LENGTH_LONG)
@@ -276,4 +281,17 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         steps, exportBackup, importBackup, backupFolder, iconPhoto,
         wallpaper, widgetPhotos, bindWidget
     )
+}
+
+/** Szybciej nikt nie odpowie na pytanie systemu. */
+private const val NO_QUESTION_MS = 500L
+
+/** Pyta o powiadomienia, a gdy zgoda jest, tylko są wyłączone, otwiera ich ustawienia. */
+internal fun StartStage.askForNotifications() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !OtaHub.hasNotificationsPermission(context)) {
+        askedForNotificationsAt = SystemClock.elapsedRealtime()
+        launchers.notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+        SystemActions.openNotificationSettings(context)
+    }
 }

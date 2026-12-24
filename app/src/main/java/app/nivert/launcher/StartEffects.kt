@@ -317,7 +317,7 @@ internal fun StartStage.KeepSystemBars(
                     applySystemBarsAppearance()
                     // Reszta czeka na koniec powrotu: to odczyty z systemu i dysku, które zabierały pierwsze klatki.
                     delay(AFTER_RETURN_MS)
-                    hasPostNotificationsAccess = OtaHub.hasPostNotificationsPermission(context)
+                    hasPostNotificationsAccess = OtaHub.canNotify(context)
                     lastCrashReport = CrashLog.getLastCrash(context)
                     BluetoothBatteryHub.refresh(context)
                     SystemMonitorHub.refresh(context)

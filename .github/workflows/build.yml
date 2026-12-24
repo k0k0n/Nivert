@@ -108,12 +108,12 @@ jobs:
           # Opis wydania = numer wersji (czyta go aplikacja) + lista zmian po polsku i po angielsku
           # (te same pliki pokazuje ekran „Co nowego” po aktualizacji).
           # Wersje do 7.0.4 nie znają nagłówka „## English” i pokazałyby obie listy naraz,
-          # dlatego wydania 131 i 132, do których się aktualizują, mają tylko polską.
+          # dlatego wydania 131–133, do których się aktualizują, mają tylko polską.
           {
             echo "versionName: ${VERSION_NAME}, versionCode: ${VERSION_CODE}"
             echo
             cat app/src/main/res/raw-pl/changelog.md
-            if [ "$VERSION_CODE" -gt 132 ]; then
+            if [ "$VERSION_CODE" -gt 133 ]; then
               echo
               echo "## English"
               echo

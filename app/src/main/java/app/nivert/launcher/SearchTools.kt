@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -125,6 +126,18 @@ object SystemActions {
             context.startActivity(intent)
         } catch (_: Exception) {
             LiquidToast.show(context, str(R.string.could_not_open_messages), Toast.LENGTH_SHORT)
+        }
+    }
+
+    fun openNotificationSettings(context: Context) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            LiquidToast.show(context, str(R.string.turn_on_nivert_notifications_in_android), Toast.LENGTH_LONG)
         }
     }
 

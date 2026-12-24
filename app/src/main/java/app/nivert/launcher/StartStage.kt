@@ -45,7 +45,9 @@ internal class StartStage(
 
     var hasContactsAccess by mutableStateOf(ContactsRepository.hasPermission(context))
     var hasCalendarAccess by mutableStateOf(CalendarHub.hasPermission(context))
-    var hasPostNotificationsAccess by mutableStateOf(OtaHub.hasPostNotificationsPermission(context))
+    /** Kiedy poprosiliśmy o powiadomienia: natychmiastowa odmowa znaczy, że system nie pokazał pytania. */
+    var askedForNotificationsAt = 0L
+    var hasPostNotificationsAccess by mutableStateOf(OtaHub.canNotify(context))
     var lastCrashReport by mutableStateOf(CrashLog.getLastCrash(context))
 
     // Stan układu, lista aplikacji i ładowanie żyją w LauncherViewModel (przeżywają odtworzenie ekranu).

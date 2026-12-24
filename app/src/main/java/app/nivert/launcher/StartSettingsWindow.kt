@@ -2,7 +2,6 @@ package app.nivert.launcher
 
 import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -130,13 +129,7 @@ internal fun StartStage.SettingsWindow() {
                     launcherViewModel.restoreAllHiddenApps(appsByPackage)
                     LiquidToast.show(context, str(R.string.all_shortcuts_restored_to_the_home), Toast.LENGTH_SHORT)
                 },
-                onRequestPostNotifications = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        launchers.notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        hasPostNotificationsAccess = true
-                    }
-                },
+                onRequestPostNotifications = { askForNotifications() },
                 onOpenWhatsNew = { whatsNewChangelog = OtaHub.getInstalledChangelog(context) },
                 onOpenUpdate = { showUpdate = true },
                 onExportBackup = {

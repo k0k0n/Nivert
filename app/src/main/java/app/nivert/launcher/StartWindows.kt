@@ -439,10 +439,13 @@ internal fun StartStage.UpdateWindow() {
     LaunchedEffect(showUpdate) { if (!showUpdate) OtaHub.onUpdateWindowClosed() }
     AnimatedVisibility(visible = showUpdate, enter = sheetEnter, exit = sheetExit) {
         val ota by OtaHub.state.collectAsStateWithLifecycle()
+        val offersNotifications = remember { !OtaHub.wasNotifyOffered(context) }
+        LaunchedEffect(Unit) { if (!hasPostNotificationsAccess) OtaHub.markNotifyOffered(context) }
         SwipeDownToDismissContainer(isVisible = showUpdate, onDismiss = { showUpdate = false }) {
             UpdateOverlay(
                 ota = ota,
                 settings = settings,
+                onAskForNotifications = { askForNotifications() }.takeIf { offersNotifications && !hasPostNotificationsAccess },
                 onRun = { OtaHub.runAvailableUpdate(context) },
                 onCancelDownload = { OtaHub.cancelActiveOperation(context) },
                 onOpenPage = { SystemActions.openPage(context, OtaHub.releasePage(ota.availableRelease)) },

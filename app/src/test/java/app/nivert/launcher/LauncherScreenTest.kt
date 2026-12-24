@@ -11,12 +11,15 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
@@ -29,6 +32,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -170,6 +174,52 @@ class LauncherScreenTest {
         assertShown("Profile skupienia")
         back()
         assertHidden("Profile skupienia")
+    }
+
+    /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc okno aktualizacji raz o nią prosi. */
+    @Test fun updateWindowOffersNotificationsOnce() {
+        val offer = "Włącz powiadomienia o aktualizacjach"
+        fun openUpdate() {
+            OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L)))
+            pass(500)
+            tap("Zobacz aktualizację")
+            assertShown("Pobierz i zainstaluj")
+        }
+        fun deny() {
+            val asked = shadowOf(launcher.get()).lastRequestedPermission
+            assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked.requestedPermissions.toList())
+            launcher.get().onRequestPermissionsResult(asked.requestCode, asked.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED))
+            pass(300)
+        }
+        fun openedSettings(): Boolean = generateSequence { shadowOf(context).nextStartedActivity }
+            .any { it.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS }
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        tap("Aktualizacje i co nowego")
+        try {
+            openUpdate()
+            // W Ustawieniach pod spodem jest taki sam wiersz, więc liczymy oba.
+            assertEquals("propozycja w oknie", 2, count(hasText(offer)))
+            openedSettings()
+            tap(offer)
+            SystemClock.sleep(2_000)
+            deny()
+            assertFalse("odmowa po pytaniu niczego nie otwiera", openedSettings())
+            tap(offer)
+            deny()
+            assertTrue("bez pytania otwierają się ustawienia Androida", openedSettings())
+            back()
+            openUpdate()
+            assertEquals("druga propozycja", 1, count(hasText(offer)))
+            back()
+            shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            launcher.pause().resume()
+            pass(3_000)
+            assertHidden(offer)
+        } finally {
+            OtaHub.show(OtaUiState())
+            shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     @Test fun searchFindsAndLaunchesApp() {

@@ -55,6 +55,8 @@ internal fun megabytes(bytes: Long): String = String.format(AppText.locale, "%.1
 internal fun UpdateOverlay(
     ota: OtaUiState,
     settings: LauncherSettings,
+    /** null = powiadomienia już działają albo propozycja była wcześniej. */
+    onAskForNotifications: (() -> Unit)?,
     onRun: () -> Unit,
     onCancelDownload: () -> Unit,
     onOpenPage: () -> Unit,
@@ -103,7 +105,11 @@ internal fun UpdateOverlay(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Spacer(Modifier.height(16.dp))
+        if (onAskForNotifications != null) {
+            Spacer(Modifier.height(12.dp))
+            WideButton(str(R.string.turn_on_update_notifications), Modifier.fillMaxWidth(), onClick = onAskForNotifications)
+        }
+        Spacer(Modifier.height(if (onAskForNotifications != null) 10.dp else 16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when (ota.status) {
                 OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL -> {

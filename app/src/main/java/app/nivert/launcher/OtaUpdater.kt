@@ -89,6 +89,7 @@ private val UPDATE_IN_PROGRESS =
 object OtaHub {
     private const val PREFS_NAME = "nivert_ota_prefs"
     private const val KEY_LAST_CHECK = "ota_last_check_ms"
+    private const val KEY_NOTIFY_OFFERED = "ota_notify_offered"
     private const val KEY_LAST_NOTIFIED_TAG = "ota_last_notified_tag"
     private const val KEY_LAST_NOTIFIED_READY_TAG = "ota_last_notified_ready_tag"
     private const val KEY_AUTO_DOWNLOAD = "ota_auto_download"
@@ -131,7 +132,22 @@ object OtaHub {
     fun releasePage(release: OtaReleaseInfo?): String =
         if (release == null) "$PROJECT_PAGE/releases" else "$PROJECT_PAGE/releases/tag/${release.tagName}"
 
-    fun hasPostNotificationsPermission(context: Context): Boolean {
+    /** Czy powiadomienie o wydaniu naprawdę się pokaże: zgoda, przełącznik aplikacji i jej kanał. */
+    fun canNotify(context: Context): Boolean {
+        if (!hasNotificationsPermission(context)) return false
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+        return nm.areNotificationsEnabled() &&
+            nm.getNotificationChannel(NOTIF_CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** Okno aktualizacji proponuje powiadomienia raz. Później zostaje wiersz w Ustawieniach. */
+    fun wasNotifyOffered(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_NOTIFY_OFFERED, false)
+
+    fun markNotifyOffered(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_NOTIFY_OFFERED, true).apply()
+
+    fun hasNotificationsPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(
             context,
@@ -278,7 +294,7 @@ object OtaHub {
         release: OtaReleaseInfo,
         readyToInstall: Boolean = false
     ) {
-        if (!hasPostNotificationsPermission(context)) return
+        if (!canNotify(context)) return
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val key = if (readyToInstall) KEY_LAST_NOTIFIED_READY_TAG else KEY_LAST_NOTIFIED_TAG
