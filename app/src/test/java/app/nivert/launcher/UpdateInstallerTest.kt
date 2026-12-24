@@ -1,0 +1,101 @@
+package app.nivert.launcher
+
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** Instalacja aktualizacji od przycisku do odpowiedzi systemu. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 35])
+class UpdateInstallerTest {
+    private val context get() = ApplicationProvider.getApplicationContext<Application>()
+    private val installer get() = context.packageManager.packageInstaller
+    private val release = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 200_000L)
+
+    @Before fun start() {
+        val apk = File(context.cacheDir, "ota").apply { mkdirs() }.resolve("Nivert-update.apk")
+        apk.writeBytes(ByteArray(200_000) { 7 })
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        OtaHub.show(OtaUiState(OtaStatus.READY_TO_INSTALL, availableRelease = release, downloadedApkPath = apk.path))
+    }
+
+    @After fun clean() {
+        OtaHub.onInstallStopped("koniec testu")
+        OtaHub.show(OtaUiState())
+    }
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        repeat(200) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (done()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("nie doczekał się: $what")
+    }
+
+    private fun answer(status: Int, question: Intent? = null) = UpdateInstallReceiver().onReceive(
+        context,
+        Intent().putExtra(PackageInstaller.EXTRA_STATUS, status).putExtra(Intent.EXTRA_INTENT, question)
+    )
+
+    private fun install() {
+        OtaHub.installDownloadedApk(context)
+        waitFor("sesja") { installer.mySessions.size == 1 }
+        assertEquals(OtaStatus.INSTALLING, OtaHub.state.value.status)
+    }
+
+    @Test fun sessionUpdatesNivertItself() {
+        install()
+        assertEquals(context.packageName, installer.mySessions.single().appPackageName)
+        assertNull("osobny ekran instalatora", shadowOf(context).nextStartedActivity)
+    }
+
+    @Test fun systemQuestionIsShown() {
+        install()
+        answer(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("pytanie.systemu"))
+        assertEquals("pytanie.systemu", shadowOf(context).nextStartedActivity.action)
+        answer(PackageInstaller.STATUS_FAILURE_ABORTED)
+        assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        assertEquals("Instalacja anulowana", OtaHub.state.value.installNote)
+        assertNull(shadowOf(context).nextStartedActivity)
+    }
+
+    @Test fun refusedSessionFallsBackToTheInstaller() {
+        install()
+        answer(PackageInstaller.STATUS_FAILURE)
+        assertEquals(Intent.ACTION_VIEW, shadowOf(context).nextStartedActivity.action)
+        assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+    }
+
+    @Test fun installContinuesAfterPermission() {
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(false)
+        OtaHub.installDownloadedApk(context)
+        assertEquals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, shadowOf(context).nextStartedActivity.action)
+        OtaHub.continueAfterPermission(context)
+        assertEquals("bez zgody nic nie rusza", OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
+        OtaHub.continueAfterPermission(context)
+        waitFor("sesja") { installer.mySessions.size == 1 }
+    }
+
+    @Test fun oldNotificationDoesNotAskAgainAfterUpdate() {
+        fun tap(build: Long) = Intent().putExtra(OtaHub.EXTRA_RUN_UPDATE, true).putExtra("extra_from_build", build)
+        assertTrue(OtaHub.asksForUpdate(tap(BuildConfig.VERSION_CODE.toLong())))
+        assertFalse(OtaHub.asksForUpdate(tap(BuildConfig.VERSION_CODE - 1L)))
+        assertFalse(OtaHub.asksForUpdate(Intent()))
+    }
+}

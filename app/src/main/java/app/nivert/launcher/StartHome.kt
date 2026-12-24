@@ -124,7 +124,11 @@ internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, Suggest
                 CrashLog.clear(context)
                 lastCrashReport = null
             },
-            onRunUpdate = { OtaHub.runAvailableUpdate(context) }
+            onOpenUpdate = { showUpdate = true },
+            onRunUpdate = {
+                showUpdate = true
+                OtaHub.runAvailableUpdate(context)
+            }
         )
 
         if (isEditMode) HomeEditBar()

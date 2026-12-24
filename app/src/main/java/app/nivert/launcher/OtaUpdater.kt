@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,23 +15,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -41,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,6 +49,7 @@ enum class OtaStatus {
     UPDATE_AVAILABLE,
     DOWNLOADING,
     READY_TO_INSTALL,
+    INSTALLING,
     ERROR
 }
 
@@ -86,8 +73,17 @@ data class OtaUiState(
     val availableRelease: OtaReleaseInfo? = null,
     val downloadProgress: Float = 0f,
     val message: String = "",
-    val downloadedApkPath: String? = null
-)
+    val downloadedApkPath: String? = null,
+    /** Dlaczego gotowa aktualizacja się nie zainstalowała. */
+    val installNote: String = ""
+) {
+    /** Jest co pokazać w oknie aktualizacji. */
+    val hasUpdate: Boolean
+        get() = availableRelease != null && status in UPDATE_IN_PROGRESS
+}
+
+private val UPDATE_IN_PROGRESS =
+    setOf(OtaStatus.UPDATE_AVAILABLE, OtaStatus.DOWNLOADING, OtaStatus.READY_TO_INSTALL, OtaStatus.INSTALLING)
 
 object OtaHub {
     private const val PREFS_NAME = "nivert_ota_prefs"
@@ -106,12 +102,29 @@ object OtaHub {
     private const val NOTIF_CHANNEL_ID = "nivert_ota_updates_v2"
     private const val NOTIF_ID = 2301
     const val EXTRA_RUN_UPDATE = "extra_run_update"
+    private const val EXTRA_FROM_BUILD = "extra_from_build"
+    private const val KEY_UPDATING_FROM = "ota_updating_from"
+    /** Bez odpowiedzi systemu w tym czasie przycisk wraca, żeby dało się spróbować jeszcze raz. */
+    private const val INSTALL_ANSWER_MS = 45_000L
 
     private val otaScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var activeJob: Job? = null
 
+    /** Ktoś czeka przy oknie aktualizacji, więc po pobraniu od razu instalujemy. Zamknięte okno to odwołuje. */
+    private var installWhenDownloaded = false
+    private var waitsForPermission = false
+    private var installJob: Job? = null
+
     private val _state = MutableStateFlow(OtaUiState())
     val state: StateFlow<OtaUiState> = _state.asStateFlow()
+
+    @VisibleForTesting
+    internal fun show(state: OtaUiState) {
+        _state.value = state
+    }
+
+    fun releasePage(release: OtaReleaseInfo?): String =
+        if (release == null) "$PROJECT_PAGE/releases" else "$PROJECT_PAGE/releases/tag/${release.tagName}"
 
     fun hasPostNotificationsPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -193,15 +206,45 @@ object OtaHub {
         ) }
     }
 
-    /** Dotknięcie banera lub powiadomienia: instaluje pobrany APK albo pobiera i instaluje nową wersję. */
+    /** „Aktualizuj” z banera, powiadomienia lub okna: instaluje pobrany APK albo najpierw go pobiera. */
     fun runAvailableUpdate(context: Context) {
         when (_state.value.status) {
             OtaStatus.READY_TO_INSTALL -> installDownloadedApk(context)
-            OtaStatus.UPDATE_AVAILABLE -> startDownloadAndInstall(context, autoLaunchInstaller = true)
-            OtaStatus.DOWNLOADING, OtaStatus.CHECKING -> Unit
-            // Proces wystartował od nowa i nie zna jeszcze wydania: sprawdzamy, baner pokaże się sam.
+            OtaStatus.UPDATE_AVAILABLE -> startDownloadAndInstall(context)
+            OtaStatus.DOWNLOADING -> installWhenDownloaded = true
+            OtaStatus.CHECKING, OtaStatus.INSTALLING -> Unit
+            // Nieudane pobieranie zna już wydanie, więc próbuje od razu jeszcze raz.
+            OtaStatus.ERROR ->
+                if ((_state.value.availableRelease?.versionCode ?: 0L) > _state.value.currentVersionCode) startDownloadAndInstall(context)
+                else startCheckForUpdate(context)
+            // Proces wystartował od nowa i nie zna jeszcze wydania: najpierw sprawdzamy.
             else -> startCheckForUpdate(context, silent = false)
         }
+    }
+
+    /** Zamknięte okno: pobieranie leci dalej w tle, ale launcher nie zniknie nikomu spod palca, żeby się zainstalować. */
+    fun onUpdateWindowClosed() {
+        installWhenDownloaded = false
+        waitsForPermission = false
+    }
+
+    /** Aktywność wznowiona po aktualizacji ma dalej intencję ze starego powiadomienia. */
+    fun asksForUpdate(intent: Intent?): Boolean {
+        if (intent?.getBooleanExtra(EXTRA_RUN_UPDATE, false) != true) return false
+        val current = BuildConfig.VERSION_CODE.toLong()
+        return intent.getLongExtra(EXTRA_FROM_BUILD, current) == current
+    }
+
+    /** Pierwszy start po aktualizacji: sprząta pobrany plik i zwraca nową wersję, żeby pulpit mógł o niej powiedzieć. */
+    fun finishedUpdate(context: Context): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val from = prefs.getLong(KEY_UPDATING_FROM, 0L)
+        val (name, code) = getInstalledVersion(context)
+        if (from == 0L || code <= from) return null
+        prefs.edit().remove(KEY_UPDATING_FROM).remove(KEY_DOWNLOADED_TAG).remove(KEY_DOWNLOADED_SHA256).apply()
+        File(context.cacheDir, "ota").deleteRecursively()
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIF_ID)
+        return name
     }
 
     /**
@@ -251,6 +294,7 @@ object OtaHub {
             val tapIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_RUN_UPDATE, true)
+                putExtra(EXTRA_FROM_BUILD, BuildConfig.VERSION_CODE.toLong())
             }
             val pi = PendingIntent.getActivity(
                 context,
@@ -285,7 +329,7 @@ object OtaHub {
     fun checkSilentlyIfDue(context: Context) {
         val appCtx = context.applicationContext
         refreshInstalledVersion(appCtx)
-        if (activeJob?.isActive == true) return
+        if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
         if (System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) return
@@ -295,19 +339,19 @@ object OtaHub {
     fun startCheckForUpdate(context: Context, silent: Boolean = false) {
         val appCtx = context.applicationContext
         if (activeJob?.isActive == true && _state.value.status == OtaStatus.DOWNLOADING) return
+        if (_state.value.status == OtaStatus.INSTALLING) return
         activeJob?.cancel()
         activeJob = otaScope.launch {
             checkForUpdateInternal(appCtx, silent)
         }
     }
 
-    fun startDownloadAndInstall(context: Context, autoLaunchInstaller: Boolean = true) {
+    private fun startDownloadAndInstall(context: Context) {
         val appCtx = context.applicationContext
+        installWhenDownloaded = true
         if (activeJob?.isActive == true && _state.value.status == OtaStatus.DOWNLOADING) return
         activeJob?.cancel()
-        activeJob = otaScope.launch {
-            downloadAndInstallInternal(appCtx, autoLaunchInstaller = autoLaunchInstaller)
-        }
+        activeJob = otaScope.launch { downloadInternal(appCtx) }
     }
 
     private suspend fun checkForUpdateInternal(context: Context, silent: Boolean) {
@@ -372,7 +416,7 @@ object OtaHub {
                             message = "Dostępna nowa wersja: v${release.versionName} (build ${release.versionCode})"
                         )
                         if (isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)) {
-                            downloadAndInstallInternal(context, autoLaunchInstaller = false)
+                            downloadInternal(context)
                         } else {
                             postSystemUpdateNotification(context, release, readyToInstall = false)
                         }
@@ -400,10 +444,7 @@ object OtaHub {
         )
     }
 
-    private suspend fun downloadAndInstallInternal(
-        context: Context,
-        autoLaunchInstaller: Boolean = true
-    ) {
+    private suspend fun downloadInternal(context: Context) {
         val release = _state.value.availableRelease ?: return
 
         _state.update { it.copy(
@@ -443,13 +484,10 @@ object OtaHub {
                     status = OtaStatus.READY_TO_INSTALL,
                     downloadProgress = 1f,
                     downloadedApkPath = apkFile.absolutePath,
-                    message = if (autoLaunchInstaller) {
-                        "Pobrano v${release.versionName} — otwieram instalator"
-                    } else {
-                        "Pobrano w tle v${release.versionName} — gotowe do instalacji"
-                    }
+                    installNote = "",
+                    message = "Gotowa do instalacji: v${release.versionName}"
                 ) }
-                if (autoLaunchInstaller) {
+                if (installWhenDownloaded) {
                     withContext(Dispatchers.Main) {
                         installDownloadedApk(context)
                     }
@@ -458,7 +496,7 @@ object OtaHub {
                 }
             },
             onFailure = { err ->
-                if (!autoLaunchInstaller) {
+                if (!installWhenDownloaded) {
                     _state.update { it.copy(
                         status = OtaStatus.UPDATE_AVAILABLE,
                         downloadProgress = 0f,
@@ -476,47 +514,92 @@ object OtaHub {
     }
 
     fun installDownloadedApk(context: Context) {
-        val path = _state.value.downloadedApkPath ?: return
-        val apkFile = File(path)
-        if (!apkFile.exists()) {
-            LiquidToast.show(context, "Brak pobranego pliku APK — pobierz ponownie", Toast.LENGTH_SHORT)
+        val appCtx = context.applicationContext
+        installWhenDownloaded = false
+        waitsForPermission = false
+        if (_state.value.status == OtaStatus.INSTALLING) return
+        val apkFile = _state.value.downloadedApkPath?.let(::File)
+        if (apkFile == null || !apkFile.exists()) {
+            // System czyści pamięć podręczną, gdy brakuje miejsca.
+            startDownloadAndInstall(appCtx)
+            return
+        }
+        if (!appCtx.packageManager.canRequestPackageInstalls()) {
+            askForInstallPermission(context)
             return
         }
 
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            LiquidToast.show(
-                context,
-                "Włącz „Zezwalaj z tego źródła” dla Nivert, a potem wróć i kliknij Zainstaluj",
-                Toast.LENGTH_LONG
-            )
+        _state.update { it.copy(status = OtaStatus.INSTALLING, installNote = "", message = "Instalowanie…") }
+        installJob?.cancel()
+        installJob = otaScope.launch {
             try {
-                val permIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(permIntent)
+                appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putLong(KEY_UPDATING_FROM, getInstalledVersion(appCtx).second)
+                    .apply()
+                withContext(Dispatchers.IO) { UpdateInstaller.install(appCtx, apkFile) }
+                delay(INSTALL_ANSWER_MS)
+                onInstallStopped("System nie dokończył instalacji")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w("Nivert/OTA", "installDownloadedApk: błąd pominięty", e)
+                Log.w(LOG_TAG, "sesja instalacji odmówiona", e)
+                onSessionRefused(appCtx)
             }
-            return
         }
+    }
 
+    private fun askForInstallPermission(context: Context) {
+        waitsForPermission = true
+        _state.update { it.copy(installNote = "Włącz „Zezwalaj z tego źródła” i wróć tutaj. Instalacja ruszy sama.") }
         try {
-            val contentUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(contentUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(installIntent)
-        } catch (e: Exception) {
-            LiquidToast.show(context, "Nie można uruchomić instalatora: ${e.message}", Toast.LENGTH_LONG)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "brak ekranu zgody na instalowanie", e)
+        }
+    }
+
+    /** Powrót z ustawień systemu ze świeżą zgodą. */
+    fun continueAfterPermission(context: Context) {
+        if (!waitsForPermission || !context.packageManager.canRequestPackageInstalls()) return
+        installDownloadedApk(context)
+    }
+
+    internal fun onInstallNeedsConfirmation(context: Context, question: Intent?) {
+        if (question == null) return onSessionRefused(context)
+        _state.update { it.copy(message = "Potwierdź aktualizację w okienku systemu") }
+        try {
+            context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "brak okienka z potwierdzeniem", e)
+            onSessionRefused(context)
+        }
+    }
+
+    internal fun onInstallStopped(why: String) {
+        _state.update {
+            if (it.status != OtaStatus.INSTALLING) it
+            else it.copy(status = OtaStatus.READY_TO_INSTALL, installNote = why, message = why)
+        }
+    }
+
+    /** Niektóre nakładki producentów blokują sesje. Wtedy zostaje zwykły instalator, który sam powie, co mu nie pasuje. */
+    internal fun onSessionRefused(context: Context) {
+        if (_state.value.status != OtaStatus.INSTALLING) return
+        onInstallStopped("Dokończ w instalatorze systemu")
+        val apkFile = _state.value.downloadedApkPath?.let(::File) ?: return
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "brak instalatora", e)
+            LiquidToast.show(context, "Nie można uruchomić instalatora", Toast.LENGTH_LONG)
         }
     }
 
@@ -633,7 +716,7 @@ object OtaHub {
                         downloaded += read
                         if (totalBytes > 0L) {
                             val pct = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                            if (pct - lastReported >= 0.02f || pct >= 1f) {
+                            if (pct - lastReported >= 0.01f || pct >= 1f) {
                                 lastReported = pct
                                 onProgress(pct)
                             }
@@ -680,178 +763,4 @@ object OtaHub {
 
     private fun ByteArray.toLowerHex(): String =
         joinToString(separator = "") { b -> "%02x".format(b.toInt() and 0xFF) }
-}
-
-@Composable
-fun WhatsNewOverlay(
-    changelog: ReleaseChangelog,
-    isPendingUpdate: Boolean,
-    settings: LauncherSettings,
-    onDismiss: () -> Unit,
-    onInstallUpdate: (() -> Unit)? = null
-) {
-    val glassPalette = LocalGlassPalette.current
-    val fill = rememberGlassFillBrush(settings, glassPalette)
-    val surface = rememberWindowSurface(settings, densityBoost = 0.06f)
-
-    WindowFrame(onDismiss, PaddingValues(horizontal = 18.dp, vertical = 18.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .windowGlass(30.dp, settings, surface)
-                .keepsTaps()
-                .padding(20.dp)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isPendingUpdate) "Dostępna aktualizacja" else "Co nowego w Nivert",
-                        color = LiquidColors.Ink,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Wersja ${changelog.versionLabel}",
-                        color = ActiveTheme.accentOr(Color(0xFF8FE3FF)),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                CloseCircle(onDismiss, size = 32.dp, icon = 13.dp)
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                if (changelog.added.isNotEmpty()) {
-                    ChangelogSectionCard(
-                        title = "DODANO",
-                        accent = LiquidColors.SuccessLight,
-                        items = changelog.added
-                    )
-                }
-                if (changelog.updated.isNotEmpty()) {
-                    ChangelogSectionCard(
-                        title = "ZAKTUALIZOWANO",
-                        accent = LiquidColors.Accent,
-                        items = changelog.updated
-                    )
-                }
-                if (changelog.fixed.isNotEmpty()) {
-                    ChangelogSectionCard(
-                        title = "NAPRAWIONO",
-                        accent = LiquidColors.adapt(Color(0xFFFFC978), LiquidColors.LightWarning),
-                        items = changelog.fixed
-                    )
-                }
-                if (changelog.isEmpty) {
-                    Text(
-                        text = "Nowa wersja Nivert gotowa do użycia.",
-                        color = LiquidColors.ink(alpha = 0.80f),
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (isPendingUpdate && onInstallUpdate != null) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(LiquidColors.ink(alpha = 0.24f))
-                        .border(1.dp, LiquidColors.inkLine(alpha = 0.65f), RoundedCornerShape(16.dp))
-                        .clickable {
-                            onDismiss()
-                            onInstallUpdate()
-                        }
-                        .padding(vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "Pobierz i zainstaluj ${changelog.versionLabel}",
-                        color = LiquidColors.Ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(LiquidColors.ink(alpha = 0.20f))
-                        .border(1.dp, LiquidColors.inkLine(alpha = 0.50f), RoundedCornerShape(16.dp))
-                        .clickable { onDismiss() }
-                        .padding(vertical = 11.dp)
-                ) {
-                    Text(
-                        text = "Gotowe",
-                        color = LiquidColors.Ink,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChangelogSectionCard(
-    title: String,
-    accent: Color,
-    items: List<String>
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(LiquidColors.ink(alpha = 0.08f))
-            .border(0.8.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(18.dp))
-            .padding(12.dp)
-    ) {
-        Text(
-            text = title,
-            color = accent,
-            fontSize = 10.sp,
-            letterSpacing = 1.1.sp,
-            fontWeight = FontWeight.Bold
-        )
-        items.forEach { entry ->
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 5.dp)
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                )
-                Text(
-                    text = entry,
-                    color = LiquidColors.ink(alpha = 0.90f),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
 }

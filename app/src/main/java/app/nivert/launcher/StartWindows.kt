@@ -428,24 +428,26 @@ internal fun StartStage.WhatsNewWindow() {
                 isVisible = whatsNewChangelog != null,
                 onDismiss = { whatsNewChangelog = null }
             ) {
-                WhatsNewOverlay(
-                    changelog = activeChangelog,
-                    isPendingUpdate = whatsNewIsPendingUpdate,
-                    settings = settings,
-                    onDismiss = { whatsNewChangelog = null },
-                    onInstallUpdate = if (whatsNewIsPendingUpdate) {
-                        {
-                            if (OtaHub.state.value.status == OtaStatus.READY_TO_INSTALL) {
-                                OtaHub.installDownloadedApk(context)
-                            } else {
-                                OtaHub.startDownloadAndInstall(context, autoLaunchInstaller = true)
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                )
+                WhatsNewOverlay(activeChangelog, settings, onDismiss = { whatsNewChangelog = null })
             }
+        }
+    }
+}
+
+@Composable
+internal fun StartStage.UpdateWindow() {
+    LaunchedEffect(showUpdate) { if (!showUpdate) OtaHub.onUpdateWindowClosed() }
+    AnimatedVisibility(visible = showUpdate, enter = sheetEnter, exit = sheetExit) {
+        val ota by OtaHub.state.collectAsStateWithLifecycle()
+        SwipeDownToDismissContainer(isVisible = showUpdate, onDismiss = { showUpdate = false }) {
+            UpdateOverlay(
+                ota = ota,
+                settings = settings,
+                onRun = { OtaHub.runAvailableUpdate(context) },
+                onCancelDownload = { OtaHub.cancelActiveOperation(context) },
+                onOpenPage = { SystemActions.openPage(context, OtaHub.releasePage(ota.availableRelease)) },
+                onDismiss = { showUpdate = false }
+            )
         }
     }
 }

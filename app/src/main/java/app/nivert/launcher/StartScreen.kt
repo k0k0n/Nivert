@@ -124,6 +124,7 @@ fun StartScreen(
                 PageOverviewWindow()
                 HiddenVaultWindow()
                 WhatsNewWindow()
+                UpdateWindow()
                 AppCustomizationWindow()
                 HabitsAndContactsWindows()
                 BackupAndProfileWindows()

@@ -65,7 +65,7 @@ internal object PullRules {
 
     /** Ruch, który jeszcze nic nie wysuwa, i droga palca do pełnej wyszukiwarki. */
     private const val SEARCH_DEAD = 14f
-    private const val SEARCH_TRAVEL = 230f
+    private const val SEARCH_TRAVEL = 200f
 
     /** Małe okno (menu, folder) zamyka się po drodze równej mniej więcej połowie jego wysokości. */
     private const val SMALL_WINDOW = 150f
@@ -127,11 +127,11 @@ internal suspend fun PointerInputScope.detectSteepDrag(
  * machnięciu cały ekran w dwie-trzy klatki.
  */
 internal object SearchMotion {
-    /** Sprężyna bez odbicia. Przy powolnym ruchu karta jest za palcem o niecałą dziesiątą sekundy. */
-    private const val RATE = 22f
+    /** Sprężyna bez odbicia. Przy powolnym ruchu karta jest za palcem o ok. 0,06 s. */
+    private const val RATE = 32f
 
-    /** Pełna droga na sekundę: otwarcie nigdy nie jest szybsze niż ok. 0,3 s. */
-    const val MAX_SPEED = 3.4f
+    /** Pełna droga na sekundę: otwarcie nigdy nie jest szybsze niż ok. 0,2 s. */
+    const val MAX_SPEED = 5.4f
 
     /** Przycięta klatka nie nadrabia straconego czasu skokiem. */
     const val MAX_STEP = 0.034f
@@ -199,6 +199,9 @@ internal const val SHEET_EXIT_MS = 260
 
 private const val TAG = "Nivert/Gesty"
 
+/** Tyle czekamy na oddanie klawiatury przy zamykaniu, zanim schowa ją system. */
+private const val HANDOVER_MS = 80L
+
 /** Duże okna wjeżdżają i zjeżdżają same ([SwipeDownToDismissContainer]); tu tylko czekamy, aż skończą. */
 internal val sheetEnter: EnterTransition = EnterTransition.None
 internal val sheetExit: ExitTransition = fadeOut(tween(durationMillis = 60, delayMillis = SHEET_EXIT_MS - 60))
@@ -246,9 +249,12 @@ internal class SearchPull(private val scope: CoroutineScope, private val view: V
 
     fun dragTo(value: Float) {
         ending?.cancel()
+        val backAgain = !fingerDown && closing
         pulling = true
         fingerDown = true
         comeBack()
+        // Pole ma już fokus, więc samo nie poprosi drugi raz o klawiaturę, która właśnie zjeżdża.
+        if (backAgain && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) keyboard?.begin()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) keyboard?.target = value
         moveTo(value)
     }
@@ -284,12 +290,22 @@ internal class SearchPull(private val scope: CoroutineScope, private val view: V
         fading = true
     }
 
+    private val closing: Boolean get() = goal == 0f && progress > 0f
+
     fun settle(open: Boolean) {
         ending?.cancel()
+        val backAgain = open && !fingerDown && closing
         fingerDown = false
         if (!open && !inTree) return
-        if (open) comeBack()
-        else if (keptSpace == 0) keptSpace = keyboardHeight()
+        if (open) {
+            comeBack()
+            if (backAgain && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) keyboard?.begin()
+        } else {
+            val height = keyboardHeight()
+            if (keptSpace == 0) keptSpace = height
+            // Systemowe chowanie trwa dłużej niż ruch karty, więc klawiatura zjeżdża razem z nią.
+            if (height > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) keyboard?.grab()
+        }
         draggingKeyboard = false
         val following = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && keyboard?.release(open) == true
         if (!open && !following) hideKeyboard()
@@ -421,10 +437,10 @@ private class KeyboardPull(
     }
 
     fun begin() {
-        if (active) return
-        starting = true
         started = true
         released = false
+        if (active) return
+        starting = true
         scope.launch {
             // Pole musi najpierw połączyć się z klawiaturą, inaczej system odmówi.
             repeat(2) { withFrameNanos { } }
@@ -463,7 +479,17 @@ private class KeyboardPull(
         when {
             signal == null -> if (open) show()
             controller != null -> return true
-            !open -> drop(signal)
+            // System oddaje widoczną klawiaturę zwykle w następnej klatce. Schowanie jej tu od razu odebrałoby ją karcie.
+            !open -> {
+                scope.launch {
+                    delay(HANDOVER_MS)
+                    if (request === signal && controller == null) {
+                        drop(signal)
+                        if (target < 0.5f) view.windowInsetsController?.hide(WindowInsets.Type.ime())
+                    }
+                }
+                return true
+            }
             else -> scope.launch {
                 delay(500)
                 if (request === signal && controller == null) {
@@ -487,7 +513,7 @@ private class KeyboardPull(
         var last = withFrameNanos { it }
         while (!ready.isFinished && !ready.isCancelled) {
             val now = withFrameNanos { it }
-            shown += (card() - shown) * (1f - exp(-minOf((now - last) / 1e9f, SearchMotion.MAX_STEP) / 0.045f))
+            shown += (card() - shown) * (1f - exp(-minOf((now - last) / 1e9f, SearchMotion.MAX_STEP) / 0.025f))
             last = now
             if (!ready.isReady || ready.isFinished || ready.isCancelled) continue
             if (released && abs(target - shown) < 0.01f) {

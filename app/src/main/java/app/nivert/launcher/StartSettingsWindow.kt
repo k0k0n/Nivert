@@ -134,17 +134,8 @@ internal fun StartStage.SettingsWindow() {
                         hasPostNotificationsAccess = true
                     }
                 },
-                onOpenWhatsNew = {
-                    val curOta = OtaHub.state.value
-                    val rel = curOta.availableRelease
-                    if (rel != null && (curOta.status == OtaStatus.UPDATE_AVAILABLE || curOta.status == OtaStatus.READY_TO_INSTALL)) {
-                        whatsNewChangelog = rel.changelog
-                        whatsNewIsPendingUpdate = true
-                    } else {
-                        whatsNewChangelog = OtaHub.getInstalledChangelog(context)
-                        whatsNewIsPendingUpdate = false
-                    }
-                },
+                onOpenWhatsNew = { whatsNewChangelog = OtaHub.getInstalledChangelog(context) },
+                onOpenUpdate = { showUpdate = true },
                 onExportBackup = {
                     showSettings = false
                     showExportBackupDialog = true

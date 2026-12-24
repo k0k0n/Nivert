@@ -25,7 +25,7 @@ class SearchMotionTest {
         // Machnięcie z nagrania: palec przeszedł całą drogę w ok. 60 ms.
         val path = run(State(0f, 0f)) { (it / 0.06f).coerceAtMost(1f) }
         val nearlyOpen = path.indexOfFirst { it.progress > 0.95f } * frame
-        assertTrue("otwarcie w $nearlyOpen s", nearlyOpen in 0.3f..0.55f)
+        assertTrue("otwarcie w $nearlyOpen s", nearlyOpen in 0.18f..0.3f)
         assertTrue(path.zipWithNext().all { (a, b) -> b.progress - a.progress <= SearchMotion.MAX_SPEED * frame + 1e-4f })
         assertTrue("cofa się albo odbija", path.all { it.progress <= 1.001f } && path.zipWithNext().all { (a, b) -> b.progress >= a.progress - 1e-4f })
     }
@@ -34,7 +34,7 @@ class SearchMotionTest {
     fun slowPullStaysWithTheFinger() {
         val path = run(State(0f, 0f)) { (it / 1.5f).coerceAtMost(1f) }
         val at = (0.75f / frame).toInt()
-        assertEquals(0.5f, path[at].progress, 0.08f)
+        assertEquals(0.5f, path[at].progress, 0.05f)
     }
 
     @Test
@@ -48,7 +48,7 @@ class SearchMotionTest {
     fun closingAlsoTakesVisibleTimeAndSettles() {
         val path = run(State(1f, 0f)) { 0f }
         val gone = path.indexOfFirst { it.progress < 0.05f } * frame
-        assertTrue("zamknięcie w $gone s", gone in 0.25f..0.5f)
+        assertTrue("zamknięcie w $gone s", gone in 0.16f..0.28f)
         assertTrue(SearchMotion.arrived(path.last(), 0f))
         assertTrue(path.all { it.progress >= -0.001f })
     }

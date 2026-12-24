@@ -2,6 +2,7 @@ package app.nivert.launcher
 
 import android.app.Activity
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animate
@@ -91,7 +92,10 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
     }
 
     LaunchedEffect(runUpdateTrigger) {
-        if (runUpdateTrigger > 0) OtaHub.runAvailableUpdate(context)
+        if (runUpdateTrigger > 0) {
+            showUpdate = true
+            OtaHub.runAvailableUpdate(context)
+        }
     }
 }
 
@@ -163,6 +167,9 @@ internal fun StartStage.KeepDataFresh() {
         QuickControlsHub.init(context)
         BluetoothBatteryHub.refresh(context)
         SystemMonitorHub.refresh(context)
+        OtaHub.finishedUpdate(context)?.let {
+            LiquidToast.show(context, "Nivert zaktualizowany do wersji $it", Toast.LENGTH_LONG)
+        }
         OtaHub.checkSilentlyIfDue(context)
         while (true) {
             delay(3L * 60L * 1000L)
@@ -302,6 +309,7 @@ internal fun StartStage.KeepSystemBars(
             if (event == Lifecycle.Event.ON_RESUME) {
                 applySystemBarsAppearance()
                 TodayDateHub.refreshIfChanged()
+                OtaHub.continueAfterPermission(context)
                 refreshJob?.cancel()
                 refreshJob = scope.launch {
                     delay(120L)

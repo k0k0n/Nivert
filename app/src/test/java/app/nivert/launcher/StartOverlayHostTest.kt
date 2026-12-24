@@ -21,6 +21,7 @@ class StartOverlayHostTest {
         StartOverlay.DockPicker,
         StartOverlay.ChecklistEditor,
         StartOverlay.WhatsNew(ReleaseChangelog("v1")),
+        StartOverlay.Update,
         StartOverlay.CustomizeApp("pkg.b"),
         StartOverlay.HiddenVault,
         StartOverlay.PageOverview,
@@ -34,6 +35,7 @@ class StartOverlayHostTest {
         StartOverlay.HabitsEditor, StartOverlay.QuickContactsEditor, StartOverlay.ExportBackup,
         is StartOverlay.ImportBackupPassword, StartOverlay.Settings, StartOverlay.WidgetPicker,
         StartOverlay.DockPicker, StartOverlay.ChecklistEditor, is StartOverlay.WhatsNew,
+        StartOverlay.Update,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
         is StartOverlay.EditItem -> Unit
@@ -61,6 +63,18 @@ class StartOverlayHostTest {
         host.open(StartOverlay.Settings)
         host.open(StartOverlay.FocusProfileEditor("p1"))
         assertTrue(host.closeTopmost() is StartOverlay.FocusProfileEditor)
+        assertTrue(host.isOpen(StartOverlay.Settings::class))
+    }
+
+    /** Oba okna otwierają się nad Ustawieniami, więc Wstecz zamyka najpierw je. */
+    @Test
+    fun updateAndNewsCloseBeforeSettings() {
+        val host = StartOverlayHost()
+        host.open(StartOverlay.Settings)
+        host.open(StartOverlay.WhatsNew(ReleaseChangelog("v1")))
+        host.open(StartOverlay.Update)
+        assertEquals(StartOverlay.Update, host.closeTopmost())
+        assertTrue(host.closeTopmost() is StartOverlay.WhatsNew)
         assertTrue(host.isOpen(StartOverlay.Settings::class))
     }
 

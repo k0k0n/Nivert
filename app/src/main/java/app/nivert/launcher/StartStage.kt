@@ -88,7 +88,7 @@ internal class StartStage(
     var enableAutoBackupAfterFolderPick by mutableStateOf(false)
     var isTodayEditMode by mutableStateOf(false)
     var whatsNewChangelog by overlays.slot(StartOverlay.WhatsNew::class, { it.changelog }, { StartOverlay.WhatsNew(it) })
-    var whatsNewIsPendingUpdate by mutableStateOf(false)
+    var showUpdate by overlays.flag(StartOverlay.Update)
     var pendingNativeWidget by mutableStateOf<PendingNativeWidgetRequest?>(null)
     var editingFocusProfileId by overlays.slot(
         StartOverlay.FocusProfileEditor::class,

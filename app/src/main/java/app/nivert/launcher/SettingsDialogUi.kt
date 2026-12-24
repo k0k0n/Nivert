@@ -102,6 +102,7 @@ data class SettingsDialogActions(
     val onRestoreHiddenApps: () -> Unit,
     val onRequestPostNotifications: () -> Unit,
     val onOpenWhatsNew: () -> Unit,
+    val onOpenUpdate: () -> Unit,
     val onExportBackup: () -> Unit,
     val onImportBackup: () -> Unit,
     val onApplyPreset: (AppearancePreset) -> Unit,
@@ -533,8 +534,7 @@ private fun SettingsRootPage(
 ) {
     val context = LocalContext.current
     val settings = dialogState.settings
-    val hasOtaBadge = otaState.status == OtaStatus.UPDATE_AVAILABLE ||
-        otaState.status == OtaStatus.READY_TO_INSTALL
+    val hasOtaBadge = otaState.hasUpdate
     val hasCrash = remember { !CrashLog.getLastCrash(context).isNullOrBlank() }
     val presetName = currentPresetName(settings, dialogState.customPresets)
     val profileName = dialogState.focusProfiles.firstOrNull { it.id == dialogState.activeProfileId }?.name
@@ -833,25 +833,21 @@ private fun UpdatesPage(
             value = "v${otaState.currentVersionName} (build ${otaState.currentVersionCode})"
         )
         val available = otaState.availableRelease
-        if (available != null && (otaState.status == OtaStatus.UPDATE_AVAILABLE || otaState.status == OtaStatus.READY_TO_INSTALL)) {
+        if (available != null && otaState.hasUpdate) {
             SettingsValueRow(label = "Dostępna", value = "v${available.versionName}", valueColor = LiquidColors.SuccessLight)
         }
     }
 
     SettingsGroup(footer = otaState.message.takeIf { it.isNotBlank() }) {
         when (otaState.status) {
-            OtaStatus.UPDATE_AVAILABLE -> SettingsActionRow(
-                label = "Pobierz i zainstaluj v${otaState.availableRelease?.versionName.orEmpty()}",
-                onClick = {
-                    OtaHub.startDownloadAndInstall(context)
-                }
+            OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL, OtaStatus.INSTALLING ->
+                SettingsActionRow(label = "Zobacz aktualizację", onClick = actions.onOpenUpdate)
+            OtaStatus.DOWNLOADING -> SettingsActionRow(
+                label = "Pobieranie… ${(otaState.downloadProgress * 100).toInt()}%",
+                onClick = actions.onOpenUpdate
             )
-            OtaStatus.READY_TO_INSTALL -> SettingsActionRow(
-                label = "Zainstaluj pobrany APK",
-                onClick = { OtaHub.installDownloadedApk(context) }
-            )
-            OtaStatus.DOWNLOADING, OtaStatus.CHECKING -> SettingsActionRow(
-                label = if (otaState.status == OtaStatus.CHECKING) "Sprawdzanie… (dotknij, aby anulować)" else "Pobieranie… (dotknij, aby anulować)",
+            OtaStatus.CHECKING -> SettingsActionRow(
+                label = "Sprawdzanie… (dotknij, aby anulować)",
                 onClick = { OtaHub.cancelActiveOperation(context) }
             )
             else -> SettingsActionRow(
@@ -860,25 +856,6 @@ private fun UpdatesPage(
                     OtaHub.startCheckForUpdate(context, silent = false)
                 }
             )
-        }
-        if (otaState.status == OtaStatus.DOWNLOADING) {
-            SettingsCustomRow {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(LiquidColors.ink(alpha = 0.18f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(otaState.downloadProgress.coerceIn(0.03f, 1f))
-                            .clip(RoundedCornerShape(50))
-                            .background(LiquidColors.Ink)
-                    )
-                }
-            }
         }
     }
 

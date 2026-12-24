@@ -116,6 +116,30 @@ class LauncherScreenTest {
         assertFalse(keyboardVisible())
     }
 
+    @Test fun updateHappensInOneWindow() {
+        val news = ReleaseChangelog("v9.0", added = listOf("Nowe okno aktualizacji"), fixed = listOf("Szybsza wyszukiwarka"))
+        val release = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L, changelog = news)
+        try {
+            OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = release))
+            pass(500)
+            tap("Dostępna aktualizacja v9.0")
+            assertShown("Dostępna aktualizacja", "Wersja 9.0 · 11,4 MB", "Nowe okno aktualizacji", "GitHub", "Pobierz i zainstaluj")
+            OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.DOWNLOADING, downloadProgress = 0.45f))
+            pass(600)
+            assertShown("Pobieranie aktualizacji", "45%", "5,1 MB z 11,4 MB", "Pobieraj w tle")
+            OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.READY_TO_INSTALL, installNote = "Instalacja anulowana"))
+            pass(600)
+            assertShown("Zainstaluj", "Instalacja anulowana")
+            OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.INSTALLING))
+            pass(600)
+            assertShown("Instalowanie aktualizacji", "Nivert zniknie na chwilę i sam wróci")
+            back()
+            assertHidden("Instalowanie aktualizacji")
+        } finally {
+            OtaHub.show(OtaUiState())
+        }
+    }
+
     @Test fun searchFindsAndLaunchesApp() {
         tap("Szukaj")
         rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Apka 11")

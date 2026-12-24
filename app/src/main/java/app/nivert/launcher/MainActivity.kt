@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
 
-        if (intent?.getBooleanExtra(OtaHub.EXTRA_RUN_UPDATE, false) == true) {
+        if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
         }
 
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
             AppReturnTargets.find(packageName, decor.width.toFloat(), decor.height.toFloat())
         }
         setIntent(intent)
-        if (intent.getBooleanExtra(OtaHub.EXTRA_RUN_UPDATE, false)) {
+        if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
         } else {
             homePressTrigger.intValue += 1

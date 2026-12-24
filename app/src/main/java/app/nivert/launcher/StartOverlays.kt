@@ -39,6 +39,7 @@ internal sealed interface StartOverlay {
     data object DockPicker : StartOverlay
     data object ChecklistEditor : StartOverlay
     data class WhatsNew(val changelog: ReleaseChangelog) : StartOverlay
+    data object Update : StartOverlay
     data class CustomizeApp(val packageName: String) : StartOverlay
     data object HiddenVault : StartOverlay
     data object PageOverview : StartOverlay
@@ -59,17 +60,18 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     StartOverlay.QuickContactsEditor -> 4
     StartOverlay.ExportBackup -> 5
     is StartOverlay.ImportBackupPassword -> 6
-    StartOverlay.Settings -> 7
-    StartOverlay.WidgetPicker -> 8
-    StartOverlay.DockPicker -> 9
-    StartOverlay.ChecklistEditor -> 10
-    is StartOverlay.WhatsNew -> 11
-    is StartOverlay.CustomizeApp -> 12
-    StartOverlay.HiddenVault -> 13
-    StartOverlay.PageOverview -> 14
-    is StartOverlay.LibraryCategory -> 15
-    is StartOverlay.Folder -> 16
-    is StartOverlay.EditItem -> 17
+    StartOverlay.Update -> 7
+    is StartOverlay.WhatsNew -> 8
+    StartOverlay.Settings -> 9
+    StartOverlay.WidgetPicker -> 10
+    StartOverlay.DockPicker -> 11
+    StartOverlay.ChecklistEditor -> 12
+    is StartOverlay.CustomizeApp -> 13
+    StartOverlay.HiddenVault -> 14
+    StartOverlay.PageOverview -> 15
+    is StartOverlay.LibraryCategory -> 16
+    is StartOverlay.Folder -> 17
+    is StartOverlay.EditItem -> 18
 }
 
 /**

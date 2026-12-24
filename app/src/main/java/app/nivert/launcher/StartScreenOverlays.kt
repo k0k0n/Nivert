@@ -36,6 +36,7 @@ internal fun StartScreenTopBanners(
     settings: LauncherSettings,
     onCopyCrash: (String) -> Unit,
     onDismissCrash: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onRunUpdate: () -> Unit
 ) {
     val glassPalette = LocalGlassPalette.current
@@ -142,7 +143,7 @@ internal fun StartScreenTopBanners(
             Text(
                 text = when (otaState.status) {
                     OtaStatus.DOWNLOADING -> "Pobieranie v$relVer (${(otaState.downloadProgress * 100).toInt()}%)"
-                    else -> "Aktualizacja v$relVer jest gotowa"
+                    else -> "Dostępna aktualizacja v$relVer"
                 },
                 color = LiquidColors.Ink,
                 fontSize = 12.sp,
@@ -151,7 +152,7 @@ internal fun StartScreenTopBanners(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(enabled = otaState.status != OtaStatus.DOWNLOADING) { onRunUpdate() }
+                    .clickable { onOpenUpdate() }
             )
             if (otaState.status != OtaStatus.DOWNLOADING) {
                 Box(
