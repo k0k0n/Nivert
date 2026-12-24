@@ -1130,10 +1130,11 @@ private fun TodayEditableCardSlot(
     val latestOnDragDelta by rememberUpdatedState(onDragDelta)
     val latestOnDragEnd by rememberUpdatedState(onDragEnd)
 
-    val jiggleAngle = if (isEditMode && !isDragged) {
+    // Kąt i skalę czyta dopiero warstwa. Odczyt tutaj składałby całą kartę od nowa w każdej klatce.
+    val jiggleAngle: State<Float>? = if (isEditMode && !isDragged) {
         val phaseShift = remember(entry.id) { if ((entry.id.hashCode() and 1) == 0) 1f else -1f }
         val inf = rememberInfiniteTransition(label = "todayJiggle")
-        val a by inf.animateFloat(
+        inf.animateFloat(
             initialValue = -0.85f * phaseShift,
             targetValue = 0.85f * phaseShift,
             animationSpec = infiniteRepeatable(
@@ -1142,12 +1143,11 @@ private fun TodayEditableCardSlot(
             ),
             label = "todayJiggleAngle"
         )
-        a
     } else {
-        0f
+        null
     }
 
-    val dragScale by animateFloatAsState(
+    val dragScale = animateFloatAsState(
         targetValue = if (isDragged || isHeld) 1.04f else 1f,
         animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
         label = "todayDragScale"
@@ -1171,9 +1171,9 @@ private fun TodayEditableCardSlot(
             .graphicsLayer {
                 translationX = dragOffset.x
                 translationY = dragOffset.y
-                scaleX = dragScale
-                scaleY = dragScale
-                rotationZ = jiggleAngle
+                scaleX = dragScale.value
+                scaleY = scaleX
+                rotationZ = jiggleAngle?.value ?: 0f
             }
     ) {
         Box(

@@ -52,6 +52,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -1696,11 +1697,10 @@ fun SwipeDownToDismissContainer(
             .fillMaxSize()
             .onSizeChanged { heightPx = it.height }
             .then(if (blurBehindDp > 0.5.dp) Modifier.blur(blurBehindDp) else Modifier)
-            .background(
-                baseScrim.copy(
-                    alpha = baseScrim.alpha * (1f - maxOf(fade(offsetY.value), away.value)) * scrimAlpha()
-                )
-            )
+            // Przy rysowaniu: jako tło składałoby okno od nowa w każdej klatce ruchu.
+            .drawBehind {
+                drawRect(baseScrim, alpha = ((1f - maxOf(fade(offsetY.value), away.value)) * scrimAlpha()).coerceIn(0f, 1f))
+            }
             .nestedScroll(nestedScrollConnection)
             .draggable(
                 state = draggableState,

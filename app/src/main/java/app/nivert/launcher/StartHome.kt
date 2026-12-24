@@ -448,8 +448,10 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
             .fillMaxSize()
             .sidePageMotion(pagerState, page)
     ) {
+        val isCurrent by remember(pagerState, page) { derivedStateOf { pagerState.currentPage == page } }
         AppLibraryPage(
             apps = libraryApps,
+            isCurrent = isCurrent,
             categoryOrder = state.libraryCategoryOrder,
             hiddenCategories = state.hiddenLibraryCategories,
             isEditMode = isLibraryEditMode,

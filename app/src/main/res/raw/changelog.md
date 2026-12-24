@@ -1,3 +1,3 @@
 ### Naprawiono
-- Podpisy ikon i pasek stanu nie robią się już czarne na ciemnej tapecie systemowej, zwłaszcza czarno-białej
-- Białe napisy i puste części pierścieni są lepiej widoczne na jasnych fragmentach tapety
+- Klawiatura chowa się po wyjściu z wyszukiwania w Bibliotece, także przyciskiem ekranu głównego
+- Tryb edycji, menu przytrzymania, foldery i ustawienia otwierają się płynniej, zwłaszcza na słabszych telefonach

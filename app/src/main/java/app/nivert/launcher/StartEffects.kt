@@ -10,6 +10,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.runtime.*
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -21,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -68,9 +71,23 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
         // Bez collectLatest: wyjście w połowie ruchu cofa postęp, a ten sam ruch po prostu leci dalej.
         snapshotFlow { homeEntrance.round }.collect { homeEntrance.play() }
     }
-    val latestOnHomePressed by rememberUpdatedState { onHomePressed() }
+    // Pole tekstowe zostaje złożone na sąsiedniej stronie, więc klawiatura zostawała nad pulpitem.
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun putKeyboardAway() {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+    val latestOnHomePressed by rememberUpdatedState {
+        // Nakładki, np. wyszukiwarka, chowają klawiaturę same, razem ze swoim ruchem.
+        if (!anyOverlayOpen) putKeyboardAway()
+        onHomePressed()
+    }
     LaunchedEffect(Unit) {
         snapshotFlow { homePressTrigger.intValue }.collect { if (it > 0) latestOnHomePressed() }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.drop(1).collect { putKeyboardAway() }
     }
 
     LaunchedEffect(runUpdateTrigger) {

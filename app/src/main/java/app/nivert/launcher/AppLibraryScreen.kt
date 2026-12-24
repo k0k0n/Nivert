@@ -72,6 +72,8 @@ fun AppLibraryPage(
     hiddenLockedPackages: Set<String>,
     settings: LauncherSettings,
     liveDataMap: Map<String, LiveTileData>,
+    /** Czy to ta strona jest teraz przed użytkownikiem. */
+    isCurrent: Boolean,
     onLaunchApp: (String) -> Unit,
     onAppLongPress: (String, Rect?) -> Unit,
     onExpandCategory: (AppLibraryCategory) -> Unit,
@@ -218,6 +220,14 @@ fun AppLibraryPage(
                 if (ch != null && ch.isLetter()) ch.toString() else "#"
             }
             .let { LetterRules.sorted(it) }
+    }
+
+    // Pager trzyma stronę złożoną obok pulpitu, więc porzucone szukanie samo by się nie skończyło.
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) {
+            searchQuery = ""
+            isListMode = false
+        }
     }
 
     LaunchedEffect(isListMode) {

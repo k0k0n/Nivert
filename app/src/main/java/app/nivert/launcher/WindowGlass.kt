@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -119,7 +120,8 @@ internal fun Modifier.windowGlass(
     val pane = remember { GlassPane() }
     val cornerPx = with(LocalDensity.current) { corner.toPx() }
     if (register) WindowPaneEffect(me) { pane.glass(strength(), clear, within()) }
-    val body by animateColorAsState(
+    // Czytany dopiero przy rysowaniu. Wcześniej ukryta wyszukiwarka składała się od nowa w każdej klatce otwierania menu.
+    val body = animateColorAsState(
         // Okno spod spodu znika chwilę po otwarciu następnego, więc szkło cienieje płynnie.
         when {
             // Bez soczewki nikt nie przygasza pulpitu pod oknem, więc robi to samo szkło.
@@ -135,7 +137,7 @@ internal fun Modifier.windowGlass(
     val bare = panes?.hasPhoto == true && !stacked
     return then(if (register && panes != null) pane.card(cornerPx) else Modifier)
         .clip(shape)
-        .background(body)
+        .drawBehind { drawRect(body.value) }
         .then(
             if (bare) Modifier
             else Modifier.background(if (light) LIGHT_SHEEN else DARK_SHEEN).glassEdge(shape, light).border(1.25.dp, rim, shape)

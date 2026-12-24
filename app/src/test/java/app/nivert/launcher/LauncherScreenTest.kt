@@ -18,6 +18,7 @@ import android.net.Uri
 import android.os.Looper
 import android.provider.ContactsContract
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
@@ -152,6 +153,52 @@ class LauncherScreenTest {
         assertShown("Biblioteka aplikacji", "Ostatnio dodane")
         home()
         assertShown("Apka 0")
+    }
+
+    /** Pole zostaje złożone na sąsiedniej stronie, więc samo nie zgubi fokusu ani klawiatury. */
+    @Test fun keyboardLeavesWithTheLibrary() {
+        fun openSearch() {
+            repeat(3) { if ("Biblioteka aplikacji" !in shown()) swipe(RIGHT, LEFT) }
+            tap("Biblioteka aplikacji")
+            assertTrue("klawiatura w Bibliotece", keyboardVisible())
+        }
+        openSearch()
+        home()
+        assertShown("Apka 0")
+        assertFalse("klawiatura po przycisku domu", keyboardVisible())
+        openSearch() // Biblioteka wraca do kategorii, a nie do porzuconego szukania.
+        swipe(LEFT, RIGHT)
+        assertShown("Apka 4")
+        assertFalse("klawiatura po przesunięciu strony", keyboardVisible())
+    }
+
+    /** Ruch ma tylko przesuwać gotowe warstwy. Składanie w każdej klatce klatkowało na słabszych telefonach. */
+    @Test fun motionDoesNotRecompose() {
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        fun changes() = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
+        /** W ilu z 45 klatek coś się składało. Samo otwarcie i zamknięcie zajmuje ich kilka. */
+        fun assertCalm(what: String, limit: Int, start: () -> Unit) {
+            start()
+            var last = changes()
+            val busy = (1..45).count {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+                Snapshot.sendApplyNotifications()
+                rule.mainClock.advanceTimeByFrame()
+                changes().let { now -> (now != last).also { last = now } }
+            }
+            assertTrue("$what: składanie w $busy z 45 klatek", busy <= limit)
+            pass(1_500)
+        }
+        fun close() = launcher.get().onBackPressedDispatcher.onBackPressed()
+        pass(4_000) // Gotowa, ukryta wyszukiwarka też nie może się składać razem z ruchem innych okien.
+        val icon = place("Apka 0")
+        assertCalm("menu się otwiera", 10) { screen.performTouchInput { longClick(icon, 600) } }
+        assertCalm("menu się zamyka", 10) { close() }
+        val folder = place("Teczka")
+        assertCalm("folder się otwiera", 10) { screen.performTouchInput { down(folder); up() } }
+        assertCalm("folder się zamyka", 10) { close() }
+        editMode()
+        assertCalm("ikony się kołyszą", 2) { pass(1_000) }
     }
 
     @Test fun holdMenuAndItsWindows() {

@@ -474,11 +474,12 @@ private fun GridItemSlot(
 
     // Widżet ze szkłem w edycji stoi: kołysanie kazałoby rysować załamaną tapetę w każdej klatce.
     val still = item.isWidget && LocalWallpaperRims.current != null
-    val jiggleAngle = if (isEditMode && !isDragging && !isMergeTarget && !still) {
+    // Kąt i skalę czyta dopiero warstwa. Odczyt tutaj składałby całe pole od nowa w każdej klatce.
+    val jiggleAngle: State<Float>? = if (isEditMode && !isDragging && !isMergeTarget && !still) {
         val infiniteTransition = rememberInfiniteTransition(label = "jiggle")
         val amplitude = if (item.isWidget) 0.7f else 1.8f
         val duration = 125 + (item.id.hashCode().absoluteValue % 35)
-        val angle by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = -amplitude,
             targetValue = amplitude,
             animationSpec = infiniteRepeatable(
@@ -487,16 +488,15 @@ private fun GridItemSlot(
             ),
             label = "jiggleAngle"
         )
-        angle
     } else {
-        0f
+        null
     }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     var isHeld by remember { mutableStateOf(false) }
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = when {
             isMergeTarget && item.isWidget -> 1.05f
             isMergeTarget -> 1.14f
@@ -517,7 +517,7 @@ private fun GridItemSlot(
     // Odczyt położenia i skali przy rysowaniu szkła: ma jechać za palcem w tej samej klatce co widżet.
     val latestOffset by rememberUpdatedState(dragOffset)
     val latestDragging by rememberUpdatedState(isDragging)
-    val lift: () -> Float = remember { { if (latestDragging) 100f + 0f * (latestOffset.x + scale) else 0f * scale } }
+    val lift: () -> Float = remember { { if (latestDragging) 100f + 0f * (latestOffset.x + scaleState.value) else 0f * scaleState.value } }
     val lensOn = LocalLiquidLens.current
     Box(
         modifier = Modifier
@@ -617,9 +617,10 @@ private fun GridItemSlot(
                     .graphicsLayer {
                         translationX = dragOffset.x
                         translationY = dragOffset.y
+                        val scale = scaleState.value
                         scaleX = scale
                         scaleY = scale
-                        rotationZ = jiggleAngle
+                        rotationZ = jiggleAngle?.value ?: 0f
                         // Ikona wjeżdżająca pod kosz albo nad dock załamuje się na jego krawędzi.
                         renderEffect = if (isDragging && lensOn && !item.isWidget) {
                             dragGlass(dockDrag, slotAnchorBounds.toRoot(Offset.Zero), dragOffset, scale)
