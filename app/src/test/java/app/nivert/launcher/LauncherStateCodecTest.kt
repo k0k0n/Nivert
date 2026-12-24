@@ -240,6 +240,36 @@ class LauncherStateCodecTest {
     }
 
     @Test
+    fun ownWidgetsRoundTrip() {
+        val own = OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.STEPS, BlockSize.WIDE), WidgetBlock(BlockKind.TEXT, text = "Hej")), WaterOf.STEPS)
+        val saved = LauncherState(
+            items = listOf(
+                HomeItem("a", 0, 0, 0, widgetType = WidgetType.OWN, customColSpan = 4, customRowSpan = 1, own = own),
+                HomeItem("b", 0, 0, 2, widgetType = WidgetType.CLOCK_WIDE, widgetStack = listOf(WidgetType.CLOCK_WIDE, WidgetType.OWN), own = own)
+            ),
+            dockPackages = emptyList(),
+            pageCount = 1,
+            todayWidgets = listOf(TodayWidgetEntry("t", WidgetType.OWN, colSpan = 4, rowSpan = 1, own = own.copy(water = null)))
+        )
+        val read = LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(saved))!!
+        assertEquals(saved.items, read.items)
+        assertEquals(saved.todayWidgets, read.todayWidgets)
+    }
+
+    /** Kopia z nowszej wersji może mieć klocki, których ta jeszcze nie zna. */
+    @Test
+    fun unknownBlocksAreSkippedAndTheRestStays() {
+        fun read(own: String) = LauncherStateCodec.decodeOrNull(
+            """{"items":[{"id":"a","page":0,"col":0,"row":0,"widgetType":"OWN"$own},{"id":"b","page":0,"col":0,"row":2,"widgetType":"CLOCK_WIDE"$own}],"pageCount":1}"""
+        )!!.items.map { it.own }
+        assertEquals(
+            listOf(OwnWidget(listOf(WidgetBlock(BlockKind.STEPS, BlockSize.SMALL), WidgetBlock(BlockKind.EVENT))), null),
+            read(""","own":{"blocks":[{"kind":"STEPS","size":"SMALL"},{"kind":"HOROSCOPE"},{"kind":"EVENT","size":"HUGE"},{"kind":"STEPS"}],"water":"TEA"}""")
+        )
+        assertEquals(listOf(OwnWidget.START, null), read(""))
+    }
+
+    @Test
     fun legacyBackupFormatParsesCleanly() {
         val legacyJson = """
             {

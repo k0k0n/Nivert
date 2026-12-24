@@ -303,7 +303,7 @@ internal fun Modifier.dayOnWater(state: DayArcState, corner: Dp, enabled: Boolea
         )
 }
 
-private fun clockText(minute: Int, short: Boolean = false): String {
+internal fun clockText(minute: Int, short: Boolean = false): String {
     val at = LocalTime.of(minute.mod(DAY_MINUTES) / 60, minute.mod(60))
     return if (short) at.format(DateTimeFormatter.ofPattern(AppText.timePattern(short = true), AppText.locale))
     else AppText.clock(at.format(DateTimeFormatter.ofPattern("HH:mm")))
@@ -311,14 +311,14 @@ private fun clockText(minute: Int, short: Boolean = false): String {
 
 private fun ArcEvent.hoursText(): String = if (to - from < 1) clockText(from) else "${clockText(from)}–${clockText(to)}"
 
-private fun lengthText(minutes: Int): String = listOfNotNull(
+internal fun lengthText(minutes: Int): String = listOfNotNull(
     if (minutes >= 60) str(R.string.h, minutes / 60) else null,
     if (minutes % 60 > 0) str(R.string.min_2, minutes % 60) else null
 ).joinToString(" ")
 
 private const val SOON_MIN = 180
 
-private fun nextWords(next: ArcNext): String = when {
+internal fun nextWords(next: ArcNext): String = when {
     next.running -> str(R.string.until_time, clockText(next.event.to))
     next.left in 1..SOON_MIN -> next.event.hoursText() + " • " + str(R.string.in_time, lengthText(next.left))
     else -> next.event.hoursText()

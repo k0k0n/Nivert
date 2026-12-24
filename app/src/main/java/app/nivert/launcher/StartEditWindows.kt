@@ -48,6 +48,14 @@ internal fun StartStage.ItemEditWindow() {
                 } else {
                     null
                 },
+                onEditBlocks = if (editItem.own != null) {
+                    {
+                        editingItemId = null
+                        widgetCreator = CreatorTarget.OnHome(editItem.id)
+                    }
+                } else {
+                    null
+                },
                 onToggleFrameless = if (editItem.isBuiltInWidget) {
                     {
                         val updated = TileGridEngine.toggleWidgetFrameless(state, editItem.id)
@@ -244,7 +252,10 @@ internal fun StartStage.WidgetPickerWindow() {
                 requestAddNativeWidget(info, chosenSize, widgetPickerDestination)
             },
             onSelectWidget = { widgetType ->
-                if (widgetPickerDestination == NativeWidgetDestination.TODAY) {
+                if (widgetType == WidgetType.OWN) {
+                    showWidgetPicker = false
+                    widgetCreator = CreatorTarget.New(widgetPickerDestination)
+                } else if (widgetPickerDestination == NativeWidgetDestination.TODAY) {
                     val newEntry = TodayWidgetEntry(
                         id = UUID.randomUUID().toString(),
                         builtInType = widgetType

@@ -36,6 +36,7 @@ internal sealed interface StartOverlay {
     class ImportBackupPassword(val encryptedBytes: ByteArray) : StartOverlay
     data object Settings : StartOverlay
     data object WidgetPicker : StartOverlay
+    data class WidgetCreator(val target: CreatorTarget) : StartOverlay
     data object DockPicker : StartOverlay
     data object ChecklistEditor : StartOverlay
     data class WhatsNew(val changelog: ReleaseChangelog) : StartOverlay
@@ -65,16 +66,17 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     StartOverlay.Update -> 7
     is StartOverlay.WhatsNew -> 8
     StartOverlay.Settings -> 9
-    StartOverlay.WidgetPicker -> 10
-    StartOverlay.DockPicker -> 11
-    StartOverlay.ChecklistEditor -> 12
-    is StartOverlay.CustomizeApp -> 13
-    StartOverlay.HiddenVault -> 14
-    StartOverlay.PageOverview -> 15
-    is StartOverlay.LibraryCategory -> 16
-    is StartOverlay.Folder -> 17
-    is StartOverlay.EditItem -> 18
-    is StartOverlay.Weather -> 19
+    is StartOverlay.WidgetCreator -> 10
+    StartOverlay.WidgetPicker -> 11
+    StartOverlay.DockPicker -> 12
+    StartOverlay.ChecklistEditor -> 13
+    is StartOverlay.CustomizeApp -> 14
+    StartOverlay.HiddenVault -> 15
+    StartOverlay.PageOverview -> 16
+    is StartOverlay.LibraryCategory -> 17
+    is StartOverlay.Folder -> 18
+    is StartOverlay.EditItem -> 19
+    is StartOverlay.Weather -> 20
 }
 
 /**

@@ -119,6 +119,7 @@ fun StartScreen(
                 FolderWindow()
                 SearchWindow()
                 WidgetPickerWindow()
+                WidgetCreatorWindow()
                 ItemEditWindow()
                 ChecklistWindow()
                 DockPickerWindow()

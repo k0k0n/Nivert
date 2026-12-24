@@ -64,6 +64,7 @@ internal class StartStage(
     // Ustawienia otwarte z paska edycji („Wygląd”) startują od razu na podstronie Wygląd.
     var settingsOpenAppearance by mutableStateOf(false)
     var showWidgetPicker by overlays.flag(StartOverlay.WidgetPicker)
+    var widgetCreator by overlays.slot(StartOverlay.WidgetCreator::class, { it.target }, { StartOverlay.WidgetCreator(it) })
     var widgetPickerDestination by mutableStateOf(NativeWidgetDestination.HOME)
     var showDockPicker by overlays.flag(StartOverlay.DockPicker)
     var showChecklistEditor by overlays.flag(StartOverlay.ChecklistEditor)

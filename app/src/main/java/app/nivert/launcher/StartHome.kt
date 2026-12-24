@@ -806,7 +806,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
 
 /** Dane i akcje widżetów, które są takie same na pulpicie i w Widoku Dzisiaj. */
 @Composable
-private fun StartStage.rememberWidgetExtras(): WidgetExtras {
+internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
     return remember(
         hasCalendarAccess,
         state.checklist,

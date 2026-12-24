@@ -128,6 +128,21 @@ object LauncherStateCodec {
         )
     }
 
+    private fun ownToDto(own: OwnWidget) = OwnWidgetDto(
+        blocks = own.blocks.map { WidgetBlockDto(it.kind.name, it.size.name, it.text.takeIf(String::isNotBlank)) },
+        water = own.water?.name
+    )
+
+    /** Klocki nieznane tej wersji odpadają, a widżet bez żadnego zaczyna od zestawu startowego. */
+    private fun ownFor(isOwn: Boolean, dto: OwnWidgetDto?): OwnWidget? {
+        if (!isOwn) return null
+        val blocks = dto?.blocks.orEmpty().mapNotNull { b ->
+            val kind = enumOrNull<BlockKind>(b.kind) ?: return@mapNotNull null
+            WidgetBlock(kind, enumOrDefault(b.size, kind.usual), b.text.orEmpty())
+        }
+        return if (blocks.isEmpty()) OwnWidget.START else OwnWidget.clean(blocks, enumOrNull<WaterOf>(dto?.water))
+    }
+
     private inline fun <reified E : Enum<E>> enumOrDefault(raw: String?, default: E): E {
         if (raw.isNullOrBlank()) return default
         return try {
@@ -184,7 +199,8 @@ object LauncherStateCodec {
                     appWidgetId = if (includeNativeWidgetIds) entry.appWidgetId else null,
                     appWidgetLabel = entry.appWidgetLabel,
                     colSpan = entry.colSpan,
-                    rowSpan = entry.rowSpan
+                    rowSpan = entry.rowSpan,
+                    own = entry.own?.let(::ownToDto)
                 )
             )
         }
@@ -206,7 +222,8 @@ object LauncherStateCodec {
                 isFrameless = if (item.isFrameless) true else null,
                 appWidgetId = item.appWidgetId,
                 customColSpan = if (item.appWidgetId != null) item.colSpan else item.customColSpan,
-                customRowSpan = if (item.appWidgetId != null) item.rowSpan else item.customRowSpan
+                customRowSpan = if (item.appWidgetId != null) item.rowSpan else item.customRowSpan,
+                own = item.own?.let(::ownToDto)
             )
         }
 
@@ -428,7 +445,8 @@ object LauncherStateCodec {
                                 appWidgetId = awId,
                                 appWidgetLabel = dto.appWidgetLabel,
                                 colSpan = (dto.colSpan ?: wt?.colSpan ?: 4).coerceIn(2, 4),
-                                rowSpan = (dto.rowSpan ?: wt?.rowSpan ?: 2).coerceIn(2, 4)
+                                rowSpan = (dto.rowSpan ?: wt?.rowSpan ?: 2).coerceIn(if (wt?.rowSpan == 1) 1 else 2, 4),
+                                own = ownFor(wt == WidgetType.OWN, dto.own)
                             )
                         }
                     }
@@ -446,6 +464,7 @@ object LauncherStateCodec {
                 .distinct()
             val folderPkgs = item.folderPackages.orEmpty()
             val awId = item.appWidgetId?.takeIf { it >= 0 }
+            val hasOwn = if (parsedStack.isNotEmpty()) WidgetType.OWN in parsedStack else singleWidget == WidgetType.OWN
             HomeItem(
                 id = item.id.ifBlank { UUID.randomUUID().toString() },
                 page = item.page,
@@ -460,7 +479,8 @@ object LauncherStateCodec {
                 customColSpan = item.customColSpan?.coerceIn(1, 5),
                 customRowSpan = item.customRowSpan?.coerceIn(1, TileGridEngine.GRID_ROWS),
                 isCoverFolder = (item.isCoverFolder == true) && folderPkgs.isNotEmpty(),
-                isFrameless = item.isFrameless == true
+                isFrameless = item.isFrameless == true,
+                own = ownFor(hasOwn, item.own)
             )
         }
 
@@ -750,7 +770,21 @@ private data class TodayWidgetDto(
     val appWidgetId: Int? = null,
     val appWidgetLabel: String = "",
     val colSpan: Int? = null,
-    val rowSpan: Int? = null
+    val rowSpan: Int? = null,
+    val own: OwnWidgetDto? = null
+)
+
+@Serializable
+private data class OwnWidgetDto(
+    val blocks: List<WidgetBlockDto> = emptyList(),
+    val water: String? = null
+)
+
+@Serializable
+private data class WidgetBlockDto(
+    val kind: String = "",
+    val size: String? = null,
+    val text: String? = null
 )
 
 @Serializable
@@ -768,5 +802,6 @@ private data class HomeItemDto(
     val isFrameless: Boolean? = null,
     val appWidgetId: Int? = null,
     val customColSpan: Int? = null,
-    val customRowSpan: Int? = null
+    val customRowSpan: Int? = null,
+    val own: OwnWidgetDto? = null
 )

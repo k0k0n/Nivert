@@ -64,7 +64,7 @@ internal fun WidgetPickerDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 4.dp)
             ) {
-                listOf(false to "Nivert (${WidgetType.entries.size})", true to str(R.string.from_apps)).forEach { (isNative, label) ->
+                listOf(false to "Nivert (${PICKABLE_WIDGETS.size})", true to str(R.string.from_apps)).forEach { (isNative, label) ->
                     val selected = showNativeTab == isNative
                     Box(
                         contentAlignment = Alignment.Center,
@@ -110,7 +110,7 @@ internal fun WidgetPickerDialog(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    items(WidgetType.entries, key = { it.name }) { widget ->
+                    items(PICKABLE_WIDGETS, key = { it.name }) { widget ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -151,6 +151,9 @@ internal fun WidgetPickerDialog(
     }
 }
 
+/** Kreator jest na samej górze, bo z listy gotowych łatwo by zginął. */
+private val PICKABLE_WIDGETS = listOf(WidgetType.OWN) + (WidgetType.entries - WidgetType.OWN)
+
 @Composable
 internal fun ItemEditDialog(
     item: HomeItem,
@@ -160,6 +163,7 @@ internal fun ItemEditDialog(
     onDismiss: () -> Unit,
     onMoveToPage: (Int) -> Unit,
     onResizeNativeWidget: ((NativeWidgetSize) -> Unit)?,
+    onEditBlocks: (() -> Unit)? = null,
     onToggleFrameless: (() -> Unit)? = null,
     onAddWidgetToStack: ((WidgetType) -> Unit)?,
     onRemoveWidgetFromStack: ((WidgetType) -> Unit)?,
@@ -269,6 +273,11 @@ internal fun ItemEditDialog(
                 }
             }
 
+            if (onEditBlocks != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                DialogActionTile(text = str(R.string.edit_blocks), onClick = onEditBlocks, modifier = Modifier.fillMaxWidth())
+            }
+
             if (item.isBuiltInWidget && onToggleFrameless != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
@@ -305,7 +314,7 @@ internal fun ItemEditDialog(
                 val primary = item.primaryWidget!!
                 val currentWidgets = item.effectiveWidgets
                 val compatibleToAdd = WidgetType.entries.filter {
-                    it.sameSizeAs(primary) && it !in currentWidgets
+                    it != WidgetType.OWN && it.sameSizeAs(primary) && it !in currentWidgets
                 }
 
                 if (currentWidgets.size > 1) {

@@ -43,6 +43,7 @@ internal fun HomeItem.sized(cols: Int, rows: Int): HomeItem? {
     if (isNativeWidget) return copy(customColSpan = cols, customRowSpan = rows)
     if (isWidgetStack) return copy(customColSpan = cols, customRowSpan = rows).takeIf { effectiveWidgets.all { it.scaleOn(cols, rows) >= LEAST_SCALE } }
     val type = primaryWidget?.varietyOn(cols, rows) ?: return null
+    if (type == WidgetType.OWN && cols < type.colSpan) return null
     val isPlain = type.colSpan == cols && type.rowSpan == rows
     return copy(
         widgetType = type,
@@ -55,10 +56,11 @@ internal fun HomeItem.sized(cols: Int, rows: Int): HomeItem? {
 /** O ile większe są napisy i ikony w karcie. Sama szerokość albo sama wysokość daje tylko więcej miejsca. */
 internal fun HomeItem.contentScale(gridCols: Int): Float =
     if (customColSpan == null || !isBuiltInWidget) 1f
-    else effectiveWidgets.minOf { type ->
+    // Własny widżet sam układa klocki do rozmiaru, więc niczego nie powiększa.
+    else (effectiveWidgets.filter { it != WidgetType.OWN }.minOfOrNull { type ->
         // Na węższej siatce karta i tak jest przycięta do jej szerokości.
         minOf(minOf(colSpan, gridCols).toFloat() / minOf(type.colSpan, gridCols), rowSpan.toFloat() / type.rowSpan)
-    }.coerceIn(LEAST_SCALE, MOST_SCALE)
+    } ?: 1f).coerceIn(LEAST_SCALE, MOST_SCALE)
 
 internal fun HomeItem.contentRoom(gridCols: Int): Float =
     if (customRowSpan == null || !isBuiltInWidget) 1f

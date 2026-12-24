@@ -435,7 +435,7 @@ fun TodayWidgetEntry.canCycleSize(): Boolean {
         WidgetType.STEPS_SMALL, WidgetType.STEPS_WIDE,
         WidgetType.HABITS_COUNTDOWN_SMALL, WidgetType.HABITS_COUNTDOWN_WIDE,
         WidgetType.CURRENCY_SMALL, WidgetType.CURRENCY_WIDE,
-        WidgetType.SYSTEM_MONITOR_SMALL, WidgetType.SYSTEM_MONITOR_WIDE -> true
+        WidgetType.SYSTEM_MONITOR_SMALL, WidgetType.SYSTEM_MONITOR_WIDE, WidgetType.OWN -> true
         else -> false
     }
 }
@@ -448,6 +448,12 @@ fun TodayWidgetEntry.cycledSize(): TodayWidgetEntry {
             else -> NativeWidgetSize.SMALL_2X2
         }
         return copy(colSpan = next.colSpan, rowSpan = next.rowSpan)
+    }
+    if (builtInType == WidgetType.OWN) return when {
+        colSpan <= 2 -> copy(colSpan = 4, rowSpan = 2)
+        rowSpan == 2 -> copy(rowSpan = 4)
+        rowSpan > 2 -> copy(rowSpan = 1)
+        else -> copy(colSpan = 2, rowSpan = 2)
     }
     val nextType = builtInType?.let { it.nextSize() ?: it } ?: return this
     return copy(
@@ -1247,6 +1253,7 @@ private fun TodayEditableCardSlot(
             } else if (entry.builtInType != null) {
                 WidgetCard(
                     widgetType = entry.builtInType,
+                    own = entry.own,
                     settings = settings,
                     liveDataMap = liveDataMap,
                     hasNotificationAccess = hasNotificationAccess,

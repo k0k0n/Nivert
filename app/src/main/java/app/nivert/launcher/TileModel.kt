@@ -118,7 +118,9 @@ enum class WidgetType(
     CURRENCY_WIDE(R.string.currency_exchange_rates, R.string.wide_4_2_5_currencies_and, 4, 2),
     QUICK_CONTACTS_WIDE(R.string.quick_contacts_2, R.string.wide_4_2_4_favourite_people, 4, 2),
     SYSTEM_MONITOR_SMALL(R.string.system_monitor_small, R.string.square_2_2_live_ram_and, 2, 2),
-    SYSTEM_MONITOR_WIDE(R.string.system_monitor, R.string.wide_4_2_ram_storage_temp, 4, 2);
+    SYSTEM_MONITOR_WIDE(R.string.system_monitor, R.string.wide_4_2_ram_storage_temp, 4, 2),
+    /** Złożony w Kreatorze. Wymiary tutaj to najmniejsze pole, na jakim stanie. */
+    OWN(R.string.own_widget, R.string.own_widget_sub, 2, 1);
 
     val title: String get() = str(titleRes)
     val subtitle: String get() = str(subtitleRes)
@@ -166,7 +168,8 @@ data class TodayWidgetEntry(
     val appWidgetId: Int? = null,
     val appWidgetLabel: String = "",
     val colSpan: Int = builtInType?.colSpan ?: 4,
-    val rowSpan: Int = builtInType?.rowSpan ?: 2
+    val rowSpan: Int = builtInType?.rowSpan ?: 2,
+    val own: OwnWidget? = null
 ) {
     val isNativeAppWidget: Boolean get() = appWidgetId != null
     val displayTitle: String get() = builtInType?.title ?: appWidgetLabel.ifBlank { str(R.string.app_widget) }
@@ -381,7 +384,9 @@ data class HomeItem(
     val customColSpan: Int? = null,
     val customRowSpan: Int? = null,
     val isCoverFolder: Boolean = false,
-    val isFrameless: Boolean = false
+    val isFrameless: Boolean = false,
+    /** Klocki widżetu [WidgetType.OWN]. W stosie jest najwyżej jeden taki. */
+    val own: OwnWidget? = null
 ) {
     val effectiveWidgets: List<WidgetType>
         get() = when {

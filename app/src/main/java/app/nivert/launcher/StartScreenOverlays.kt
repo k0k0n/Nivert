@@ -205,6 +205,7 @@ internal fun StartScreenHapticOverlay(
     onUninstallPackage: (String) -> Unit,
     onOpenFolderEdit: (String) -> Unit,
     onEditWidgetItem: (String) -> Unit,
+    onEditBlocks: (CreatorTarget) -> Unit,
     onUpdateState: (LauncherState) -> Unit,
     onCloseLibraryCategory: () -> Unit,
     onMoveToLibraryCategory: (String) -> Unit = {},
@@ -436,6 +437,7 @@ internal fun StartScreenHapticOverlay(
                                         subtitle = when {
                                             item.isNativeWidget -> str(R.string.app_widget_2, item.colSpan, item.rowSpan)
                                             stackCount > 1 -> strCount(R.plurals.stack_widgets, stackCount)
+                                            item.own != null -> item.own.blocks.joinToString(", ") { it.kind.title }
                                             else -> item.primaryWidget?.subtitle ?: ""
                                         },
                                         isWidget = true,
@@ -445,13 +447,15 @@ internal fun StartScreenHapticOverlay(
                                             if (item.isFrameless) str(R.string.show_glass_frame) else str(R.string.frameless_mode_floating)
                                         } else null,
                                         onResizeLabel = str(R.string.resize, item.colSpan, item.rowSpan),
+                                        editItemLabel = if (item.own != null && stackCount == 1) str(R.string.edit_blocks) else null,
                                         onDangerLabel = if (stackCount > 1) str(R.string.remove_whole_stack) else str(R.string.remove_widget)
                                     ),
                                     actions = HapticMenuActions(
                                         onDismiss = onDismiss,
                                         onEnterEditMode = onEnterEditMode,
                                         onOpenSettings = onOpenSettings,
-                                        onEditItemOptions = { onEditWidgetItem(item.id) },
+                                        // W stosie klocki są o krok dalej, bo menu dotyczy całego stosu.
+                                        onEditItemOptions = { if (item.own != null && stackCount == 1) onEditBlocks(CreatorTarget.OnHome(item.id)) else onEditWidgetItem(item.id) },
                                         onPrimaryAction = if (item.isBuiltInWidget) {
                                             {
                                                 val updated = TileGridEngine.toggleWidgetFrameless(state, item.id)
@@ -480,11 +484,12 @@ internal fun StartScreenHapticOverlay(
                         HapticTouchMenuDialog(
                             config = HapticMenuConfig(
                                 title = entry.displayTitle,
-                                subtitle = if (entry.isNativeAppWidget) entry.displaySubtitle else str(R.string.widget_today_page),
+                                subtitle = if (entry.isNativeAppWidget) entry.displaySubtitle else entry.own?.blocks?.joinToString(", ") { it.kind.title } ?: str(R.string.widget_today_page),
                                 isWidget = true,
                                 settings = settings,
                                 anchorBounds = target.anchorBounds,
                                 editModeLabel = str(R.string.edit_today_page),
+                                editItemLabel = str(R.string.edit_blocks),
                                 onResizeLabel = if (entry.canCycleSize()) {
                                     str(R.string.resize, entry.colSpan, entry.rowSpan)
                                 } else {
@@ -496,6 +501,7 @@ internal fun StartScreenHapticOverlay(
                                 onDismiss = onDismiss,
                                 onEnterEditMode = onEnterTodayEditMode,
                                 onOpenSettings = onOpenSettings,
+                                onEditItemOptions = if (entry.own != null) ({ onEditBlocks(CreatorTarget.OnToday(entry.id)) }) else null,
                                 onResize = if (entry.canCycleSize()) {
                                     {
                                         val resized = entry.cycledSize()

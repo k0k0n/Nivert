@@ -37,6 +37,8 @@ data class HapticMenuConfig(
     val onPrimaryActionLabel: String? = null,
     val primaryActionIcon: LiquidIconKind = LiquidIconKind.SPARKLES,
     val onResizeLabel: String? = null,
+    /** Null = zwykłe „Edytuj widżet” albo „Edytuj folder”. */
+    val editItemLabel: String? = null,
     val onMoveToCategoryLabel: String? = null,
     val editModeLabel: String = str(R.string.edit_home_screen),
     val onDockToggleLabel: String? = null,
@@ -343,7 +345,7 @@ fun HapticTouchMenuDialog(
 
                 if (onEditItemOptions != null) {
                     HapticMenuRow(
-                        label = if (isWidget) str(R.string.edit_widget) else str(R.string.edit_folder),
+                        label = config.editItemLabel ?: if (isWidget) str(R.string.edit_widget) else str(R.string.edit_folder),
                         trailing = LiquidIconKind.PENCIL,
                         onClick = {
                             onDismiss()

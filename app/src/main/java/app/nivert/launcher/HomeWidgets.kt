@@ -600,6 +600,7 @@ fun WidgetStackCard(
     onEnterEditMode: () -> Unit,
     isLiveActive: Boolean = true,
     isFrameless: Boolean = false,
+    own: OwnWidget? = null,
     modifier: Modifier = Modifier
 ) {
     if (widgets.isEmpty()) return
@@ -619,6 +620,7 @@ fun WidgetStackCard(
             onEnterEditMode = onEnterEditMode,
             isLiveActive = isLiveActive,
             isFrameless = isFrameless,
+            own = own,
             modifier = modifier
         )
         return
@@ -813,6 +815,7 @@ fun WidgetStackCard(
                     showEditBorder = isEditMode,
                     isHighlighted = isHighlighted,
                     isFrameless = isFrameless,
+                    own = own,
                     onLaunchApp = onLaunchApp,
                     onOpenNotificationSettings = onOpenNotificationSettings,
                     onRefreshWeather = onRefreshWeather,
@@ -864,7 +867,7 @@ fun WidgetStackCard(
     }
 }
 
-private fun widgetCornerRadius(type: WidgetType): Dp =
+internal fun widgetCornerRadius(type: WidgetType): Dp =
     if (type == WidgetType.AT_A_GLANCE_SLIM) 22.dp else ActiveTheme.cardRadiusOr(26f).dp
 
 private val WEATHER_WIDGETS = setOf(WidgetType.WEATHER_SMALL, WidgetType.WEATHER_WIDE, WidgetType.WEATHER_LARGE)
@@ -889,6 +892,8 @@ fun WidgetCard(
     /** Ile szkła ma karta; w stosie tylna dostaje je dopiero, gdy zaczyna się odsłaniać. */
     rimStrength: () -> Float = { 1f },
     rimStack: RimStack? = null,
+    /** Klocki widżetu [WidgetType.OWN]. */
+    own: OwnWidget? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(widgetCornerRadius(widgetType))
@@ -940,6 +945,7 @@ fun WidgetCard(
     val water = when {
         localMediaData != null -> Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
         dayArc != null -> Modifier.dayOnWater(dayArc, widgetCornerRadius(widgetType), enabled = !isEditMode)
+        widgetType == WidgetType.OWN && own?.water != null -> Modifier.ownInWater(own.water, widgetExtras, widgetCornerRadius(widgetType), active = !isEditMode)
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
@@ -1009,6 +1015,17 @@ fun WidgetCard(
                 .padding(contentPadding)
         ) { WidgetScaled {
             when (widgetType) {
+                WidgetType.OWN -> OwnWidgetContent(
+                    own = own ?: OwnWidget.START,
+                    settings = settings,
+                    extras = widgetExtras,
+                    hasNotificationAccess = hasNotificationAccess,
+                    isEditMode = isEditMode,
+                    onLaunchApp = onLaunchApp,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenWeather = openWeather,
+                    onLongClick = onEnterEditMode
+                )
                 WidgetType.CLOCK_WIDE -> ClockWideWidget(
                     liveDataMap = liveDataMap,
                     isEditMode = isEditMode,
@@ -1617,27 +1634,22 @@ private fun ClockWideWidget(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+internal data class PhoneBattery(val level: Int, val isCharging: Boolean)
+
 @Composable
-private fun BatterySmallWidget(
-    isEditMode: Boolean,
-    onLongClick: () -> Unit
-) {
+internal fun rememberPhoneBattery(): PhoneBattery {
     val context = LocalContext.current
-    var level by remember { mutableIntStateOf(100) }
-    var isCharging by remember { mutableStateOf(false) }
+    var battery by remember { mutableStateOf(PhoneBattery(100, false)) }
 
     DisposableEffect(context) {
         fun readBattery(intent: Intent?) {
             if (intent == null) return
             val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            if (rawLevel >= 0 && scale > 0) {
-                level = (rawLevel * 100) / scale
-            }
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL
+            battery = PhoneBattery(if (rawLevel >= 0 && scale > 0) (rawLevel * 100) / scale else battery.level, charging)
         }
 
         val receiver = object : BroadcastReceiver() {
@@ -1654,6 +1666,17 @@ private fun BatterySmallWidget(
         readBattery(sticky)
         onDispose { context.unregisterReceiver(receiver) }
     }
+    return battery
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BatterySmallWidget(
+    isEditMode: Boolean,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val (level, isCharging) = rememberPhoneBattery()
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -13,6 +13,7 @@ Wersja testowa. Interfejs jest po polsku i po angielsku.
 </p>
 
 ## Co potrafi
+- Kreator widżetów: własna karta z klocków, np. godziny, pogody, kroków i baterii
 - Widżety: pogoda, kalendarz, checklista, nawyki, kroki, bateria, zdjęcia, muzyka, stosy widżetów i widżety innych aplikacji
 - Biblioteka aplikacji z kategoriami, foldery, dock, profile skupienia
 - Wyszukiwarka aplikacji i kontaktów z kalkulatorem oraz przelicznikiem walut i jednostek

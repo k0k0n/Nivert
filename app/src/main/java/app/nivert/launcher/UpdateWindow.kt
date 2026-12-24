@@ -220,7 +220,7 @@ private fun NewsFrame(
 }
 
 @Composable
-private fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boolean = false, onClick: () -> Unit) {
+internal fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         contentAlignment = Alignment.Center,
@@ -228,12 +228,12 @@ private fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boo
             .clip(shape)
             .background(LiquidColors.ink(alpha = if (strong) 0.24f else 0.12f))
             .border(1.dp, LiquidColors.inkLine(alpha = if (strong) 0.65f else 0.35f), shape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 13.dp)
     ) {
         Text(
             text = label,
-            color = LiquidColors.Ink,
+            color = LiquidColors.ink(alpha = if (enabled) 1f else 0.45f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

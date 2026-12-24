@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -128,6 +129,8 @@ internal class HomeDockDrag {
     var margin = 0f
     var dockCorner = 0f
     var grid: HomeGridMetrics? = null
+    /** Odstęp rzędów poza trybem edycji, w którym pasek na górze ściska siatkę. 0 = jeszcze nieznany. */
+    var calmStepY by mutableFloatStateOf(0f)
 
     /** Strona, z której jedzie ikona pulpitu; null = nic z pulpitu nie jedzie. */
     private var homePage by mutableStateOf<Int?>(null)

@@ -408,10 +408,14 @@ object TileGridEngine {
         if (!dragged.isBuiltInWidget || !target.isBuiltInWidget || dragged.id == target.id) return state
         if (dragged.colSpan != target.colSpan || dragged.rowSpan != target.rowSpan) return state
 
+        // Dwa własne widżety w jednym stosie: drugi by przepadł.
+        if (dragged.own != null && target.own != null) return state
+
         val merged = (target.effectiveWidgets + dragged.effectiveWidgets).distinct()
         val updatedTarget = target.copy(
             widgetType = merged.first(),
-            widgetStack = if (merged.size > 1) merged else emptyList()
+            widgetStack = if (merged.size > 1) merged else emptyList(),
+            own = target.own ?: dragged.own
         )
 
         val updatedItems = state.items
@@ -459,7 +463,8 @@ object TileGridEngine {
                 if (item.id == itemId) {
                     item.copy(
                         widgetType = remaining.first(),
-                        widgetStack = if (remaining.size > 1) remaining else emptyList()
+                        widgetStack = if (remaining.size > 1) remaining else emptyList(),
+                        own = item.own.takeIf { WidgetType.OWN in remaining }
                     )
                 } else {
                     item
@@ -604,7 +609,7 @@ object TileGridEngine {
         var current = state.copy(
             items = state.items.map { item ->
                 if (item.id == itemId) {
-                    item.copy(widgetType = widgets.first(), widgetStack = emptyList())
+                    item.copy(widgetType = widgets.first(), widgetStack = emptyList(), own = item.own.takeIf { widgets.first() == WidgetType.OWN })
                 } else {
                     item
                 }
@@ -619,7 +624,10 @@ object TileGridEngine {
                     page = target.page,
                     col = 0,
                     row = 0,
-                    widgetType = widgetType
+                    widgetType = widgetType,
+                    customColSpan = target.customColSpan,
+                    customRowSpan = target.customRowSpan,
+                    own = target.own.takeIf { widgetType == WidgetType.OWN }
                 ),
                 preferredPage = target.page
             )

@@ -182,7 +182,7 @@ internal fun HomePageGrid(
                 item.isBuiltInWidget && dx < 0.42f && dy < 0.42f -> {
                     pageItems.find { other ->
                         other.id != item.id &&
-                            other.isBuiltInWidget &&
+                            other.isBuiltInWidget && (other.own == null || item.own == null) &&
                             other.colSpan == item.colSpan &&
                             other.rowSpan == item.rowSpan &&
                             other.col == targetCol &&
@@ -195,6 +195,12 @@ internal fun HomePageGrid(
             return Triple(targetCol, targetRow, mergeTargetId)
         }
 
+        LaunchedEffect(isEditMode, stepY) {
+            if (isEditMode) return@LaunchedEffect
+            // Po wyjściu z edycji siatka jeszcze przez chwilę rośnie.
+            if (dockDrag.calmStepY > 0f) delay(400)
+            dockDrag.calmStepY = stepY
+        }
         SideEffect {
             if (isPageVisible) {
                 dockDrag.grid = HomeGridMetrics({ gridCoordinates[0] }, currentPage, cols, stepX, stepY)
@@ -308,6 +314,7 @@ internal fun HomePageGrid(
                     val isMergeTarget = item.id == mergeTargetId
                     key(item.id) {
                         GridItemSlot(
+                            calmStretch = if (dockDrag.calmStepY > 0f) dockDrag.calmStepY / stepY else 1f,
                             item = item,
                             app = item.packageName?.let { appsByPackage[it] },
                             folderApps = if (item.isFolder) {
@@ -470,6 +477,8 @@ internal fun HomePageGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridItemSlot(
+    /** Ile razy wyższa jest siatka poza trybem edycji. */
+    calmStretch: Float,
     item: HomeItem,
     app: AppInfo?,
     folderApps: List<AppInfo>,
@@ -673,7 +682,7 @@ private fun GridItemSlot(
                     }
             ) {
                 val contentScale by animateFloatAsState(item.contentScale(gridCols), tween(180), label = "widgetScale")
-                CompositionLocalProvider(LocalRimLift provides lift, LocalWidgetScale provides contentScale, LocalWidgetRoom provides item.contentRoom(gridCols)) { when {
+                CompositionLocalProvider(LocalRimLift provides lift, LocalWidgetScale provides contentScale, LocalWidgetRoom provides item.contentRoom(gridCols), LocalCalmStretch provides calmStretch) { when {
                     item.isNativeWidget && item.appWidgetId != null -> {
                         NativeAppWidgetCard(
                             appWidgetId = item.appWidgetId,
@@ -688,6 +697,7 @@ private fun GridItemSlot(
                     item.isWidget -> {
                         WidgetStackCard(
                             widgets = item.effectiveWidgets,
+                            own = item.own,
                             settings = settings,
                             liveDataMap = liveDataMap,
                             hasNotificationAccess = hasNotificationAccess,

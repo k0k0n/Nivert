@@ -131,6 +131,7 @@ internal fun StartStage.HoldMenu() {
             openFolderId = fid
         },
         onEditWidgetItem = { wid -> editingItemId = wid },
+        onEditBlocks = { widgetCreator = it },
         // Zamykane menu zna już tylko stary układ, więc drugie stuknięcie cofnęłoby pierwsze.
         onUpdateState = { if (content.state === state) updateState(it) },
         onCloseLibraryCategory = { expandedLibraryCategory = null },

@@ -260,6 +260,7 @@ private fun PageThumbnailCard(
                                             WidgetType.SCREEN_TIME_WIDE -> str(R.string.screen)
                                             WidgetType.LOCATION_COMPASS_WIDE -> str(R.string.compass)
                                             WidgetType.NOTIFICATIONS_WIDE -> str(R.string.notif_2)
+                                            WidgetType.OWN -> str(R.string.own_widget)
                                             null -> str(R.string.widget)
                                         }
                                     }
