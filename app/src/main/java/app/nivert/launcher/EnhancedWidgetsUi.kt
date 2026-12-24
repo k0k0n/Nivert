@@ -124,7 +124,7 @@ fun AtAGlanceSlimWidget(
             ) {
                 LiquidWeatherVectorIcon(weatherCode = weather.weatherCode, size = 18.dp, tint = LiquidColors.Ink, animated = isLiveActive)
                 Text(
-                    text = "${weather.tempC}°",
+                    text = Degrees.text(weather.tempC),
                     color = LiquidColors.Ink,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
@@ -192,7 +192,7 @@ fun WeatherLargeWidget(
                     )
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "${weather.tempC}°",
+                            text = Degrees.text(weather.tempC),
                             style = TextStyle(
                                 color = LiquidColors.WeatherInk,
                                 fontSize = 40.sp,
@@ -202,7 +202,7 @@ fun WeatherLargeWidget(
                         )
                         Column(modifier = Modifier.padding(bottom = 6.dp)) {
                             Text(text = desc, color = LiquidColors.weatherInk(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text(text = "↑${weather.maxC}°  ↓${weather.minC}°", color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 11.sp)
+                            Text(text = "↑${Degrees.text(weather.maxC)}  ↓${Degrees.text(weather.minC)}", color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 11.sp)
                         }
                     }
                 }
@@ -231,7 +231,7 @@ fun WeatherLargeWidget(
                     .background(LiquidColors.weatherInk(alpha = 0.09f))
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Text("💨 ${weather.windKmh} km/h", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                Text("💨 ${Degrees.wind(weather.windKmh)}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
                 Text("💧 ${weather.humidity}%", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
                 if (weather.sunrise.isNotBlank()) {
                     Text("🌅 ${weather.sunrise}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
@@ -256,7 +256,7 @@ fun WeatherLargeWidget(
 
                         val points = curvePts.mapIndexed { idx, h ->
                             val x = padX + idx * stepX
-                            val norm = (h.tempC - minT) / span
+                            val norm = (h.tempC.toFloat() - minT) / span
                             val y = size.height - padY - norm * usableH
                             Offset(x, y)
                         }
@@ -288,7 +288,7 @@ fun WeatherLargeWidget(
                     ) {
                         curvePts.forEach { h ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${h.tempC}°", color = LiquidColors.WeatherInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text(Degrees.text(h.tempC), color = LiquidColors.WeatherInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 Text(if (':' in h.hourLabel) h.hourLabel.take(2) + "h" else h.hourLabel, color = LiquidColors.weatherInk(alpha = 0.58f), fontSize = 9.sp)
                             }
                         }
@@ -313,7 +313,7 @@ fun WeatherLargeWidget(
                             )
                             LiquidWeatherVectorIcon(weatherCode = day.weatherCode, size = 16.dp, tint = LiquidColors.WeatherInk, animated = false)
                             Text(
-                                text = "${day.minC}° / ${day.maxC}°",
+                                text = "${Degrees.text(day.minC)} / ${Degrees.text(day.maxC)}",
                                 color = LiquidColors.WeatherInk,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,

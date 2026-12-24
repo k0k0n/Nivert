@@ -2,6 +2,7 @@ package app.nivert.launcher
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RuntimeShader
@@ -101,6 +102,10 @@ internal class WallpaperRims {
     /** Czy środek kart to kopia tapety. Wtedy mleczne warstwy na szkle robią się cieńsze. */
     var clear by mutableStateOf(false)
 
+    /** Zdjęcia do brzegów kart z [GlassDrops]: na stronie obok pulpitu i w oknie, gdzie tapeta jest przygaszona. */
+    var pagePen by mutableStateOf<RimPen?>(null)
+    var windowPen by mutableStateOf<RimPen?>(null)
+
     fun add(card: Card) {
         // Ikona zgłoszona przed dockiem, na którym stoi, i tak musi być nad nim.
         cards.add(cards.indexOfFirst { it.layer > card.layer }.takeIf { it >= 0 } ?: cards.size, card)
@@ -121,19 +126,23 @@ internal class WallpaperRims {
      * [strength] dotyczy załamanego brzegu, a [body] środka. Środek może zostać także wtedy, gdy pulpit się cofa:
      * jest powiększony, więc i tak nie pokrywa się z tapetą.
      */
-    fun draw(scope: DrawScope, pen: RimPen, middle: RimPen?, strength: Float, body: Float) = with(scope) {
+    fun draw(
+        scope: DrawScope, pen: RimPen, middle: RimPen?, strength: Float, body: Float,
+        tone: ColorFilter? = null,
+        shown: Rect? = null,
+        rectOf: (LayoutCoordinates) -> Rect = { at ->
+            Rect(at.localToRoot(Offset.Zero), at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat())))
+        }
+    ) = with(scope) {
         changes
         if (maxOf(strength, body) <= 0.01f || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@with
         if (!WallpaperFit.matches(pen.photo.width, pen.photo.height, size.width, size.height)) return@with
-        val screen = Rect(Offset.Zero, size)
+        val screen = shown ?: Rect(Offset.Zero, size)
         for (card in if (cards.any { it.order() != 0f }) cards.sortedBy { it.order() } else cards) {
             val own = card.strength().coerceIn(0f, 1f)
             val at = card.place
             if (own <= 0.01f || at == null || !at.isAttached) continue
-            val rect = Rect(
-                at.localToRoot(Offset.Zero),
-                at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat()))
-            )
+            val rect = rectOf(at)
             if (rect.width < 8f || rect.height < 8f || !rect.overlaps(screen)) continue
             val zone = (if (card.surface == null) RimZone.Everywhere else card.surface.rimZone(this)) ?: continue
             if (rect.bottom <= zone.top || rect.top >= zone.bottom) continue
@@ -144,7 +153,7 @@ internal class WallpaperRims {
                 if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone)
                 if (own * strength > 0.01f) {
                     // Kopia środka ma już gotowe kolory, więc brzeg bierze je z niej, zamiast liczyć w każdej klatce.
-                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water)
+                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
                 }
             }
             if (window == null) glass() else {
@@ -221,7 +230,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         if (half <= 1f) return@with
         val depth = minOf(WINDOW_DEPTH.toPx(), half)
         val radius = minOf(corner, half)
-        place(this, card, radius, depth, WINDOW_BEND.toPx() * depth / WINDOW_DEPTH.toPx(), strength, RimZone.Everywhere, 1f)
+        place(this, card, radius, depth, WINDOW_BEND.toPx() * depth / WINDOW_DEPTH.toPx(), strength, RimZone.Everywhere, 1f, rainbow = 0f)
         shader.setFloatUniform("whole", 1f)
         shader.setFloatUniform("gloss", 1f)
         solid.shader = shader
@@ -241,19 +250,22 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** [toned] = 1 daje brzegowi to samo powiększenie co środkowi. Inaczej w karcie widać ramkę. */
-    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float, water: Boolean) = with(scope) {
+    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float, water: Boolean, tone: ColorFilter? = null) = with(scope) {
         val half = minOf(card.width, card.height) / 2f
         val radius = minOf(corner, half)
         // Pasek wygina tapetę tak samo jak ikony, które pod nim przejeżdżają.
-        val depth = if (water) minOf(LensLook.DEPTH.toPx(), radius) else minOf(deep, half)
-        val bend = if (water) LensLook.BEND.toPx() else RIM_BEND.toPx() * depth / RIM_DEPTH.toPx()
+        val depth = if (water) minOf(LensLook.DEPTH.toPx(), deep, radius) else minOf(deep, half)
+        // Węższy brzeg wygina słabiej, bo inaczej w małym przycisku widać tylko strzępy obrazu z daleka.
+        val narrow = minOf(1f, deep / LensLook.DEPTH.toPx())
+        val bend = if (water) LensLook.BEND.toPx() * narrow else RIM_BEND.toPx() * depth / RIM_DEPTH.toPx()
         place(this, card, radius, depth, bend, strength, zone, 1f + (CARD_ZOOM - 1f) * toned, rainbow = if (water) 0f else RIM_RAINBOW)
-        if (water) shader.setFloatUniform("curve", WATER_CURVE)
+        if (water) shader.setFloatUniform("curve", WATER_CURVE * narrow)
         shader.setFloatUniform("whole", 0f)
         shader.setFloatUniform("joined", toned)
         shader.setFloatUniform("gloss", 1f)
         paint.strokeWidth = depth
         paint.shader = shader
+        paint.colorFilter = tone
         val inset = depth / 2f
         val round = (radius - inset).coerceAtLeast(0f)
         drawIntoCanvas {
@@ -282,9 +294,9 @@ internal fun Modifier.wallpaperRim(
     stack: RimStack? = null,
     layer: Int = 0,
     water: Boolean = false,
+    rims: WallpaperRims? = LocalWallpaperRims.current,
     strength: () -> Float = { 1f }
 ): Modifier {
-    val rims = LocalWallpaperRims.current
     if (rims == null || !enabled) return this
     val latestStrength by rememberUpdatedState(strength)
     val pageFade by rememberUpdatedState(LocalRimFade.current)

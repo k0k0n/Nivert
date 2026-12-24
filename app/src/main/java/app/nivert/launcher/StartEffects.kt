@@ -194,6 +194,8 @@ internal fun StartStage.KeepDataFresh() {
         }
     }
 
+    LaunchedEffect(settings.temperatureUnit) { Degrees.use(context, settings.temperatureUnit) }
+
     LaunchedEffect(settings.weatherLat, settings.weatherLon, settings.weatherCity, isLoading) {
         if (!isLoading) {
             WeatherHub.refreshIfNeeded(settings)

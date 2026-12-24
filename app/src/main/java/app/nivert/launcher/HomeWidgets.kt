@@ -1303,7 +1303,7 @@ private fun WeatherSmallWidget(
         }
 
         Text(
-            text = if (weather != null) "${weather.tempC}°" else "--°",
+            text = if (weather != null) Degrees.text(weather.tempC) else "--°",
             style = TextStyle(
                 color = LiquidColors.WeatherInk,
                 fontSize = 42.sp,
@@ -1320,7 +1320,7 @@ private fun WeatherSmallWidget(
             )
             if (weather != null) {
                 Text(
-                    text = "↑${weather.maxC}°  ↓${weather.minC}°",
+                    text = "↑${Degrees.text(weather.maxC)}  ↓${Degrees.text(weather.minC)}",
                     color = LiquidColors.weatherInk(alpha = 0.65f),
                     fontSize = 11.sp
                 )
@@ -1361,7 +1361,7 @@ private fun WeatherWideWidget(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (weather != null) "${weather.tempC}°" else "--°",
+                    text = if (weather != null) Degrees.text(weather.tempC) else "--°",
                     style = TextStyle(
                         color = LiquidColors.WeatherInk,
                         fontSize = 38.sp,
@@ -1407,7 +1407,7 @@ private fun WeatherWideWidget(
                 }
                 if (weather != null) {
                     Text(
-                        text = "${weather.windKmh} km/h • ${weather.humidity}%",
+                        text = "${Degrees.wind(weather.windKmh)} • ${weather.humidity}%",
                         color = LiquidColors.weatherInk(alpha = 0.68f),
                         fontSize = 10.sp
                     )
@@ -1438,7 +1438,7 @@ private fun WeatherWideWidget(
                             modifier = Modifier.padding(vertical = 2.dp)
                         )
                         Text(
-                            text = "${slot.tempC}°",
+                            text = Degrees.text(slot.tempC),
                             color = LiquidColors.WeatherInk,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium

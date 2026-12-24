@@ -165,6 +165,8 @@ class LauncherStateCodecTest {
         val encoded = LauncherStateCodec.encode(original, includeNativeWidgetIds = true, includeCustomFiles = true)
         assertTrue(encoded.contains("\"schemaVersion\":${LauncherStateCodec.CURRENT_SCHEMA_VERSION}"))
         val decoded = LauncherStateCodec.decodeOrNull(encoded)
+        val fahrenheit = original.copy(settings = original.settings.copy(temperatureUnit = TemperatureUnit.FAHRENHEIT))
+        assertEquals(TemperatureUnit.FAHRENHEIT, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(fahrenheit, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.temperatureUnit)
         assertEquals(original, decoded)
     }
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -242,6 +243,8 @@ fun LauncherSettingsDialog(
     val settingsGlass = remember(fill, rim, settings.glassFrost) {
         SettingsGlass(groupFill = fill, groupRim = rim, frost = settings.glassFrost)
     }
+    val dropFrame = remember { DropFrame(inWindow = true) }
+    val dropVeil = surface.copy(alpha = surface.alpha * DROP_VEIL)
     // Ustawienia to pływająca karta: zaokrąglona ze wszystkich stron, z marginesem od krawędzi ekranu.
     val density = LocalDensity.current
     val smallTitleAlpha by remember {
@@ -259,6 +262,7 @@ fun LauncherSettingsDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { dropFrame.window = it }
                 .silentClick(onDismiss)
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -281,6 +285,8 @@ fun LauncherSettingsDialog(
                 )
 
                 SettingsTopBar(
+                    veil = dropVeil,
+                    frame = dropFrame,
                     sub = shownSub,
                     progress = pageProgress.value,
                     rootTitleAlpha = smallTitleAlpha,
@@ -296,6 +302,7 @@ fun LauncherSettingsDialog(
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                        .onGloballyPositioned { dropFrame.area = it }
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -356,7 +363,7 @@ fun LauncherSettingsDialog(
                                 }
                             }
                     ) {
-                        SettingsPageColumn(scroll = rootScroll) {
+                        SettingsPageColumn(rootScroll, dropVeil, dropFrame) {
                             SettingsRootPage(
                                 dialogState = dialogState,
                                 actions = actions,
@@ -395,7 +402,7 @@ fun LauncherSettingsDialog(
                                 .keepsTaps()
                         ) {
                             key(sub) {
-                                SettingsPageColumn(scroll = rememberScrollState()) {
+                                SettingsPageColumn(rememberScrollState(), dropVeil, dropFrame) {
                                     SettingsSubPage(sub, dialogState, actions, otaState)
                                 }
                             }
@@ -409,27 +416,36 @@ fun LauncherSettingsDialog(
     }
 }
 
+/** Jaką część koloru okna dostaje brzeg kropli. Pełna gasiłaby załamanie. */
+private const val DROP_VEIL = 0.7f
+
 @Composable
 private fun SettingsTopBar(
+    veil: Color,
+    frame: DropFrame,
     sub: SettingsRoute?,
     progress: Float,
     rootTitleAlpha: Float,
     onBack: () -> Unit,
     onDone: () -> Unit
 ) {
+    WithGlassDrops(veil, frame) { drops ->
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
+            .then(drops)
             .padding(horizontal = 12.dp)
     ) {
         if (sub != null && progress > 0.01f) {
-            SettingsGlassBackButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .graphicsLayer { alpha = progress }
-            )
+            CompositionLocalProvider(LocalRimFade provides { progress }) {
+                SettingsGlassBackButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .graphicsLayer { alpha = progress }
+                )
+            }
         }
         TopBarTitle(
             text = SettingsRoute.ROOT.title,
@@ -444,15 +460,18 @@ private fun SettingsTopBar(
             )
         }
         if (progress < 0.99f) {
-            SettingsGlassPill(
-                onClick = onDone,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .graphicsLayer { alpha = 1f - progress }
-            ) {
-                Text(text = str(R.string.done), color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            CompositionLocalProvider(LocalRimFade provides { 1f - progress }) {
+                SettingsGlassPill(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .graphicsLayer { alpha = 1f - progress }
+                ) {
+                    Text(text = str(R.string.done), color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
+    }
     }
 }
 
@@ -474,13 +493,16 @@ private fun TopBarTitle(text: String, alpha: Float, modifier: Modifier = Modifie
 @Composable
 private fun SettingsPageColumn(
     scroll: ScrollState,
+    veil: Color,
+    frame: DropFrame,
     content: @Composable ColumnScope.() -> Unit
-) {
+) = WithGlassDrops(veil, frame, onPage = true) { drops ->
     Column(
         verticalArrangement = Arrangement.spacedBy(26.dp),
         modifier = Modifier
             .fillMaxSize()
             .scrollFadeEdges(scroll)
+            .then(drops)
             .verticalScroll(scroll)
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         content = content
@@ -720,7 +742,7 @@ private fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) 
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .settingsGlassSurface(glass, RoundedCornerShape(50))
+            .settingsGlassSurface(glass, RoundedCornerShape(50), ROUND)
             .padding(horizontal = 14.dp)
     ) {
         LiquidIcon(LiquidIconKind.SEARCH, size = 17.dp, tint = LiquidColors.ink(alpha = 0.72f))
@@ -777,7 +799,7 @@ private fun SettingsVersionCard(otaState: OtaUiState, hasUpdate: Boolean, onClic
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .settingsGlassSurface(glass, shape)
+            .settingsGlassSurface(glass, shape, 26.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
@@ -1673,6 +1695,13 @@ private fun WeatherPage(dialogState: SettingsDialogState, actions: SettingsDialo
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                 )
             }
+        )
+    }
+    SettingsGroup(header = str(R.string.units), footer = str(R.string.automatic_follows_your_phone)) {
+        SettingsSegmentedRow(
+            options = TemperatureUnit.entries.map { it.label },
+            selectedIndex = settings.temperatureUnit.ordinal,
+            onSelect = { index -> actions.onUpdateSettings(settings.copy(temperatureUnit = TemperatureUnit.entries[index])) }
         )
     }
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {

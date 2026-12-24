@@ -123,6 +123,12 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         val photo = wallpaperPhoto?.takeIf { wantsWallpaperLens }
         clearPen = if (photo == null) null else withContext(Dispatchers.Default) { rimPenOf(clearPhoto(photo, softForLight, cardTone)) }
     }
+    // Ostra jak pod kartami, ale w kolorach okna. Pełna jasność robiła z brzegu kart w Ustawieniach jasną ramkę.
+    var windowEdgePen by remember { mutableStateOf<RimPen?>(null) }
+    LaunchedEffect(wallpaperPhoto, wantsWallpaperLens, softForLight) {
+        val photo = wallpaperPhoto?.takeIf { wantsWallpaperLens }
+        windowEdgePen = if (photo == null) null else withContext(Dispatchers.Default) { rimPenOf(clearPhoto(photo, softForLight, 1f)) }
+    }
     // Czytane tutaj, a nie w SideEffect: odczytu stamtąd Compose nie śledzi, więc zdjęcie gotowe chwilę po starcie
     // zostawiałoby na kartach mleczne warstwy aż do następnego złożenia pulpitu.
     val windowsOverPhoto = softPen != null
@@ -130,6 +136,8 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     SideEffect {
         windowPanes.hasPhoto = windowsOverPhoto
         wallpaperRims.clear = cardsOverPhoto
+        wallpaperRims.pagePen = clearPen
+        wallpaperRims.windowPen = windowEdgePen
         ActiveTheme.glassOverPhoto = wallpaperRims.clear
     }
     val homeDepthScaleState = animateFloatAsState(
@@ -151,7 +159,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     }
     val rimEditing = animateFloatAsState(
         // Na pulpicie szkło jedzie za palcem, ale na liście Dzisiaj karty w edycji kołyszą się i mijają nagłówek.
-        targetValue = if (isTodayEditMode || isLibraryEditMode) 1f else 0f,
+        targetValue = if (isTodayEditMode) 1f else 0f,
         animationSpec = tween(220),
         label = "rimEditing"
     )

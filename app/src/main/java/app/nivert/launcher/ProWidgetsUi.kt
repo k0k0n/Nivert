@@ -82,7 +82,7 @@ fun BluetoothBatteryWideWidget(
             Text(text = str(R.string.device_batteries), style = ProHeaderStyle)
             Text(
                 text = if (snapshot.phoneTempC > 0f) {
-                    "${"%.1f".format(Locale.US, snapshot.phoneTempC)}°C • ${if (snapshot.isCharging) str(R.string.charging_2) else str(R.string.phone)}"
+                    "${Degrees.precise(snapshot.phoneTempC)} • ${if (snapshot.isCharging) str(R.string.charging_2) else str(R.string.phone)}"
                 } else if (snapshot.isCharging) {
                     str(R.string.charging_2)
                 } else {
@@ -890,7 +890,7 @@ fun SystemMonitorWidget(
                     style = TextStyle(color = LiquidColors.ink(alpha = 0.92f), fontSize = 10.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow)
                 )
                 Text(
-                    text = "${"%.1f".format(Locale.US, snapshot.batteryTempC)}°C",
+                    text = Degrees.precise(snapshot.batteryTempC),
                     style = TextStyle(
                         color = if (snapshot.batteryTempC >= 40f) LiquidColors.Danger else LiquidColors.SuccessLight,
                         fontSize = 10.sp,
@@ -933,7 +933,7 @@ fun SystemMonitorWidget(
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "${"%.1f".format(Locale.US, snapshot.batteryTempC)}°C",
+                            text = Degrees.precise(snapshot.batteryTempC),
                             style = TextStyle(
                                 color = if (snapshot.batteryTempC >= 40f) LiquidColors.Danger else LiquidColors.SuccessLight,
                                 fontSize = 16.sp,

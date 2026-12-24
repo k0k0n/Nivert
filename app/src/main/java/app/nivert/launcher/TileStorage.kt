@@ -137,7 +137,7 @@ object TileStorage {
         return parsed
     }
 
-    fun createDefaultState(installedApps: List<AppInfo>): LauncherState {
+    fun createDefaultState(installedApps: List<AppInfo>, settings: LauncherSettings = LauncherSettings()): LauncherState {
         val dockPreferred = listOf(
             "com.google.android.dialer",
             "com.google.android.apps.messaging",
@@ -188,7 +188,7 @@ object TileStorage {
             ),
             dockPackages = dock.take(4),
             pageCount = 2,
-            settings = LauncherSettings()
+            settings = settings
         )
 
         orderedApps.forEach { app ->

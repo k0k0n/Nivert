@@ -1,2 +1,6 @@
+### Added
+- Weather now starts with the city from your time zone, without asking for your location
+- Fahrenheit: switches on by itself where it is used, and you can choose units in Settings → Weather
 ### Changed
-- The bars above lists (Search, Home screen mode, App library) are now clear glass: a strongly bent edge like a drop, with no rainbow or blur
+- The drop edge now also covers cards and buttons in Settings, library editing and the home screen edit bar
+- Window glass is clear, with no rainbow at the edges

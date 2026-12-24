@@ -299,6 +299,7 @@ data class LauncherSettings(
     val weatherCity: String = "Warszawa",
     val weatherLat: Double = 52.2297,
     val weatherLon: Double = 21.0122,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.AUTO,
     val hideNavigationBar: Boolean = false,
     val autoGpsWeather: Boolean = true,
     val smartSuggestionsEnabled: Boolean = true,

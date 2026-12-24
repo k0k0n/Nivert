@@ -330,7 +330,7 @@ fun rememberGlassFillBrush(settings: LauncherSettings, palette: WallpaperGlassPa
 fun rememberWidgetBackdropColor(
     settings: LauncherSettings,
     palette: WallpaperGlassPalette,
-    /** false = pod tym elementem nie rysujemy kopii tapety, np. przyciski edycji i kosz. */
+    /** false = pod tym elementem nie rysujemy kopii tapety, np. kosz i pasek aktualizacji. */
     onCopy: Boolean = true
 ): Color {
     val copy = onCopy && LocalWallpaperRims.current?.clear == true

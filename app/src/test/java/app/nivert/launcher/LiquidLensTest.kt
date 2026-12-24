@@ -55,6 +55,7 @@ class LiquidLensTest {
     fun barsAboveListsAreClear() {
         val water = LENS_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")
         assertEquals(1, Regex("content\\.eval").findAll(water).count())
+        assertEquals("okna", 1, Regex("content\\.eval").findAll(WINDOW_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")).count())
         assertTrue("w pasku zostaje spokojny środek", LensLook.DEPTH < PAGE_PILL / 2)
     }
 

@@ -868,7 +868,7 @@ private fun LiquidPillButton(
     // To samo szkło co grupy ustawień i menu: kolor z tapety, frost i pryzmatyczna krawędź.
     val palette = LocalGlassPalette.current
     val fill = rememberGlassFillBrush(settings, palette)
-    val backdrop = rememberWidgetBackdropColor(settings, palette, onCopy = false)
+    val backdrop = rememberWidgetBackdropColor(settings, palette)
     val rim = remember(settings.prismGlassEnabled, palette) { palette.prismaticRimBrush(settings.prismGlassEnabled) }
     val shape = RoundedCornerShape(50)
     InkShaded {
@@ -877,6 +877,7 @@ private fun LiquidPillButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             modifier = Modifier
                 .heightIn(min = 40.dp)
+                .wallpaperRim(ROUND, water = true)
                 .clip(shape)
                 .background(backdrop)
                 .background(fill)

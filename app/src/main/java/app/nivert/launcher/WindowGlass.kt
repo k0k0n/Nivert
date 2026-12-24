@@ -287,21 +287,10 @@ uniform float4 k2;
 half4 through(float2 p, float4 g, float4 k, float d) {
     float depth = min(24.0 * dp, 0.95 * min(g.z, g.w));
     float t = clamp(1.0 + d / depth, 0.0, 1.0);
-    float a;
-    float3 c;
-    if (t > 0.0) {
-        float2 n = outward(p, g, k.x) * k.y * (1.0 - sqrt(max(0.0, 1.0 - t * t)));
-        half4 r = content.eval(p - n * 0.91);
-        half4 m = content.eval(p - n);
-        half4 b = content.eval(p - n * 1.09);
-        a = max(m.a, max(r.a, b.a));
-        c = float3(r.r, m.g, b.b);
-    } else {
-        // Środek okna jest płaski i zajmuje większość powierzchni, więc starcza jeden odczyt.
-        half4 m = content.eval(p);
-        a = m.a;
-        c = float3(m.rgb);
-    }
+    // Jeden odczyt, bez rozszczepiania kolorów: czyste szkło, takie samo jak w paskach nad listą.
+    half4 m = content.eval(p - outward(p, g, k.x) * k.y * (1.0 - sqrt(max(0.0, 1.0 - t * t))));
+    float a = m.a;
+    float3 c = float3(m.rgb);
     // Kolory pod szkłem są żywsze, ale ciemniejsze (w jasnym motywie jaśniejsze), żeby nie zjadały tekstu.
     c = mix(float3(dot(c, float3(0.21, 0.72, 0.07))), c, 1.0 + 0.4 * k.w);
     c = mix(c * (1.0 - 0.20 * k.w * (1.0 - light)), float3(a), 0.24 * k.w * light);

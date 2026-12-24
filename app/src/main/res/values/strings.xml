@@ -358,7 +358,7 @@
     <string name="library_apps_new_apps_hidden_shortcuts">library apps new apps hidden shortcuts</string>
     <string name="suggestions_smart_hints_island_activity_musi">suggestions smart hints island activity music timer call navigation history</string>
     <string name="widgets_notifications_music_calendar_adaptiv">widgets notifications music calendar adaptive stack permissions</string>
-    <string name="weather_city_gps_location_open_meteo">weather city gps location open-meteo</string>
+    <string name="weather_city_gps_location_open_meteo">weather city gps location open-meteo celsius fahrenheit units temperature</string>
     <string name="photos_album_frame_photo_widget">photos album frame photo widget</string>
     <string name="search_find_contacts_auto_launch">search find contacts auto launch</string>
     <string name="gestures_swipe_up_down">gestures swipe up down</string>
@@ -953,4 +953,9 @@
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
     </plurals>
+    <string name="automatic_2">Automatic</string>
+    <string name="degrees_celsius">°C</string>
+    <string name="degrees_fahrenheit">°F</string>
+    <string name="units">Units</string>
+    <string name="automatic_follows_your_phone">Automatic uses the units set on your phone. With °F, wind is shown in mph.</string>
 </resources>

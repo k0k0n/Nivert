@@ -175,7 +175,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             // Ładowanie trwa chwilę — synchronizujemy z tym, co jest w pamięci TERAZ, a nie z kopią sprzed ładowania.
             val current = if (hasLoadedInitialState) _state.value else base
             val synced = if (current == null) {
-                TileStorage.createDefaultState(loadedApps)
+                TileStorage.createDefaultState(loadedApps, StartPlace.settings(appContext))
             } else {
                 TileGridEngine.syncInstalledApps(current, loadedApps)
             }

@@ -357,7 +357,7 @@
     <string name="library_apps_new_apps_hidden_shortcuts">biblioteka aplikacji nowe aplikacje ukryte skróty</string>
     <string name="suggestions_smart_hints_island_activity_musi">sugestie inteligentne podpowiedzi wyspa aktywności muzyka minutnik połączenie nawigacja historia</string>
     <string name="widgets_notifications_music_calendar_adaptiv">widżety powiadomienia muzyka kalendarz inteligentny stos uprawnienia</string>
-    <string name="weather_city_gps_location_open_meteo">pogoda miasto gps lokalizacja open-meteo</string>
+    <string name="weather_city_gps_location_open_meteo">pogoda miasto gps lokalizacja open-meteo celsjusz fahrenheit jednostki temperatura stopnie</string>
     <string name="photos_album_frame_photo_widget">zdjęcia album ramka widżet zdjęć</string>
     <string name="search_find_contacts_auto_launch">wyszukiwarka szukaj wyszukiwanie kontakty auto uruchamianie</string>
     <string name="gestures_swipe_up_down">gesty przesunięcie w górę w dół</string>
@@ -984,4 +984,9 @@
         <item quantity="many">%1$d str.</item>
         <item quantity="other">%1$d str.</item>
     </plurals>
+    <string name="automatic_2">Automatycznie</string>
+    <string name="degrees_celsius">°C</string>
+    <string name="degrees_fahrenheit">°F</string>
+    <string name="units">Jednostki</string>
+    <string name="automatic_follows_your_phone">Automatycznie bierze jednostki ustawione w telefonie. Przy °F wiatr jest w mph.</string>
 </resources>

@@ -52,6 +52,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -569,7 +571,7 @@ fun AppLibraryPage(
 private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {
     val palette = LocalGlassPalette.current
     val fill = rememberGlassFillBrush(settings, palette)
-    val backdrop = rememberWidgetBackdropColor(settings, palette, onCopy = false)
+    val backdrop = rememberWidgetBackdropColor(settings, palette)
     val rim = remember(settings.prismGlassEnabled, palette) { palette.prismaticRimBrush(settings.prismGlassEnabled) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -587,6 +589,7 @@ private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .wallpaperRim(ROUND, water = true)
                 .clip(RoundedCornerShape(50))
                 .background(backdrop)
                 .background(fill)
@@ -600,6 +603,9 @@ private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {
         }
     }
 }
+
+/** Tyle, o ile ciemna jest sama strona obok pulpitu ([sceneryBackdrop]). */
+private val SIDE_VEIL = Color(0xFF060910).copy(alpha = 0.40f)
 
 /** Tryb edycji Biblioteki: lista kart kategorii ze strzałkami kolejności i przełącznikiem widoczności. */
 @Composable
@@ -619,11 +625,15 @@ private fun LibraryEditList(
         SettingsGlass(groupFill = fill, groupRim = rim, frost = settings.glassFrost)
     }
     val scroll = rememberScrollState()
+    val frame = remember { DropFrame(inWindow = false) }
     CompositionLocalProvider(LocalSettingsGlass provides glass) {
+        WithGlassDrops(if (ActiveTheme.isLight) LightGlassTokens.Sheet.copy(alpha = 0.45f) else SIDE_VEIL, frame) { drops ->
         Column(
             verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = modifier
+                .onGloballyPositioned { frame.window = it.findRootCoordinates() }
                 .scrollFade(scroll, PAGE_FADE, pageBottomFade())
+                .then(drops)
                 .verticalScroll(scroll)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)
         ) {
@@ -685,6 +695,7 @@ private fun LibraryEditList(
                 )
             }
         }
+        }
     }
 }
 
@@ -700,6 +711,7 @@ private fun LibraryEditIconButton(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(36.dp)
+            .glassDrop(ROUND, depth = ICON_RIM, layer = 1)
             .clip(CircleShape)
             .background(LiquidColors.ink(alpha = if (enabled) 0.10f else 0.04f))
             .clickable(enabled = enabled, onClick = onClick)

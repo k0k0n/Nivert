@@ -60,7 +60,8 @@ data class SettingsGlass(
 val LocalSettingsGlass = staticCompositionLocalOf<SettingsGlass?> { null }
 
 object SettingsTokens {
-    private val DefaultGroupShape = RoundedCornerShape(24.dp)
+    val GroupCorner = 24.dp
+    private val DefaultGroupShape = RoundedCornerShape(GroupCorner)
     private val ClassicGroupShape = RoundedCornerShape(12.dp)
     val GroupShape: RoundedCornerShape get() = if (ActiveTheme.classic != null) ClassicGroupShape else DefaultGroupShape
     val RowMinHeight = 50.dp
@@ -89,8 +90,12 @@ object SettingsTokens {
     val Gray = Color(0xFF8E8E93)
 }
 
-/** Szklana powierzchnia grupy: wypełnienie + szron + obwódka, tak jak karty widżetów. */
-fun Modifier.settingsGlassSurface(glass: SettingsGlass?, shape: Shape): Modifier {
+/** Szklana powierzchnia grupy: wypełnienie, obwódka i brzeg kropli, tak jak karty widżetów. */
+@Composable
+internal fun Modifier.settingsGlassSurface(glass: SettingsGlass?, shape: Shape, corner: Dp = SettingsTokens.GroupCorner): Modifier =
+    glassDrop(corner).then(Modifier.settingsGlassBody(glass, shape))
+
+private fun Modifier.settingsGlassBody(glass: SettingsGlass?, shape: Shape): Modifier {
     ActiveTheme.tonal?.let { return this.clip(shape).background(it.surfaceContainer) }
     ActiveTheme.classic?.let { return this.clip(shape).background(it.group) }
     if (glass != null && !ActiveTheme.hasDarkInkGlass) return this.clip(shape).background(DARK_GROUP).border(0.8.dp, glass.groupRim, shape)
@@ -219,7 +224,7 @@ fun SettingsIconTile(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size)
-                .settingsGlassSurface(glass, CircleShape)
+                .settingsGlassSurface(glass, CircleShape, ROUND)
         ) {
             LiquidIcon(kind = icon, size = size * 0.5f, tint = LiquidColors.Ink, strokeWidthDp = 1.8.dp)
         }
@@ -707,7 +712,7 @@ fun SettingsGlassPill(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .heightIn(min = 40.dp)
-            .settingsGlassSurface(glass, RoundedCornerShape(50))
+            .settingsGlassSurface(glass, RoundedCornerShape(50), ROUND)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         content = content
@@ -723,7 +728,7 @@ fun SettingsGlassBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(42.dp)
-            .settingsGlassSurface(glass, CircleShape)
+            .settingsGlassSurface(glass, CircleShape, ROUND)
             .clickable { haptics.tap(); onClick() }
     ) {
         SettingsChevron(

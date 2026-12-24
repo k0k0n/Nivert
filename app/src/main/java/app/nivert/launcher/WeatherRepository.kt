@@ -29,22 +29,22 @@ import kotlin.math.roundToInt
 
 data class HourlyForecast(
     val hourLabel: String,
-    val tempC: Int,
+    val tempC: Double,
     val weatherCode: Int
 )
 
 data class DailyForecast(
     val dayLabel: String,
-    val minC: Int,
-    val maxC: Int,
+    val minC: Double,
+    val maxC: Double,
     val weatherCode: Int
 )
 
 data class WeatherData(
     val cityName: String,
-    val tempC: Int,
-    val minC: Int,
-    val maxC: Int,
+    val tempC: Double,
+    val minC: Double,
+    val maxC: Double,
     val weatherCode: Int,
     val windKmh: Int,
     val humidity: Int,
@@ -231,15 +231,15 @@ object WeatherHub {
             val daily = root.getJSONObject("daily")
             val hourlyObj = root.getJSONObject("hourly")
 
-            val tempC = current.getDouble("temperature_2m").roundToInt()
+            val tempC = current.getDouble("temperature_2m")
             val humidity = current.optInt("relative_humidity_2m", 0)
             val weatherCode = current.optInt("weather_code", 0)
             val windKmh = current.optDouble("wind_speed_10m", 0.0).roundToInt()
 
             val maxArr = daily.getJSONArray("temperature_2m_max")
             val minArr = daily.getJSONArray("temperature_2m_min")
-            val maxC = maxArr.getDouble(0).roundToInt()
-            val minC = minArr.getDouble(0).roundToInt()
+            val maxC = maxArr.getDouble(0)
+            val minC = minArr.getDouble(0)
 
             val times = hourlyObj.getJSONArray("time")
             val temps = hourlyObj.getJSONArray("temperature_2m")
@@ -263,7 +263,7 @@ object WeatherHub {
                     hourlyList.add(
                         HourlyForecast(
                             hourLabel = AppText.clock(hh),
-                            tempC = temps.getDouble(idx).roundToInt(),
+                            tempC = temps.getDouble(idx),
                             weatherCode = codes.getInt(idx)
                         )
                     )
@@ -296,8 +296,8 @@ object WeatherHub {
                 dailyList.add(
                     DailyForecast(
                         dayLabel = dayLabel,
-                        minC = minArr.getDouble(d).roundToInt(),
-                        maxC = maxArr.getDouble(d).roundToInt(),
+                        minC = minArr.getDouble(d),
+                        maxC = maxArr.getDouble(d),
                         weatherCode = dailyCodes?.optInt(d, weatherCode) ?: weatherCode
                     )
                 )
