@@ -128,7 +128,7 @@ object DesktopCalculatorState {
 @Composable
 internal fun MusicSmallWidget(
     media: MediaPlaybackData,
-    edge: MusicEdge,
+    place: MusicPlace,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -189,7 +189,7 @@ internal fun MusicSmallWidget(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (edge.isHeld) MusicTimeText(media, edge) else MarqueeText(
+                if (place.isHeld) MusicTimeText(media, place) else MarqueeText(
                     text = when {
                         !hasNotificationAccess -> str(R.string.allow_access)
                         media.artist.isNotBlank() -> media.artist
@@ -224,7 +224,7 @@ internal fun MusicSmallWidget(
 @Composable
 internal fun MusicWideWidget(
     media: MediaPlaybackData,
-    edge: MusicEdge,
+    place: MusicPlace,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -316,7 +316,7 @@ internal fun MusicWideWidget(
                 )
             }
 
-            if (hasNotificationAccess && media.durationMs > 0L) MusicTimeText(media, edge)
+            if (hasNotificationAccess && media.durationMs > 0L) MusicTimeText(media, place)
 
             if (hasNotificationAccess) {
                 Row(
@@ -332,11 +332,11 @@ internal fun MusicWideWidget(
 
 /** Czas utworu, a podczas przewijania miejsce pod palcem. */
 @Composable
-private fun MusicTimeText(media: MediaPlaybackData, edge: MusicEdge) {
-    val now by remember(edge, media.durationMs) {
-        derivedStateOf { MusicTime.text((edge.shown * media.durationMs).toLong()) }
+private fun MusicTimeText(media: MediaPlaybackData, place: MusicPlace) {
+    val now by remember(place, media.durationMs) {
+        derivedStateOf { MusicTime.text((place.shown * media.durationMs).toLong()) }
     }
-    val held = edge.isHeld
+    val held = place.isHeld
     Text(
         text = "$now / ${MusicTime.text(media.durationMs)}",
         color = if (held) LiquidColors.Ink else LiquidColors.ink(alpha = 0.72f),

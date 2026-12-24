@@ -51,7 +51,8 @@ internal class StartScenery(
     val blur: State<Float>,
     val islandBlur: State<Float>,
     val depthScale: State<Float>,
-    val rimEditing: State<Float>
+    val rimEditing: State<Float>,
+    val underWeather: State<Float>
 )
 
 @Composable
@@ -163,6 +164,14 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         animationSpec = tween(220),
         label = "rimEditing"
     )
+    // Karta pogody jest przezroczysta i niemal pełna, więc rozmyte widżety i dock świeciłyby plamami wokół niej.
+    // Pulpit znika w jej tempie i wraca, zanim karta schowa się w swój widżet.
+    val weatherOpen = overlays.get(StartOverlay.Weather::class) != null
+    val underWeather = animateFloatAsState(
+        targetValue = if (weatherOpen) 1f else 0f,
+        animationSpec = tween(if (weatherOpen) WEATHER_GROW_MS else WEATHER_SHRINK_MS),
+        label = "underWeather"
+    )
     return StartScenery(
         palette = glassPalette,
         photoTone = photoTone,
@@ -177,9 +186,14 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         blur = blurAmountState,
         islandBlur = islandBlurAnim.asState(),
         depthScale = homeDepthScaleState,
-        rimEditing = rimEditing
+        rimEditing = rimEditing,
+        underWeather = underWeather
     )
 }
+
+/** Ile widać pulpitu pod kartą pogody. Ściągana palcem oddaje go razem z ruchem. */
+private fun homeShown(stage: StartStage, scenery: StartScenery): Float =
+    1f - scenery.underWeather.value * (1f - stage.overlayMotion.homeRelease)
 
 /** Szkła nad pulpitem. Czytane przy rysowaniu: ich miejsce i siła zmieniają się w każdej klatce otwierania. */
 private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<HomeGlass> {
@@ -195,7 +209,7 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
         // Przed przyciemnieniem stron Dzisiaj i Biblioteka, żeby ściemniało kopię tak samo jak tapetę.
         .wallpaperRims(
             scenery.rims, scenery.rimPen, scenery.clearPen,
-            body = { (1f - scenery.rimEditing.value) * homeEntrance.alpha }
+            body = { (1f - scenery.rimEditing.value) * homeEntrance.alpha * homeShown(stage, scenery) }
         ) {
             // Karty jadą ze stronami, a przy efekcie 3D lekko za żyroskopem, więc brzeg musi jechać z nimi.
             pagerState.currentPageOffsetFraction
@@ -257,7 +271,7 @@ internal fun Modifier.sceneryDepth(stage: StartStage, scenery: StartScenery): Mo
             val depthScale = 1f - depth * (1f - overlayMotion.homeRelease)
             scaleX = depthScale
             scaleY = scaleX
-            alpha = homeEntrance.alpha
+            alpha = homeEntrance.alpha * homeShown(stage, scenery)
             val blurPx = HOME_CONTENT_BLUR_MAX.toPx() * maxOf(scenery.blur.value, scenery.islandBlur.value)
             renderEffect = homeEffect(if (scenery.palette.blursBehindWindows) blurPx else 0f, scaleX, homeGlasses(stage, scenery))
         }

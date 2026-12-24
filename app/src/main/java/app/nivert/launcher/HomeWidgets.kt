@@ -926,13 +926,16 @@ fun WidgetCard(
         }
     }
 
-    val musicEdge = localMediaData?.let { rememberMusicEdge(it, active = isLiveActive) } ?: remember { MusicEdge() }
+    val musicPlace = localMediaData?.let { rememberMusicPlace(it, active = isLiveActive) } ?: remember { MusicPlace() }
 
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
+    val water = if (localMediaData == null) Modifier
+    else Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = isLiveActive)
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
+            .then(water)
             .then(
                 if (showEditBorder) {
                     Modifier.border(0.9.dp, Color.White.copy(alpha = 0.28f), shape)
@@ -950,10 +953,11 @@ fun WidgetCard(
                 if (classic != null && widgetType in WEATHER_WIDGETS) Modifier.background(classic.weather)
                 else Modifier.background(backdrop)
             )
-            .then(if (musicGlowBrush != null && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
+            .then(if (musicGlowBrush != null && (localMediaData?.durationMs ?: 0L) <= 0L && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
             .background(fill)
             .liquidFrostGlassSurface(glass.glassFrost)
             .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(WeatherHub.weather.collectAsStateWithLifecycle().value, widgetCornerRadius(widgetType), moving = isLiveActive && !isEditMode) else Modifier)
+            .then(water)
             .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
             .lightGlassEdge(shape, glass)
             .border(
@@ -979,7 +983,6 @@ fun WidgetCard(
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
                 .then(surfaceModifier)
-                .then(if (localMediaData != null) Modifier.musicOnEdge(musicEdge, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode) else Modifier)
                 .then(
                     if (!isEditMode) {
                         Modifier.combinedClickable(
@@ -1043,7 +1046,7 @@ fun WidgetCard(
                 }
                 WidgetType.MUSIC_SMALL -> MusicSmallWidget(
                     media = localMediaData ?: MediaPlaybackData(),
-                    edge = musicEdge,
+                    place = musicPlace,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,
@@ -1052,7 +1055,7 @@ fun WidgetCard(
                 )
                 WidgetType.MUSIC_WIDE -> MusicWideWidget(
                     media = localMediaData ?: MediaPlaybackData(),
-                    edge = musicEdge,
+                    place = musicPlace,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,

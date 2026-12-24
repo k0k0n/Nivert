@@ -65,8 +65,8 @@ import kotlin.math.roundToInt
 
 // Otwarty widżet: karta wyrasta z miejsca, w którym stoi widżet, i tam wraca.
 
-private const val GROW_MS = 380
-private const val SHRINK_MS = 280
+internal const val WEATHER_GROW_MS = 380
+internal const val WEATHER_SHRINK_MS = 280
 private val CARD_CORNER = 34.dp
 
 /** Gdzie jest rosnąca karta przy postępie [p]. Bez widżetu rośnie lekko w miejscu. */
@@ -92,12 +92,12 @@ internal fun StartStage.WeatherWindow() {
     AnimatedVisibility(
         visible = overlay != null,
         enter = EnterTransition.None,
-        exit = fadeOut(tween(60, delayMillis = SHRINK_MS - 60))
+        exit = fadeOut(tween(60, delayMillis = WEATHER_SHRINK_MS - 60))
     ) {
         val grow = remember { Animatable(0f) }
         LaunchedEffect(overlay != null) {
-            if (overlay != null) grow.animateTo(1f, tween(GROW_MS, easing = FastOutSlowInEasing))
-            else grow.animateTo(0f, tween(SHRINK_MS, easing = FastOutSlowInEasing))
+            if (overlay != null) grow.animateTo(1f, tween(WEATHER_GROW_MS, easing = FastOutSlowInEasing))
+            else grow.animateTo(0f, tween(WEATHER_SHRINK_MS, easing = FastOutSlowInEasing))
         }
         SwipeDownToDismissContainer(
             isVisible = overlay != null,
