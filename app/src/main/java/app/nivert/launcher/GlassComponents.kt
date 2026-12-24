@@ -413,7 +413,10 @@ internal fun Modifier.glassEdge(shape: Shape, light: Boolean): Modifier = this.d
 private const val EDGE_STEPS = 14
 private const val EDGE_SCALE = 0.4f
 
-private fun wallpaperColorsToPalette(
+/** Bit „policzone z obrazu”. Android wpisuje go do [WallpaperColors.getColorHints], ale samej stałej nie udostępnia. */
+private const val HINT_FROM_BITMAP = 1 shl 2
+
+internal fun wallpaperColorsToPalette(
     colors: WallpaperColors?,
     adaptiveEnabled: Boolean
 ): WallpaperGlassPalette {
@@ -429,15 +432,16 @@ private fun wallpaperColorsToPalette(
     val g = ((pInt shr 8) and 0xFF) / 255f
     val b = (pInt and 0xFF) / 255f
     val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
-    // System sam liczy jasność całej tapety (HINT_SUPPORTS_DARK_TEXT) — pewniejsze niż jeden
-    // dominujący kolor (np. zielony kaktus na jasnym tle daje ciemny kolor główny).
-    val systemSaysLight = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        (colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+    // Od Androida 12 system sam mierzy jasność całej tapety i jego zdanie rozstrzyga w obie strony. Główny kolor myli:
+    // czarno-białe zdjęcie potrafi podać prawie biały, choć jest ciemne, i podpisy były czarne na czarnym.
+    val hints = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colors.colorHints else 0
+    val systemMeasured = hints and (HINT_FROM_BITMAP or WallpaperColors.HINT_SUPPORTS_DARK_THEME) != 0
+    val isLight = hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 || !systemMeasured && luma > 0.66f
 
     return WallpaperGlassPalette(
         primaryTint = primary,
         secondaryTint = secondary,
-        isLightWallpaper = systemSaysLight || luma > 0.66f,
+        isLightWallpaper = isLight,
         adaptiveEnabled = adaptiveEnabled
     )
 }

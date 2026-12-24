@@ -1614,13 +1614,7 @@ private fun BatterySmallWidget(
 
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokePx = 6.dp.toPx()
-                drawArc(
-                    color = LiquidColors.ink(alpha = 0.18f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
+                drawRingTrack(strokePx, alpha = 0.18f)
                 drawArc(
                     color = if (isCharging) LiquidColors.SuccessLight.copy(alpha = ringAlpha)
                     else LiquidColors.ink(alpha = ringAlpha),

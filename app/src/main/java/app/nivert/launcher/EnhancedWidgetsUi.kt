@@ -541,13 +541,7 @@ fun TimerWideWidget(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokePx = 6.dp.toPx()
-                drawArc(
-                    color = LiquidColors.ink(alpha = 0.16f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
+                drawRingTrack(strokePx, alpha = 0.16f)
                 drawArc(
                     color = ringAccent.copy(alpha = if (timer.isRunning) 0.98f else 0.78f),
                     startAngle = -90f,

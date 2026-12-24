@@ -968,15 +968,7 @@ private fun MiniRingGauge(
                 val strokePx = 5.5.dp.toPx()
                 val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
                 val topLeft = Offset(strokePx / 2f, strokePx / 2f)
-                drawArc(
-                    color = LiquidColors.ink(alpha = 0.18f),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
+                drawRingTrack(strokePx, alpha = 0.18f, topLeft, arcSize)
                 drawArc(
                     color = accent,
                     startAngle = -90f,
