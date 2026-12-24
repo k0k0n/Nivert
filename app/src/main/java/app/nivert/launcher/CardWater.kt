@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -32,8 +31,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,29 +41,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 // Karta jak szklanka z wodą: w muzyce się napełnia, w minutniku opróżnia.
-
-/**
- * Miejsce karty na ekranie dla tego, co pokazuje pod sobą tapetę. Czytane przy rysowaniu, więc podczas przesuwania stron
- * karta rysuje się od nowa. Bez tego krople i woda jechały z kawałkiem tapety z poprzedniego miejsca.
- */
-@Stable
-internal class CardOnScreen {
-    private var at: LayoutCoordinates? = null
-    private var moves by mutableIntStateOf(0)
-
-    fun moved(to: LayoutCoordinates) {
-        at = to
-        moves++
-    }
-
-    /** Lewy górny róg karty i rozmiar ekranu. Null, gdy karty jeszcze nie ma. */
-    fun read(): Pair<Offset, Size>? {
-        moves
-        val card = at?.takeIf { it.isAttached } ?: return null
-        val screen = card.findRootCoordinates().size
-        return card.localToRoot(Offset.Zero) to Size(screen.width.toFloat(), screen.height.toFloat())
-    }
-}
 
 /** Kształt wody. Odległości w dp, czas w sekundach. Te same fale liczy shader [WATER_SHADER]. */
 internal object Waves {
@@ -294,7 +268,7 @@ internal fun Modifier.cardWater(water: CardWater, color: Color, over: DrawScope.
             val level = water.level(size.height / density)
             val at = place.read()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pen != null && at != null) {
-                pen.draw(this, water.corner * density, at.first, at.second, CARD_ZOOM, level, water.motion, tint, darkInk)
+                pen.draw(this, water.corner * density, at.origin, at.screen, CARD_ZOOM, level, water.motion, tint, darkInk)
             } else {
                 flatWater(path, level, water.motion, tint, if (darkInk) 0.62f else 0.55f)
             }

@@ -129,10 +129,7 @@ internal class WallpaperRims {
     fun draw(
         scope: DrawScope, pen: RimPen, middle: RimPen?, strength: Float, body: Float,
         tone: ColorFilter? = null,
-        shown: Rect? = null,
-        rectOf: (LayoutCoordinates) -> Rect = { at ->
-            Rect(at.localToRoot(Offset.Zero), at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat())))
-        }
+        shown: Rect? = null
     ) = with(scope) {
         changes
         if (maxOf(strength, body) <= 0.01f || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@with
@@ -142,7 +139,7 @@ internal class WallpaperRims {
             val own = card.strength().coerceIn(0f, 1f)
             val at = card.place
             if (own <= 0.01f || at == null || !at.isAttached) continue
-            val rect = rectOf(at)
+            val rect = Rect(at.localToRoot(Offset.Zero), at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat())))
             if (rect.width < 8f || rect.height < 8f || !rect.overlaps(screen)) continue
             val zone = (if (card.surface == null) RimZone.Everywhere else card.surface.rimZone(this)) ?: continue
             if (rect.bottom <= zone.top || rect.top >= zone.bottom) continue
@@ -227,12 +224,12 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** Cała powierzchnia okna, a nie sama obwódka. Na brzegu obraz jest wygięty mocniej niż w kartach. */
-    fun fill(scope: DrawScope, card: Rect, corner: Float, strength: Float) = with(scope) {
+    fun fill(scope: DrawScope, card: Rect, corner: Float, strength: Float, magnify: Float = 1f) = with(scope) {
         val half = minOf(card.width, card.height) / 2f
         if (half <= 1f) return@with
         val depth = minOf(WINDOW_DEPTH.toPx(), half)
         val radius = minOf(corner, half)
-        place(this, card, radius, depth, WINDOW_BEND.toPx() * depth / WINDOW_DEPTH.toPx(), strength, RimZone.Everywhere, 1f, rainbow = 0f)
+        place(this, card, radius, depth, WINDOW_BEND.toPx() * depth / WINDOW_DEPTH.toPx(), strength, RimZone.Everywhere, magnify, rainbow = 0f)
         shader.setFloatUniform("whole", 1f)
         shader.setFloatUniform("gloss", 1f)
         solid.colorFilter = null

@@ -52,8 +52,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -625,13 +623,11 @@ private fun LibraryEditList(
         SettingsGlass(groupFill = fill, groupRim = rim, frost = settings.glassFrost)
     }
     val scroll = rememberScrollState()
-    val frame = remember { DropFrame(inWindow = false) }
     CompositionLocalProvider(LocalSettingsGlass provides glass) {
-        WithGlassDrops(if (ActiveTheme.isLight) LightGlassTokens.Sheet.copy(alpha = 0.45f) else SIDE_VEIL, frame) { drops ->
+        WithGlassDrops(if (ActiveTheme.isLight) LightGlassTokens.Sheet.copy(alpha = 0.45f) else SIDE_VEIL, inWindow = false) { drops ->
         Column(
             verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = modifier
-                .onGloballyPositioned { frame.window = it.findRootCoordinates() }
                 .scrollFade(scroll, PAGE_FADE, pageBottomFade())
                 .then(drops)
                 .verticalScroll(scroll)

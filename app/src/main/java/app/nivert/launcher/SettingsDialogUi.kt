@@ -42,12 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
@@ -243,7 +241,9 @@ fun LauncherSettingsDialog(
     val settingsGlass = remember(fill, rim, settings.glassFrost) {
         SettingsGlass(groupFill = fill, groupRim = rim, frost = settings.glassFrost)
     }
-    val dropFrame = remember { DropFrame(inWindow = true) }
+    // Podstrony wjeżdżają z boku po tapecie, która stoi w miejscu.
+    val windowMoves = LocalGlassMoves.current
+    val pageMoves = remember<() -> Unit>(windowMoves) { { windowMoves(); pageProgress.value } }
     val dropVeil = surface.copy(alpha = surface.alpha * DROP_VEIL)
     // Ustawienia to pływająca karta: zaokrąglona ze wszystkich stron, z marginesem od krawędzi ekranu.
     val density = LocalDensity.current
@@ -257,12 +257,12 @@ fun LauncherSettingsDialog(
 
     CompositionLocalProvider(
         LocalSettingsGlass provides settingsGlass,
+        LocalGlassMoves provides pageMoves,
         LocalSettingsConfirm provides { request -> confirmRequest = request }
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { dropFrame.window = it }
                 .silentClick(onDismiss)
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -286,7 +286,6 @@ fun LauncherSettingsDialog(
 
                 SettingsTopBar(
                     veil = dropVeil,
-                    frame = dropFrame,
                     sub = shownSub,
                     progress = pageProgress.value,
                     rootTitleAlpha = smallTitleAlpha,
@@ -302,7 +301,6 @@ fun LauncherSettingsDialog(
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                        .onGloballyPositioned { dropFrame.area = it }
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -363,7 +361,7 @@ fun LauncherSettingsDialog(
                                 }
                             }
                     ) {
-                        SettingsPageColumn(rootScroll, dropVeil, dropFrame) {
+                        SettingsPageColumn(rootScroll, dropVeil) {
                             SettingsRootPage(
                                 dialogState = dialogState,
                                 actions = actions,
@@ -402,7 +400,7 @@ fun LauncherSettingsDialog(
                                 .keepsTaps()
                         ) {
                             key(sub) {
-                                SettingsPageColumn(rememberScrollState(), dropVeil, dropFrame) {
+                                SettingsPageColumn(rememberScrollState(), dropVeil) {
                                     SettingsSubPage(sub, dialogState, actions, otaState)
                                 }
                             }
@@ -422,14 +420,13 @@ private const val DROP_VEIL = 1f
 @Composable
 private fun SettingsTopBar(
     veil: Color,
-    frame: DropFrame,
     sub: SettingsRoute?,
     progress: Float,
     rootTitleAlpha: Float,
     onBack: () -> Unit,
     onDone: () -> Unit
 ) {
-    WithGlassDrops(veil, frame) { drops ->
+    WithGlassDrops(veil, inWindow = true) { drops ->
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -494,9 +491,8 @@ private fun TopBarTitle(text: String, alpha: Float, modifier: Modifier = Modifie
 private fun SettingsPageColumn(
     scroll: ScrollState,
     veil: Color,
-    frame: DropFrame,
     content: @Composable ColumnScope.() -> Unit
-) = WithGlassDrops(veil, frame, onPage = true) { drops ->
+) = WithGlassDrops(veil, inWindow = true) { drops ->
     Column(
         verticalArrangement = Arrangement.spacedBy(26.dp),
         modifier = Modifier

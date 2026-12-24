@@ -53,7 +53,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -215,18 +214,25 @@ private fun Modifier.growingGlass(settings: LauncherSettings, sky: GlassWeather,
     val time by rememberGlassTime(moving = sky.rain > 0f || sky.snow > 0f, endless = true)
     val light = palette.lightGlass != null
     val rim = remember(palette) { palette.prismaticRimBrush(false) }
+    val place = remember { CardOnScreen() }
+    val moves = LocalGlassMoves.current
     val cornerPx = with(LocalDensity.current) { CARD_CORNER.toPx() }
     // Bez kopii tapety szkło robi rozmyty pulpit pod kartą, tak jak w innych oknach.
     if (clear == null) WindowPaneEffect(remember { Any() }) { rect().takeIf { it.width > 1f }?.let { HomeGlass(it, cornerPx, seen(grow()), false) } }
-    return drawBehind {
+    return onGloballyPositioned { place.moved(it) }.drawBehind {
         val card = rect()
         if (card.width < 2f) return@drawBehind
+        moves()
+        val at = place.read() ?: return@drawBehind
         val alpha = seen(grow())
+        // Widżet powiększa tapetę, a otwarta karta nie. Bez wspólnej skali przy zamykaniu widać było dwa obrazy naraz.
+        val magnify = lerp(CARD_ZOOM, 1f, grow().coerceIn(0f, 1f))
         val round = CornerRadius(cornerPx)
         when {
             classic != null -> drawRoundRect(classic.weather, card.topLeft, card.size, round, alpha = alpha)
             clear != null && lensSupported() -> {
-                clear.fill(this, card, cornerPx, alpha)
+                val shown = Rect((card.topLeft + at.origin) * at.scale, card.size * at.scale)
+                onScreen(at) { clear.fill(this, shown, cornerPx * at.scale, alpha, magnify) }
                 drawRoundRect(surface.copy(alpha = surface.alpha * (if (light) 0.52f else 0.72f)), card.topLeft, card.size, round, alpha = alpha)
             }
             else -> {
@@ -237,7 +243,7 @@ private fun Modifier.growingGlass(settings: LauncherSettings, sky: GlassWeather,
         }
         if (pen != null && lensSupported()) {
             val s = shownSky()
-            if (!s.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pen.draw(this, card, cornerPx, Offset.Zero, size, 1f, if (s.rain > 0f || s.snow > 0f) time else 0f, s, alpha)
+            if (!s.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pen.draw(this, card, cornerPx, at.origin, at.screen, magnify, if (s.rain > 0f || s.snow > 0f) time else 0f, s, alpha)
         }
     }
 }

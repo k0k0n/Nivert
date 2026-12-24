@@ -4,4 +4,6 @@
 ### Zaktualizowano
 - Czas w minutniku jest dużo większy, a start i pauza mają zwykłe znaki zamiast emoji
 ### Naprawiono
+- Tapeta w szkle stoi w miejscu, gdy ściągasz palcem kartę pogody albo Ustawienia. Wcześniej jechała razem z oknem
+- Karta pogody zwija się do widżetu bez podwójnego obrazu
 - Krople deszczu i woda nie jadą już z kolorem tapety z poprzedniego miejsca, gdy przesuwasz ekrany

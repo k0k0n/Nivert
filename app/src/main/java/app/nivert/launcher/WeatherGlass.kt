@@ -162,8 +162,8 @@ internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: 
     val place = remember { CardOnScreen() }
     return onGloballyPositioned { place.moved(it) }.drawBehind {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
-        val (root, screen) = place.read() ?: return@drawBehind
-        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), root, screen, CARD_ZOOM, time, target, 1f)
+        val at = place.read() ?: return@drawBehind
+        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), at.origin, at.screen, CARD_ZOOM, time, target, 1f)
     }.graphicsLayer() // Napisy osobno, żeby spływające krople ich nie rysowały.
 }
 

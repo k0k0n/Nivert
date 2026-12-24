@@ -1713,6 +1713,7 @@ fun SwipeDownToDismissContainer(
     }
 
     val baseScrim = glassPalette.overlayScrimColor()
+    val moves = remember<() -> Unit> { { offsetY.value; away.value } }
 
     Box(
         modifier = modifier
@@ -1744,9 +1745,10 @@ fun SwipeDownToDismissContainer(
                     val s = 1f - 0.04f * fade(drag)
                     scaleX = s
                     scaleY = s
-                },
-            content = content
-        )
+                }
+        ) {
+            CompositionLocalProvider(LocalGlassMoves provides moves) { content() }
+        }
     }
 }
 

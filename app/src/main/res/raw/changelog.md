@@ -4,4 +4,6 @@
 ### Changed
 - The time in the timer is much bigger, and start and pause use plain icons instead of emoji
 ### Fixed
+- The wallpaper in the glass stays in place when you pull down the weather card or Settings. It used to move with the window
+- The weather card shrinks back into its widget without a double image
 - Raindrops and water no longer carry the wallpaper colours from their old place when you swipe between screens
