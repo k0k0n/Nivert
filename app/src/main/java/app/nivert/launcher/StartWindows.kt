@@ -146,7 +146,7 @@ internal fun StartStage.HoldMenu() {
 
 /** Karta wyszukiwarki. W ciszy powstaje poza ekranem, żeby pierwsze otwarcie nie zacięło ruchu. */
 @Composable
-internal fun StartStage.SearchWindow(smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+internal fun StartStage.SearchWindow() {
     // Jeden postęp dla gestu, stuknięcia i zamykania: karta zjeżdża z góry razem z palcem.
     val searchOnScreen = showSearch || searchPull.inTree
     if (searchOnScreen || searchPrepared) {
@@ -197,8 +197,7 @@ internal fun StartStage.SearchWindow(smartSuggestions: List<Pair<AppInfo, Sugges
                 onOpenSettings = { showSettings = true },
                 onExecuteSystemCommand = { cmd -> handleSearchSystemCommand(cmd) },
                 onDismiss = { showSearch = false },
-                onLaunchApp = { launchTrackedApp(it) },
-                smartSuggestions = smartSuggestions
+                onLaunchApp = { launchTrackedApp(it) }
             )
         }
         }

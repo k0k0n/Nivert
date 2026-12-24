@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import android.media.AudioManager
-import android.os.SystemClock
 import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -127,8 +126,9 @@ object DesktopCalculatorState {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MusicSmallWidget(
+internal fun MusicSmallWidget(
     media: MediaPlaybackData,
+    edge: MusicEdge,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -189,7 +189,7 @@ fun MusicSmallWidget(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                MarqueeText(
+                if (edge.isHeld) MusicTimeText(media, edge) else MarqueeText(
                     text = when {
                         !hasNotificationAccess -> str(R.string.allow_access)
                         media.artist.isNotBlank() -> media.artist
@@ -222,8 +222,9 @@ fun MusicSmallWidget(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MusicWideWidget(
+internal fun MusicWideWidget(
     media: MediaPlaybackData,
+    edge: MusicEdge,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -315,41 +316,7 @@ fun MusicWideWidget(
                 )
             }
 
-            if (hasNotificationAccess && media.durationMs > 0L) {
-                var livePosMs by remember(media.positionMs, media.positionUpdateElapsedMs, media.isPlaying) {
-                    mutableLongStateOf(media.positionMs)
-                }
-                val positionOwner = LocalLifecycleOwner.current
-                LaunchedEffect(media.positionMs, media.positionUpdateElapsedMs, media.isPlaying, isLiveActive) {
-                    livePosMs = media.positionMs
-                    if (media.isPlaying && isLiveActive) positionOwner.whileOnTop {
-                        while (true) {
-                            val delta = (SystemClock.elapsedRealtime() - media.positionUpdateElapsedMs).coerceAtLeast(0L)
-                            livePosMs = (media.positionMs + delta).coerceIn(0L, media.durationMs)
-                            delay(1000L)
-                        }
-                    }
-                }
-                val prog = (livePosMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f)
-                val barColor = ActiveTheme.tonal?.primary
-                    ?: media.ambientColor1?.takeIf { !ActiveTheme.hasDarkInkGlass }?.let { Color(it) }
-                    ?: LiquidColors.AccentLight
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(LiquidColors.ink(alpha = 0.16f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(prog.coerceAtLeast(0.02f))
-                            .clip(RoundedCornerShape(50))
-                            .background(barColor)
-                    )
-                }
-            }
+            if (hasNotificationAccess && media.durationMs > 0L) MusicTimeText(media, edge)
 
             if (hasNotificationAccess) {
                 Row(
@@ -361,6 +328,22 @@ fun MusicWideWidget(
             }
         }
     }
+}
+
+/** Czas utworu, a podczas przewijania miejsce pod palcem. */
+@Composable
+private fun MusicTimeText(media: MediaPlaybackData, edge: MusicEdge) {
+    val now by remember(edge, media.durationMs) {
+        derivedStateOf { MusicTime.text((edge.shown * media.durationMs).toLong()) }
+    }
+    val held = edge.isHeld
+    Text(
+        text = "$now / ${MusicTime.text(media.durationMs)}",
+        color = if (held) LiquidColors.Ink else LiquidColors.ink(alpha = 0.72f),
+        fontSize = 11.sp,
+        fontWeight = if (held) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 1
+    )
 }
 
 /** Poprzedni, graj i następny. Rozstawia je wiersz, w którym stoją. */

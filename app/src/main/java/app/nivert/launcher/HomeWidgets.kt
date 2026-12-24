@@ -926,6 +926,8 @@ fun WidgetCard(
         }
     }
 
+    val musicEdge = localMediaData?.let { rememberMusicEdge(it, active = isLiveActive) } ?: remember { MusicEdge() }
+
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
@@ -977,6 +979,7 @@ fun WidgetCard(
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
                 .then(surfaceModifier)
+                .then(if (localMediaData != null) Modifier.musicOnEdge(musicEdge, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode) else Modifier)
                 .then(
                     if (!isEditMode) {
                         Modifier.combinedClickable(
@@ -1040,6 +1043,7 @@ fun WidgetCard(
                 }
                 WidgetType.MUSIC_SMALL -> MusicSmallWidget(
                     media = localMediaData ?: MediaPlaybackData(),
+                    edge = musicEdge,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,
@@ -1048,6 +1052,7 @@ fun WidgetCard(
                 )
                 WidgetType.MUSIC_WIDE -> MusicWideWidget(
                     media = localMediaData ?: MediaPlaybackData(),
+                    edge = musicEdge,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,

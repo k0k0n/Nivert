@@ -117,7 +117,7 @@ fun StartScreen(
                 WeatherWindow()
                 SettingsWindow()
                 FolderWindow()
-                SearchWindow(smartSuggestions)
+                SearchWindow()
                 WidgetPickerWindow()
                 ItemEditWindow()
                 ChecklistWindow()

@@ -64,7 +64,10 @@ data class MediaPlaybackData(
     val ambientColor2: Int? = null,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
-    val positionUpdateElapsedMs: Long = 0L
+    val positionUpdateElapsedMs: Long = 0L,
+    val speed: Float = 1f,
+    /** Radio i transmisje na żywo nie dają się przewijać. */
+    val canSeek: Boolean = false
 )
 
 internal object MediaClock {
@@ -100,6 +103,8 @@ object MediaHub {
             _playback.value = shown.copy(
                 isPlaying = isPlaying(state),
                 positionMs = positionNow(state),
+                speed = state.playbackSpeed.takeIf { it > 0f } ?: 1f,
+                canSeek = canSeek(state),
                 positionUpdateElapsedMs = SystemClock.elapsedRealtime()
             )
         }
@@ -193,6 +198,9 @@ object MediaHub {
         nowMs = SystemClock.elapsedRealtime()
     )
 
+    private fun canSeek(state: PlaybackState?): Boolean =
+        state != null && state.actions and PlaybackState.ACTION_SEEK_TO != 0L
+
     private fun isPlaying(state: PlaybackState?): Boolean =
         state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
 
@@ -246,6 +254,8 @@ object MediaHub {
             ambientColor2 = ambientColors?.second,
             positionMs = posMs,
             durationMs = durationMs,
+            speed = pbState?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            canSeek = canSeek(pbState),
             positionUpdateElapsedMs = SystemClock.elapsedRealtime()
         )
     }
@@ -316,6 +326,16 @@ object MediaHub {
             } else {
                 ctrl.transportControls.play()
             }
+        } catch (e: Exception) {
+            Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        try {
+            activeController?.transportControls?.seekTo(positionMs) ?: return
+            // Odtwarzacz potwierdza po chwili, a do tego czasu linia wracałaby na stare miejsce.
+            _playback.value = _playback.value.copy(positionMs = positionMs, positionUpdateElapsedMs = SystemClock.elapsedRealtime())
         } catch (e: Exception) {
             Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
         }

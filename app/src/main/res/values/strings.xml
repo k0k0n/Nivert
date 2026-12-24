@@ -491,7 +491,7 @@
     <string name="clear_album">Clear album</string>
     <string name="clear_the_photo_widget_album">Clear the photo widget album?</string>
     <string name="smart_suggestions">Smart suggestions</string>
-    <string name="the_launcher_learns_what_you_use">The launcher learns what you use at a given time, on weekends, with headphones, while charging and after which app. Suggestions appear in search, on the Today page and on the “Suggestions” card in the library. Everything is calculated on your phone: the history never leaves the device and is not included in backups.</string>
+    <string name="the_launcher_learns_what_you_use">The launcher learns what you use at a given time, on weekends, with headphones, while charging and after which app. Suggestions appear on the Today page and on the “Suggestions” card in the library. Everything is calculated on your phone: the history never leaves the device and is not included in backups.</string>
     <string name="app_suggestions">App suggestions</string>
     <string name="remembered_launches">Remembered launches</string>
     <string name="clear_suggestion_history">Clear suggestion history</string>

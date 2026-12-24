@@ -371,6 +371,13 @@ class LauncherScreenTest {
         assertEquals("karty składane w trakcie przewijania", 0, composed)
     }
 
+    @Test fun searchStartsWithFrequentAndHasNoSuggestions() {
+        tap("Szukaj")
+        pass(800)
+        assertTrue("kolejność", place("Częste").x < place("Wszystkie").x && place("Wszystkie").x < place("Kategorie").x)
+        assertTrue("bez sugestii", shown().none { it.equals("Sugestie", ignoreCase = true) })
+    }
+
     @Test fun libraryCardsChangePlaces() {
         repeat(5) { if ("Edytuj Bibliotekę" !in shown()) swipe(RIGHT, LEFT) }
         pass(2_000)

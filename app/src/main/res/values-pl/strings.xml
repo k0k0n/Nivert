@@ -490,7 +490,7 @@
     <string name="clear_album">Wyczyść album</string>
     <string name="clear_the_photo_widget_album">Wyczyścić album widżetu zdjęć?</string>
     <string name="smart_suggestions">Inteligentne sugestie</string>
-    <string name="the_launcher_learns_what_you_use">Launcher uczy się, czego używasz o danej porze, w weekend, ze słuchawkami, podczas ładowania i po jakiej aplikacji. Sugestie są w wyszukiwarce, na stronie Dziś i w karcie „Sugestie” w Bibliotece. Wszystko liczy się na telefonie: historia nie wychodzi z urządzenia i nie trafia do kopii zapasowej.</string>
+    <string name="the_launcher_learns_what_you_use">Launcher uczy się, czego używasz o danej porze, w weekend, ze słuchawkami, podczas ładowania i po jakiej aplikacji. Sugestie są na stronie Dziś i w karcie „Sugestie” w Bibliotece. Wszystko liczy się na telefonie: historia nie wychodzi z urządzenia i nie trafia do kopii zapasowej.</string>
     <string name="app_suggestions">Sugestie aplikacji</string>
     <string name="remembered_launches">Zapamiętane uruchomienia</string>
     <string name="clear_suggestion_history">Wyczyść historię sugestii</string>

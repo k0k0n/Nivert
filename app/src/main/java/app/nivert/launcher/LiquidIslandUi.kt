@@ -144,7 +144,7 @@ internal fun LiquidIslandHost(
         LiquidIslandRules.shouldShowMedia(media.hasActiveSession, media.title, media.isPlaying, lastPlayingAt, now)
     ) {
         val elapsedSinceUpdate = if (media.isPlaying && media.positionUpdateElapsedMs > 0L) {
-            SystemClock.elapsedRealtime() - media.positionUpdateElapsedMs
+            ((SystemClock.elapsedRealtime() - media.positionUpdateElapsedMs) * media.speed).toLong()
         } else {
             0L
         }

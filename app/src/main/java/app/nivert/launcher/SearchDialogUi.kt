@@ -39,8 +39,8 @@ import kotlinx.coroutines.delay
 // Wyszukiwarka Search i pole wyszukiwania LiquidSearchField (wydzielone z AppListScreen.kt).
 
 private enum class SearchFilter(@StringRes private val labelRes: Int) {
-    ALL(R.string.all_2),
     FREQUENT(R.string.frequent),
+    ALL(R.string.all_2),
     CATEGORIES(R.string.categories);
 
     val label: String get() = str(labelRes)
@@ -61,7 +61,6 @@ internal fun SearchDialog(
     onExecuteSystemCommand: (SearchSystemCommand) -> Unit = {},
     onDismiss: () -> Unit,
     onLaunchApp: (String) -> Unit,
-    smartSuggestions: List<Pair<AppInfo, SuggestionReason>> = emptyList(),
     /** Fokus wysuwa klawiaturę, więc podczas wysuwania palcem może poczekać do końca gestu. */
     takesFocus: Boolean = true,
     onFocused: () -> Unit = {},
@@ -76,7 +75,7 @@ internal fun SearchDialog(
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(SearchFilter.ALL) }
+    var activeFilter by remember { mutableStateOf(SearchFilter.FREQUENT) }
     var matchingContacts by remember { mutableStateOf<List<ContactItem>>(emptyList()) }
     val resultsList = rememberLazyListState()
     var dismissedContactsPrompt by remember { mutableStateOf(false) }
@@ -129,12 +128,13 @@ internal fun SearchDialog(
         }
     }
 
-    val flatResults = remember(matchingApps, activeFilter, usageCounts) {
+    val flatResults = remember(matchingApps, activeFilter, usageCounts, query.isBlank()) {
         when (activeFilter) {
             SearchFilter.ALL -> matchingApps.take(24)
-            SearchFilter.FREQUENT -> matchingApps
-                .sortedByDescending { usageCounts[it.packageName] ?: 0 }
-                .take(24)
+            // Przy wpisywaniu liczy się najpierw dopasowanie, a przy równym częstość. Inaczej często używana aplikacja
+            // ze słabym trafieniem wypierałaby tę, której nazwę ktoś właśnie pisze, i to ją otwierałby Enter.
+            SearchFilter.FREQUENT ->
+                (if (query.isBlank()) matchingApps.sortedByDescending { usageCounts[it.packageName] ?: 0 } else matchingApps).take(24)
             SearchFilter.CATEGORIES -> matchingApps
         }
     }
@@ -394,19 +394,6 @@ internal fun SearchDialog(
                         Text(text = str(R.string.copy), color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            }
-
-            if (query.isBlank() && smartSuggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                SmartSuggestionsRow(
-                    suggestions = smartSuggestions,
-                    settings = settings,
-                    iconSize = 50.dp,
-                    onLaunchApp = { pkg ->
-                        onDismiss()
-                        onLaunchApp(pkg)
-                    }
-                )
             }
 
             if (query.isBlank() && recentQueries.isNotEmpty()) {
