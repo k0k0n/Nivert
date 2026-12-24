@@ -340,7 +340,10 @@ private fun StartStage.HomePager(
                 }
             }
         }
-        CompositionLocalProvider(LocalRimFade provides pageFade, LocalOverscrollConfiguration provides listOverscroll) {
+        val pageSeen: () -> Boolean = remember(pagerState, page) {
+            { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page).absoluteValue < 0.999f && !anyOverlayOpen && !islandExpanded.value }
+        }
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides listOverscroll) {
             when (page) {
                 0 -> TodayPage(page, widgetExtras, smartSuggestions)
                 appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions)

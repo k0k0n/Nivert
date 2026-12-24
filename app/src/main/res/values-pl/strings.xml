@@ -74,10 +74,8 @@
     <string name="done_2">KONIEC</string>
     <string name="break_title">PRZERWA</string>
     <string name="work">PRACA #%1$s</string>
-    <string name="pause">⏸ pauza</string>
-    <string name="start">▶ start</string>
-    <string name="pause_2">⏸ Pauza</string>
-    <string name="start_2">▶ Start</string>
+    <string name="pause_2">Pauza</string>
+    <string name="start_2">Start</string>
     <string name="reset_stopwatch">↺ Wyzeruj stoper</string>
     <string name="work_25m">→ Praca 25m</string>
     <string name="break_5m">→ Przerwa 5m</string>

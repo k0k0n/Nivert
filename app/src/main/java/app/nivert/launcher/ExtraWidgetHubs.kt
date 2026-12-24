@@ -757,6 +757,16 @@ object TimerHub {
         if (seconds >= 3600) String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
         else String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
 
+    /** Poziom wody w tej chwili, co do milisekundy, a nie co sekundę jak napis. */
+    internal fun level(nowMs: Long = SystemClock.elapsedRealtime()): Float {
+        val t = _state.value
+        return TimerLevel.of(
+            t,
+            leftMs = if (t.isRunning) endElapsedMs - nowMs else t.remainingSeconds * 1000L,
+            elapsedMs = if (t.isRunning) nowMs - stopwatchBaseElapsedMs else t.elapsedSeconds * 1000L
+        )
+    }
+
     fun reset(context: Context) {
         TimerAlarm.cancel(context)
         TimerAlarm.hush(context)

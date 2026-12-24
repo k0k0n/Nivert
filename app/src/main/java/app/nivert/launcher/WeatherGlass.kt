@@ -15,9 +15,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -26,9 +24,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -120,8 +117,9 @@ internal fun rememberWeatherPen(photo: Bitmap?): WeatherPen? {
 internal fun rememberGlassTime(moving: Boolean, endless: Boolean): State<Float> {
     val time = remember { mutableFloatStateOf(START_S) }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(moving, endless, owner) {
-        if (moving) owner.whileOnTop {
+    val seen = LocalPageSeen.current
+    LaunchedEffect(moving, endless, owner, seen) {
+        if (moving) owner.whileSeen(seen) {
             var shown = 0f
             var last = withFrameNanos { it }
             while (true) {
@@ -161,13 +159,12 @@ internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: 
     if (target.isEmpty) return this
     val pen = rememberWeatherPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo) ?: return this
     val time by rememberGlassTime(moving = moving && (target.rain > 0f || target.snow > 0f), endless = false)
-    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    return onGloballyPositioned { place = it }.drawBehind {
+    val place = remember { CardOnScreen() }
+    return onGloballyPositioned { place.moved(it) }.drawBehind {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
-        val at = place?.takeIf { it.isAttached } ?: return@drawBehind
-        val screen = at.findRootCoordinates().size
-        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), at.localToRoot(Offset.Zero), Size(screen.width.toFloat(), screen.height.toFloat()), CARD_ZOOM, time, target, 1f)
-    }
+        val (root, screen) = place.read() ?: return@drawBehind
+        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), root, screen, CARD_ZOOM, time, target, 1f)
+    }.graphicsLayer() // Napisy osobno, żeby spływające krople ich nie rysowały.
 }
 
 internal const val WEATHER_SHADER = LENS_MATH + """

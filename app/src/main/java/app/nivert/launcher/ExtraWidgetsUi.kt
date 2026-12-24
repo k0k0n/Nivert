@@ -1,14 +1,10 @@
 package app.nivert.launcher
 
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import android.media.AudioManager
-import kotlinx.coroutines.delay
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -32,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -45,7 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 data class WidgetExtras(
     val hasCalendarAccess: Boolean = false,
@@ -880,69 +873,28 @@ fun TimerSmallWidget(
 ) {
     val context = LocalContext.current
     val timer by TimerHub.state.collectAsState()
-    val rawProgress = when (timer.mode) {
-        TimerMode.STOPWATCH -> ((timer.elapsedSeconds % 60).toFloat() / 60f)
-        else -> if (timer.totalSeconds > 0) {
-            (timer.remainingSeconds.toFloat() / timer.totalSeconds.toFloat()).coerceIn(0f, 1f)
-        } else 0f
-    }
-    val progress by animateFloatAsState(
-        targetValue = rawProgress,
-        animationSpec = tween(durationMillis = 260),
-        label = "timerRingSweep"
-    )
     val displaySec = if (timer.mode == TimerMode.STOPWATCH) timer.elapsedSeconds else timer.remainingSeconds
     val timeFormatted = TimerHub.clock(displaySec)
-    val ringColor = when {
-        timer.isFinished -> LiquidColors.Danger
-        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> LiquidColors.Success
-        timer.mode == TimerMode.POMODORO -> LiquidColors.adapt(Color(0xFFFF9B7A), LiquidColors.LightWarning)
-        timer.mode == TimerMode.STOPWATCH -> LiquidColors.Accent
-        else -> LiquidColors.Ink
-    }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier
                 .weight(1f)
-                .aspectRatio(1f)
-                .padding(2.dp)
-                .clickable(enabled = !isEditMode) { TimerHub.toggleStartPause(context) }
+                .fillMaxWidth()
+                .then(if (isEditMode) Modifier else Modifier.silentClick { TimerHub.toggleStartPause(context) })
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = 5.5.dp.toPx()
-                drawRingTrack(strokePx, alpha = 0.18f)
-                drawArc(
-                    color = ringColor.copy(alpha = if (timer.isRunning) 0.98f else 0.78f),
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress,
-                    useCenter = false,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = timeFormatted,
-                    color = LiquidColors.Ink,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = when {
-                        timer.isFinished -> str(R.string.done_2)
-                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> str(R.string.break_label)
-                        timer.isRunning -> str(R.string.pause)
-                        else -> str(R.string.start)
-                    },
-                    color = ringColor.copy(alpha = 0.80f),
-                    fontSize = 9.sp
-                )
+            Text(
+                text = timeFormatted,
+                color = LiquidColors.Ink,
+                fontSize = if (timeFormatted.length > 5) 28.sp else 42.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
+            )
+            when {
+                timer.isFinished -> Text(str(R.string.done_2), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> Text(str(R.string.break_label), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                else -> TimerSwitch(timer.isRunning, size = 12.sp)
             }
         }
 

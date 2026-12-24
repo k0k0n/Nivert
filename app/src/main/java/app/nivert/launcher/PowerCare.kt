@@ -1,12 +1,5 @@
 package app.nivert.launcher
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.Stable
 import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -16,19 +9,30 @@ import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 // Launcher żyje w pamięci cały czas, także pod innymi aplikacjami. LaunchedEffect zatrzymuje w tle tylko
 // klatki, a nie delay(), więc każda powtarzana praca musi sama pilnować, czy launcher jest na wierzchu.
@@ -36,6 +40,14 @@ import kotlin.math.abs
 /** [block] działa tylko z launcherem na wierzchu: po wyjściu jest przerywany, po powrocie rusza od nowa. */
 internal suspend fun LifecycleOwner.whileOnTop(block: suspend CoroutineScope.() -> Unit) =
     repeatOnLifecycle(Lifecycle.State.RESUMED, block)
+
+/** Czy choć kawałek strony z kartą widać i nic jej nie przykrywa. Zmienia się w ruchu, więc czytać poza składaniem. */
+internal val LocalPageSeen = staticCompositionLocalOf<() -> Boolean> { { true } }
+
+/** Jak [whileOnTop], ale tylko dopóki widać stronę. Woda i krople płyną więc także podczas przesuwania. */
+internal suspend fun LifecycleOwner.whileSeen(seen: () -> Boolean, block: suspend CoroutineScope.() -> Unit) = whileOnTop {
+    snapshotFlow(seen).collectLatest { if (it) coroutineScope(block) }
+}
 
 /** Tyle czeka praca, której nie widać, żeby po powrocie na pulpit nie zabierać czasu pierwszym klatkom. */
 internal const val AFTER_RETURN_MS = 450L

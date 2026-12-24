@@ -1,8 +1,7 @@
 ### Dodano
-- Karta muzyki jest jak szklanka: utwór płynie, a woda w kolorze okładki się podnosi i faluje
-- Kroplę na wodzie można złapać i przewinąć utwór w górę lub w dół
+- Minutnik jak szklanka z wodą: im mniej czasu, tym niżej woda, a na końcu karta jest pusta
+- Stoper napełnia kartę co minutę, a pomodoro ma ciepłą wodę w pracy i zieloną w przerwie
 ### Zaktualizowano
-- Wyszukiwarka otwiera się od razu na Częstych, a dalej są Wszystkie i Kategorie
-- Z wyszukiwarki zniknęły sugestie, więc lista aplikacji zaczyna się wyżej
+- Czas w minutniku jest dużo większy, a start i pauza mają zwykłe znaki zamiast emoji
 ### Naprawiono
-- Wokół powiększonej pogody nie zostaje poświata po widżetach i doku
+- Krople deszczu i woda nie jadą już z kolorem tapety z poprzedniego miejsca, gdy przesuwasz ekrany

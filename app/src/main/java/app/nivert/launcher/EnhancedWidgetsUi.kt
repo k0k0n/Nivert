@@ -1,7 +1,5 @@
 package app.nivert.launcher
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,14 +26,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Calendar
-import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -489,72 +486,37 @@ fun TimerWideWidget(
     val context = LocalContext.current
     val timer by TimerHub.state.collectAsState()
 
-    val rawProgress = when (timer.mode) {
-        TimerMode.STOPWATCH -> ((timer.elapsedSeconds % 60).toFloat() / 60f)
-        else -> if (timer.totalSeconds > 0) {
-            (timer.remainingSeconds.toFloat() / timer.totalSeconds.toFloat()).coerceIn(0f, 1f)
-        } else 0f
-    }
-    val progress by animateFloatAsState(
-        targetValue = rawProgress,
-        animationSpec = tween(durationMillis = 240),
-        label = "timerWideRing"
-    )
     val displaySec = if (timer.mode == TimerMode.STOPWATCH) timer.elapsedSeconds else timer.remainingSeconds
     val timeFormatted = TimerHub.clock(displaySec)
-
-    val ringAccent = when {
-        timer.isFinished -> LiquidColors.Danger
-        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> LiquidColors.Success
-        timer.mode == TimerMode.POMODORO -> LiquidColors.adapt(Color(0xFFFF9B7A), LiquidColors.LightWarning)
-        timer.mode == TimerMode.STOPWATCH -> LiquidColors.Accent
-        else -> LiquidColors.Ink
-    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier
+                .weight(1f)
                 .fillMaxHeight()
-                .aspectRatio(1f)
-                .padding(2.dp)
-                .clickable(enabled = !isEditMode) { TimerHub.toggleStartPause(context) }
+                .then(if (isEditMode) Modifier else Modifier.silentClick { TimerHub.toggleStartPause(context) })
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = 6.dp.toPx()
-                drawRingTrack(strokePx, alpha = 0.16f)
-                drawArc(
-                    color = ringAccent.copy(alpha = if (timer.isRunning) 0.98f else 0.78f),
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress,
-                    useCenter = false,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                )
+            Text(
+                text = timeFormatted,
+                color = LiquidColors.Ink,
+                fontSize = if (timeFormatted.length > 5) 36.sp else 54.sp,
+                fontWeight = FontWeight.Light,
+                maxLines = 1
+            )
+            // Start i pauza są na przycisku obok, więc tutaj stoi tylko to, czego tam nie widać.
+            val label = when {
+                timer.isFinished -> str(R.string.done_2)
+                timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> str(R.string.break_title)
+                timer.mode == TimerMode.POMODORO -> str(R.string.work, timer.pomodoroSessions + 1)
+                else -> null
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = timeFormatted,
-                    color = LiquidColors.Ink,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Light
-                )
-                Text(
-                    text = when {
-                        timer.isFinished -> str(R.string.done_2)
-                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> str(R.string.break_title)
-                        timer.mode == TimerMode.POMODORO -> str(R.string.work, timer.pomodoroSessions + 1)
-                        timer.isRunning -> str(R.string.pause)
-                        else -> str(R.string.start)
-                    },
-                    color = ringAccent.copy(alpha = 0.88f),
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            if (label != null) Text(text = label, color = LiquidColors.ink(alpha = 0.85f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Column(
@@ -585,17 +547,12 @@ fun TimerWideWidget(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(ringAccent.copy(alpha = if (timer.isRunning) 0.28f else 0.18f))
-                    .border(0.9.dp, ringAccent.copy(alpha = 0.62f), RoundedCornerShape(14.dp))
+                    .background(LiquidColors.ink(alpha = if (timer.isRunning) 0.28f else 0.18f))
+                    .border(0.9.dp, LiquidColors.inkLine(alpha = 0.62f), RoundedCornerShape(14.dp))
                     .clickable(enabled = !isEditMode) { TimerHub.toggleStartPause(context) }
                     .padding(vertical = 7.dp)
             ) {
-                Text(
-                    text = if (timer.isRunning) str(R.string.pause_2) else str(R.string.start_2),
-                    color = LiquidColors.Ink,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                TimerSwitch(timer.isRunning, size = 12.5.sp)
             }
 
             Row(
@@ -623,6 +580,20 @@ fun TimerWideWidget(
                 }
             }
         }
+    }
+}
+
+/** Znak i słowo dla startu albo pauzy. Znaki z czcionki telefon zamieniał na kolorowe emoji. */
+@Composable
+internal fun TimerSwitch(isRunning: Boolean, size: TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LiquidIcon(if (isRunning) LiquidIconKind.PAUSE else LiquidIconKind.PLAY, size = 11.dp, tint = LiquidColors.Ink)
+        Text(
+            text = if (isRunning) str(R.string.pause_2) else str(R.string.start_2),
+            color = LiquidColors.Ink,
+            fontSize = size,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

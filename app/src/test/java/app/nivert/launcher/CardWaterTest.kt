@@ -1,14 +1,17 @@
 package app.nivert.launcher
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.LayoutCoordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Proxy
 import kotlin.math.abs
 
-class MusicWaterTest {
+class CardWaterTest {
     @Test
     fun waterRisesWithTheTrack() {
         val levels = (0..100).map { Waves.level(it / 100f, 227f) }
@@ -37,16 +40,16 @@ class MusicWaterTest {
     @Test
     fun waterCalmsDownAndStopsDrawing() {
         val water = WaterMotion()
-        repeat(300) { assertTrue(water.step(1 / 60f, playing = true, place = 0.3f)) }
-        assertEquals(WaterMotion.PLAYING, water.swell, 0.02f)
+        repeat(300) { assertTrue(water.step(1 / 60f, flow = 0.62f, place = 0.3f)) }
+        assertEquals(0.62f, water.swell, 0.02f)
         var frames = 0
-        while (water.step(1 / 60f, playing = false, place = 0.3f)) frames++
+        while (water.step(1 / 60f, flow = 0f, place = 0.3f)) frames++
         assertTrue("uspokaja się w $frames klatek", frames in 60..360)
         val still = water.time
-        water.step(1 / 60f, playing = false, place = 0.3f)
+        water.step(1 / 60f, flow = 0f, place = 0.3f)
         assertEquals(still, water.time, 0.001f)
         // Ruszenie wodą na pauzie znów robi fale.
-        assertTrue(water.step(1 / 60f, playing = false, place = 0.6f))
+        assertTrue(water.step(1 / 60f, flow = 0f, place = 0.6f))
     }
 
     @Test
@@ -56,6 +59,22 @@ class MusicWaterTest {
             assertTrue(side in 10f..37f)
         }
         assertEquals(10f, Waves.side(110f, 227f, 26f), 0f)
+    }
+
+    /** Podczas przesuwania stron karta zgłasza ten sam obiekt z nowym miejscem. Krople jechały wtedy ze starym kawałkiem tapety. */
+    @Test
+    fun movedCardIsDrawnAgain() {
+        val at = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(LayoutCoordinates::class.java)) { _, m, _ ->
+            if (m.name == "isAttached") false else null
+        } as LayoutCoordinates
+        val card = CardOnScreen()
+        var draws = 0
+        val drawing = derivedStateOf { card.read(); ++draws }
+        card.moved(at)
+        assertEquals(1, drawing.value)
+        assertEquals("stoi, więc bez rysowania", 1, drawing.value)
+        card.moved(at)
+        assertEquals(2, drawing.value)
     }
 
     @Test
@@ -73,6 +92,25 @@ class MusicWaterTest {
         place.scrub = 1.2f
         assertEquals(1f, place.shown)
         assertTrue(place.isHeld)
+    }
+
+    @Test
+    fun timerGlassEmptiesToTheLastDrop() {
+        assertTrue("pusta, pod dolnym brzegiem", Waves.level(0f, 227f, dry = true) > 227f + 8f)
+        assertEquals(Waves.level(1f, 227f), Waves.level(1f, 227f, dry = true), 0.01f)
+        val five = TimerState(totalSeconds = 300, remainingSeconds = 300)
+        assertEquals(1f, TimerLevel.of(five, 300_000, 0), 0f)
+        assertEquals(0.5f, TimerLevel.of(five, 150_000, 0), 0.001f)
+        assertEquals(0f, TimerLevel.of(five, -40, 0), 0f)
+        assertEquals("po końcu pusta", 0f, TimerLevel.of(five.copy(isFinished = true), 300_000, 0), 0f)
+    }
+
+    @Test
+    fun stopwatchFillsTheGlassEveryMinute() {
+        val watch = TimerState(mode = TimerMode.STOPWATCH, totalSeconds = 60)
+        assertEquals(0f, TimerLevel.of(watch, 0, 0), 0f)
+        assertEquals(0.5f, TimerLevel.of(watch, 0, 30_000), 0.001f)
+        assertEquals(0.25f, TimerLevel.of(watch, 0, 75_000), 0.001f)
     }
 
     @Test

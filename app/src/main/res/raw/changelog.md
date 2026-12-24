@@ -1,8 +1,7 @@
 ### Added
-- The music card is like a glass: as the track plays, water in the colour of the cover rises and makes waves
-- Grab the drop on the water and move it up or down to scrub through the track
+- The timer is a glass of water: the less time is left, the lower the water, and at the end the card is empty
+- The stopwatch fills the card every minute, and pomodoro has warm water for work and green for breaks
 ### Changed
-- Search opens straight on Frequent, followed by All and Categories
-- Suggestions are gone from search, so the app list starts higher up
+- The time in the timer is much bigger, and start and pause use plain icons instead of emoji
 ### Fixed
-- No more glow from widgets and the dock around the enlarged weather card
+- Raindrops and water no longer carry the wallpaper colours from their old place when you swipe between screens

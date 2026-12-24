@@ -926,12 +926,15 @@ fun WidgetCard(
         }
     }
 
-    val musicPlace = localMediaData?.let { rememberMusicPlace(it, active = isLiveActive) } ?: remember { MusicPlace() }
+    val musicPlace = localMediaData?.let { rememberMusicPlace(it, active = !isEditMode) } ?: remember { MusicPlace() }
 
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
-    val water = if (localMediaData == null) Modifier
-    else Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = isLiveActive)
+    val water = when {
+        localMediaData != null -> Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
+        widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
+        else -> Modifier
+    }
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
@@ -956,7 +959,7 @@ fun WidgetCard(
             .then(if (musicGlowBrush != null && (localMediaData?.durationMs ?: 0L) <= 0L && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
             .background(fill)
             .liquidFrostGlassSurface(glass.glassFrost)
-            .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(WeatherHub.weather.collectAsStateWithLifecycle().value, widgetCornerRadius(widgetType), moving = isLiveActive && !isEditMode) else Modifier)
+            .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(WeatherHub.weather.collectAsStateWithLifecycle().value, widgetCornerRadius(widgetType), moving = !isEditMode) else Modifier)
             .then(water)
             .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
             .lightGlassEdge(shape, glass)
