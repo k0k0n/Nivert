@@ -5,6 +5,13 @@ Wersja testowa. Interfejs jest tylko po polsku.
 
 *Nivert is an Android home screen with widgets and three themes. The interface is currently in Polish only.*
 
+<p align="center">
+  <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Pulpit w motywie Płynne szkło: pogoda, stan telefonu, przełączniki i ikony">
+  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Widok Dzisiaj: tryb pulpitu, sugestie, pogoda i checklista">
+  <img src="docs/zrzuty/motyw.jpg" width="24%" alt="Wybór motywu: Płynne szkło, Paleta, Klasyczny">
+  <img src="docs/zrzuty/ustawienia.jpg" width="24%" alt="Ustawienia Nivert">
+</p>
+
 ## Co potrafi
 - Widżety: pogoda, kalendarz, checklista, nawyki, kroki, bateria, zdjęcia, muzyka, stosy widżetów i widżety innych aplikacji
 - Biblioteka aplikacji z kategoriami, foldery, dock, profile skupienia
