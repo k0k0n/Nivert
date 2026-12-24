@@ -205,8 +205,8 @@ object LauncherStateCodec {
                 isCoverFolder = if (item.folderPackages.isNotEmpty() && item.isCoverFolder) true else null,
                 isFrameless = if (item.isFrameless) true else null,
                 appWidgetId = item.appWidgetId,
-                customColSpan = if (item.appWidgetId != null) item.colSpan else null,
-                customRowSpan = if (item.appWidgetId != null) item.rowSpan else null
+                customColSpan = if (item.appWidgetId != null) item.colSpan else item.customColSpan,
+                customRowSpan = if (item.appWidgetId != null) item.rowSpan else item.customRowSpan
             )
         }
 
@@ -457,8 +457,8 @@ object LauncherStateCodec {
                 widgetStack = if (parsedStack.size > 1) parsedStack else emptyList(),
                 folderPackages = folderPkgs,
                 appWidgetId = awId,
-                customColSpan = item.customColSpan?.coerceIn(2, 4),
-                customRowSpan = item.customRowSpan?.coerceIn(2, 4),
+                customColSpan = item.customColSpan?.coerceIn(1, 5),
+                customRowSpan = item.customRowSpan?.coerceIn(1, TileGridEngine.GRID_ROWS),
                 isCoverFolder = (item.isCoverFolder == true) && folderPkgs.isNotEmpty(),
                 isFrameless = item.isFrameless == true
             )

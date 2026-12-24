@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -645,7 +648,7 @@ fun WidgetStackCard(
     val hasBt = remember(widgets) { widgets.any { it == WidgetType.BLUETOOTH_BATTERY_WIDE } }
     val hasCalendar = remember(widgets) {
         widgets.any {
-            it == WidgetType.CALENDAR_SMALL || it == WidgetType.CALENDAR_WIDE || it == WidgetType.CALENDAR_MONTH_LARGE
+            it == WidgetType.CALENDAR_SMALL || it == WidgetType.CALENDAR_WIDE || it == WidgetType.CALENDAR_MONTH_LARGE || it == WidgetType.DAY_ARC_WIDE
         }
     }
 
@@ -724,6 +727,7 @@ fun WidgetStackCard(
                 add(WidgetType.NOTIFICATIONS_WIDE)
             }
             if (hour in 6..10) {
+                add(WidgetType.DAY_ARC_WIDE)
                 add(WidgetType.AT_A_GLANCE_SLIM)
                 add(WidgetType.WEATHER_SMALL)
                 add(WidgetType.WEATHER_WIDE)
@@ -737,6 +741,7 @@ fun WidgetStackCard(
                 add(WidgetType.HABITS_COUNTDOWN_WIDE)
                 add(WidgetType.HABITS_COUNTDOWN_SMALL)
             } else if (calendarCount > 0 && hour in 9..18) {
+                add(WidgetType.DAY_ARC_WIDE)
                 add(WidgetType.CALENDAR_WIDE)
                 add(WidgetType.CALENDAR_MONTH_LARGE)
                 add(WidgetType.CALENDAR_SMALL)
@@ -928,10 +933,13 @@ fun WidgetCard(
 
     val musicPlace = localMediaData?.let { rememberMusicPlace(it, active = !isEditMode) } ?: remember { MusicPlace() }
 
+    val dayArc = if (widgetType == WidgetType.DAY_ARC_WIDE) rememberDayArcState(active = !isEditMode, scale = LocalWidgetScale.current) else null
+
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
     val water = when {
         localMediaData != null -> Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
+        dayArc != null -> Modifier.dayOnWater(dayArc, widgetCornerRadius(widgetType), enabled = !isEditMode)
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
@@ -999,7 +1007,7 @@ fun WidgetCard(
                     }
                 )
                 .padding(contentPadding)
-        ) {
+        ) { WidgetScaled {
             when (widgetType) {
                 WidgetType.CLOCK_WIDE -> ClockWideWidget(
                     liveDataMap = liveDataMap,
@@ -1009,6 +1017,16 @@ fun WidgetCard(
                 WidgetType.CLOCK_ANALOG_SMALL -> ClockAnalogSmallWidget(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
+                    onLongClick = onEnterEditMode
+                )
+                WidgetType.DAY_ARC_WIDE -> if (dayArc != null) DayArcWideWidget(
+                    state = dayArc,
+                    hasCalendarAccess = widgetExtras.hasCalendarAccess,
+                    checklist = widgetExtras.checklist,
+                    isEditMode = isEditMode,
+                    onRequestPermission = widgetExtras.onRequestCalendarPermission,
+                    onOpenWeather = openWeather,
+                    onOpenChecklist = widgetExtras.onOpenChecklistEditor,
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> PhotoFrameWidget(
@@ -1266,8 +1284,16 @@ fun WidgetCard(
                     )
                 }
             }
-        }
+        } }
     }
+}
+
+/** Napisy i ikony karty powiększonej palcem rosną razem z nią. */
+@Composable
+private fun WidgetScaled(content: @Composable () -> Unit) {
+    val scale = LocalWidgetScale.current
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides if (scale == 1f) density else remember(scale, density) { Density(density.density * scale, density.fontScale) }, content = content)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1766,10 +1792,11 @@ private fun NotificationsWideWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val entries = remember(liveDataMap) {
+    val fits = (2 * LocalWidgetRoom.current).toInt()
+    val entries = remember(liveDataMap, fits) {
         liveDataMap.entries
             .filter { it.value.text.isNotBlank() || it.value.title.isNotBlank() }
-            .take(2)
+            .take(fits)
     }
     val totalCount = liveDataMap.values.sumOf { it.count }
 

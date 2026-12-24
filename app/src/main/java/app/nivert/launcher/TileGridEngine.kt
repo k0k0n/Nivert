@@ -6,7 +6,9 @@ import java.util.UUID
 
 object TileGridEngine {
     const val GRID_ROWS = 6
-    const val DOCK_SLOTS = 4
+
+    /** Dock ma tyle miejsc, ile kolumn ma pulpit, więc ikony stoją w nim dokładnie pod kolumnami. */
+    fun dockSlots(settings: LauncherSettings): Int = settings.gridCols.coerceIn(4, 5)
 
     private fun spanCols(item: HomeItem, cols: Int): Int = minOf(item.colSpan, cols)
 
@@ -166,7 +168,7 @@ object TileGridEngine {
             items = emptyList(),
             settings = updatedSettings
         )
-        val sorted = state.items.sortedWith(compareBy({ it.page }, { it.row }, { it.col }))
+        val sorted = WidgetSizes.widenFull(state.items, state.settings.gridCols, newCols).sortedWith(compareBy({ it.page }, { it.row }, { it.col }))
         for (item in sorted) {
             val pageItems = rebuilt.items.filter { it.page == item.page }
             if (canPlace(pageItems, item.col, item.row, item.colSpan, item.rowSpan, newCols)) {
@@ -178,8 +180,19 @@ object TileGridEngine {
                 rebuilt = addItem(rebuilt, item, preferredPage = item.page)
             }
         }
-        return rebuilt
+        return shrinkDock(rebuilt)
     }
+
+    /** Ikony, które przestały się mieścić w docku, wracają na pulpit. */
+    private fun shrinkDock(state: LauncherState): LauncherState =
+        state.dockPackages.drop(dockSlots(state.settings)).fold(state) { current, slot ->
+            val home = slotToHomeItem(current, slot, emptyMap())
+            val without = current.copy(
+                dockPackages = current.dockPackages - slot,
+                dockFolders = current.dockFolders - slot.dockFolderIdOrNull().orEmpty()
+            )
+            if (home == null) without else addItem(without, home, preferredPage = 0)
+        }
 
     fun recordAppLaunch(state: LauncherState, packageName: String): LauncherState {
         val updated = state.usageCounts.toMutableMap()
@@ -516,7 +529,9 @@ object TileGridEngine {
 
         val resized = target.copy(
             widgetType = nextType,
-            widgetStack = emptyList()
+            widgetStack = emptyList(),
+            customColSpan = null,
+            customRowSpan = null
         )
 
         if (canPlace(pageItems, clampedCol, clampedRow, nextType.colSpan, nextType.rowSpan, cols)) {
@@ -851,7 +866,7 @@ object TileGridEngine {
 
         val newDock = current.dockPackages.toMutableList()
         var bumpedPackage: String? = null
-        if (newDock.size >= DOCK_SLOTS) {
+        if (newDock.size >= dockSlots(state.settings)) {
             bumpedPackage = newDock.removeAt(newDock.lastIndex)
         }
         newDock.add(appPackage)
@@ -943,8 +958,8 @@ object TileGridEngine {
         val packages = if (item.isFolder) item.folderPackages else listOfNotNull(item.packageName)
         if (packages.any { it in collectDockAppPackages(state) }) return state
 
-        val occupant = state.dockPackages.getOrNull(index.coerceIn(0, DOCK_SLOTS - 1))
-            ?.takeIf { state.dockPackages.size >= DOCK_SLOTS }
+        val occupant = state.dockPackages.getOrNull(index.coerceIn(0, dockSlots(state.settings) - 1))
+            ?.takeIf { state.dockPackages.size >= dockSlots(state.settings) }
         val (withItem, slot) = homeItemToSlot(state.copy(items = state.items.filterNot { it.id == itemId }), item)
         if (occupant == null) {
             val at = index.coerceIn(0, withItem.dockPackages.size)
@@ -1522,7 +1537,7 @@ object TileGridEngine {
         val cleanDockFolders = mutableMapOf<String, DockFolder>()
         val cleanDock = mutableListOf<String>()
         for (slot in state.dockPackages) {
-            if (cleanDock.size >= 4) break
+            if (cleanDock.size >= dockSlots(state.settings)) break
             val fid = slot.dockFolderIdOrNull()
             if (fid != null) {
                 val df = state.dockFolders[fid] ?: continue

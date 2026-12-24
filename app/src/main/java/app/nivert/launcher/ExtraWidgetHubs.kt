@@ -392,7 +392,8 @@ data class CalendarEventItem(
     val timeLabel: String,
     val isToday: Boolean,
     val isAllDay: Boolean,
-    val startMs: Long = 0L
+    val startMs: Long = 0L,
+    val endMs: Long = startMs
 )
 
 internal object CalendarDays {
@@ -416,6 +417,10 @@ object CalendarHub {
     private val _events = MutableStateFlow<List<CalendarEventItem>>(emptyList())
     val events: StateFlow<List<CalendarEventItem>> = _events.asStateFlow()
 
+    private val _todayEvents = MutableStateFlow<List<CalendarEventItem>>(emptyList())
+    /** Wszystkie dzisiejsze, także te, które już się skończyły. */
+    val todayEvents: StateFlow<List<CalendarEventItem>> = _todayEvents.asStateFlow()
+
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(
             context,
@@ -425,6 +430,7 @@ object CalendarHub {
     suspend fun refreshEvents(context: Context) = withContext(Dispatchers.IO) {
         if (!hasPermission(context)) {
             _events.value = emptyList()
+            _todayEvents.value = emptyList()
             _eventDays.value = emptySet()
             return@withContext
         }
@@ -456,6 +462,7 @@ object CalendarHub {
         val dayShortFmt = DateTimeFormatter.ofPattern(AppText.datePattern("EEE d.MM"), plLocale)
 
         val list = mutableListOf<CalendarEventItem>()
+        val todays = mutableListOf<CalendarEventItem>()
         val days = mutableSetOf<LocalDate>()
         try {
             context.contentResolver.query(
@@ -487,7 +494,8 @@ object CalendarHub {
                         day = day.plusDays(1)
                     }
                     val over = if (allDay) lastDate < today else end <= nowMs
-                    if (over || list.size >= 20) continue
+                    val touchesToday = today in startDate..lastDate
+                    if (!touchesToday && (over || list.size >= 20)) continue
 
                     val startZdt = Instant.ofEpochMilli(begin).atZone(zone)
                     val isToday = startDate <= today
@@ -503,16 +511,17 @@ object CalendarHub {
                         else -> startZdt.format(dayFmt)
                     }
 
-                    list.add(
-                        CalendarEventItem(
-                            id = eventId * 31L + begin,
-                            title = title,
-                            timeLabel = label,
-                            isToday = isToday,
-                            isAllDay = allDay,
-                            startMs = begin
-                        )
+                    val item = CalendarEventItem(
+                        id = eventId * 31L + begin,
+                        title = title,
+                        timeLabel = label,
+                        isToday = isToday,
+                        isAllDay = allDay,
+                        startMs = begin,
+                        endMs = end
                     )
+                    if (touchesToday) todays.add(item)
+                    if (!over && list.size < 20) list.add(item)
                 }
             }
         } catch (e: Exception) {
@@ -520,6 +529,7 @@ object CalendarHub {
         }
 
         _events.value = list
+        _todayEvents.value = todays
         _eventDays.value = days
     }
 

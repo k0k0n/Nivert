@@ -458,9 +458,8 @@ internal fun StartScreenHapticOverlay(
                                                 onUpdateState(updated)
                                             }
                                         } else null,
-                                        onResize = {
-                                            onUpdateState(TileGridEngine.cycleWidgetSizeOnHome(state, item.id))
-                                        },
+                                        // Uchwyty do rozciągania widżetu są w trybie edycji.
+                                        onResize = onEnterEditMode,
                                         onDangerAction = {
                                             item.appWidgetId?.let { awId ->
                                                 NativeWidgetHostManager.deleteWidgetId(context, awId)

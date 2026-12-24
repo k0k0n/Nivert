@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -26,8 +28,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -130,5 +134,19 @@ fun MarqueeText(
                 }
                 .then(scrolling)
         )
+    }
+}
+
+/** Cyfry w jednym wierszu: wielkości [most], a w węższej karcie mniejsze, żeby żadna nie została ucięta. */
+@Composable
+internal fun FittingDigits(text: String, most: TextUnit, weight: FontWeight, color: Color = LiquidColors.Ink) {
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = most, fontWeight = weight)
+    // Szerokość liczona z samych zer, więc wielkość nie skacze co sekundę.
+    val model = text.map { if (it.isDigit()) '0' else it }.joinToString("")
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val wide = remember(model, style, LocalDensity.current) { measurer.measure(model, style, maxLines = 1).size.width }
+        val fit = (constraints.maxWidth * 0.98f / wide.coerceAtLeast(1)).coerceAtMost(1f)
+        Text(text = text, color = color, fontSize = most * fit, fontWeight = weight, maxLines = 1, softWrap = false)
     }
 }

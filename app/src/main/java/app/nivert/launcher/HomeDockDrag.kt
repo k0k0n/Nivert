@@ -38,9 +38,9 @@ internal data class DockTarget(val index: Int, val action: Action) {
 internal data class HomeCell(val page: Int, val col: Int, val row: Int)
 
 /** Położenie miejsc w docku, w pikselach od jego lewej krawędzi. Musi odpowiadać układowi [GlassDock]. */
-internal class DockGeometry(width: Float, val slotCount: Int, slotWidth: Float, spacing: Float) {
-    private val cell = if (slotCount >= TileGridEngine.DOCK_SLOTS) {
-        (width - spacing * (slotCount - 1)) / slotCount
+internal class DockGeometry(width: Float, val slotCount: Int, slotWidth: Float, spacing: Float, private val mostSlots: Int = 4, sidePad: Float = 0f) {
+    private val cell = if (slotCount >= mostSlots) {
+        (width - sidePad * 2f - spacing * (slotCount - 1)) / slotCount
     } else {
         slotWidth
     }
@@ -51,7 +51,7 @@ internal class DockGeometry(width: Float, val slotCount: Int, slotWidth: Float, 
     fun nearest(x: Float): Int = ((x - first) / step).roundToInt()
 
     fun targetForHomeItem(x: Float, slots: List<String>, isApp: Boolean): DockTarget {
-        val full = slots.size >= TileGridEngine.DOCK_SLOTS
+        val full = slots.size >= mostSlots
         val index = nearest(x).coerceIn(0, if (full) slots.lastIndex else slots.size)
         val overFolder = slots.getOrNull(index)?.isDockFolderSlot() == true && abs(x - center(index)) < cell * 0.28f
         return DockTarget(
@@ -121,6 +121,8 @@ internal class HomeDockDrag {
     var dockCoordinates: LayoutCoordinates? = null
     var dockSlots: List<String> = emptyList()
     var slotCount = 0
+    var mostSlots = 4
+    var sidePad = 0f
     var slotWidth = 0f
     var spacing = 0f
     var margin = 0f
@@ -165,7 +167,7 @@ internal class HomeDockDrag {
     fun geometry(): DockGeometry? {
         val dock = dockCoordinates?.takeIf { it.isAttached } ?: return null
         if (slotCount <= 0) return null
-        return DockGeometry(dock.size.width.toFloat(), slotCount, slotWidth, spacing)
+        return DockGeometry(dock.size.width.toFloat(), slotCount, slotWidth, spacing, mostSlots, sidePad)
     }
 
     fun startHome(page: Int, fitsDock: Boolean) {

@@ -45,6 +45,7 @@ internal data class HomeMetrics(
     val bottomPadding: Dp,
     val iconSize: Dp,
     val dockSlotWidth: Dp,
+    val dockOverhang: Dp,
     val dockHeight: Dp,
     val navigationBar: Dp
 )
@@ -63,7 +64,10 @@ internal fun homeMetrics(
     val iconScaleClamped = settings.iconScale.coerceIn(0.80f, 1.20f)
     val gridAreaWidthDp = (maxWidth - homeHorizontalPad * 2).coerceAtLeast(1.dp)
     val homeCellWDp = ((gridAreaWidthDp - homeGridSpacing * (gridColsCount - 1)) / gridColsCount).coerceAtLeast(1.dp)
-    val dockSlotWDp = ((gridAreaWidthDp - homeGridSpacing * 3) / 4).coerceAtLeast(1.dp)
+    val dockSlots = TileGridEngine.dockSlots(settings)
+    val dockSlotWDp = ((gridAreaWidthDp - homeGridSpacing * (dockSlots - 1)) / dockSlots).coerceAtLeast(1.dp)
+    // Przy pięciu kolumnach pole jest wąskie, więc zamiast zmniejszać ikony dock odrobinę wystaje poza siatkę.
+    val dockIconLimit = if (dockSlots > 4) 0.94f else 0.82f
 
     val maxDockVPadDp = (11.5f * iconScaleClamped).coerceIn(8.5f, 13f).dp
     val searchBarSpaceDp = if (hasSearchBar) {
@@ -75,7 +79,7 @@ internal fun homeMetrics(
     val estCellHDp = ((estGridHDp - homeGridSpacing * (TileGridEngine.GRID_ROWS - 1)) / TileGridEngine.GRID_ROWS).coerceAtLeast(1.dp)
     val estIconSizeDp = minOf(
         computeHomeIconSizeDp(homeCellWDp, estCellHDp, settings),
-        dockSlotWDp * 0.82f
+        dockSlotWDp * dockIconLimit
     )
     val estDockHPadDp = ((dockSlotWDp - estIconSizeDp) / 2f).coerceAtLeast(7.dp)
     val estDockVPadDp = minOf(estDockHPadDp, maxDockVPadDp).coerceAtLeast(7.dp)
@@ -92,9 +96,10 @@ internal fun homeMetrics(
     val exactCellHDp = ((exactGridHDp - homeGridSpacing * (TileGridEngine.GRID_ROWS - 1)) / TileGridEngine.GRID_ROWS).coerceAtLeast(1.dp)
     val unifiedIconSizeDp = minOf(
         computeHomeIconSizeDp(homeCellWDp, exactCellHDp, settings),
-        dockSlotWDp * 0.82f
+        dockSlotWDp * dockIconLimit
     )
-    val dockHPadDp = ((dockSlotWDp - unifiedIconSizeDp) / 2f).coerceAtLeast(7.dp)
+    val dockSideDp = (dockSlotWDp - unifiedIconSizeDp) / 2f
+    val dockHPadDp = dockSideDp.coerceAtLeast(7.dp)
     val dockVPadDp = minOf(dockHPadDp, maxDockVPadDp).coerceAtLeast(7.dp)
     val dockHeightDp = unifiedIconSizeDp + dockVPadDp * 2
 
@@ -103,6 +108,7 @@ internal fun homeMetrics(
         bottomPadding = homeBottomPadDp,
         iconSize = unifiedIconSizeDp,
         dockSlotWidth = dockSlotWDp,
+        dockOverhang = if (dockSlots > 4) (dockVPadDp - dockSideDp).coerceIn(0.dp, 8.dp) else 0.dp,
         dockHeight = dockHeightDp,
         navigationBar = navBarBottomDp
     )
@@ -622,6 +628,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 onResizeWidget = { id ->
                     updateState(TileGridEngine.cycleWidgetSizeOnHome(state, id))
                 },
+                onStretchWidget = { id, cells -> updateState(WidgetSizes.resize(state, id, cells)) },
                 onRemoveAppFromHome = { pkg ->
                     val updated = TileGridEngine.removeAppFromHome(state, pkg, appsByPackage)
                     updateState(updated)
@@ -741,6 +748,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             iconSize = metrics.iconSize,
             dockHeight = metrics.dockHeight,
             slotWidth = metrics.dockSlotWidth,
+            overhang = metrics.dockOverhang,
             swipeUpPackages = swipeUpPackages,
             onLaunchApp = { launchTrackedApp(it) },
             onOpenDockFolder = { fid ->

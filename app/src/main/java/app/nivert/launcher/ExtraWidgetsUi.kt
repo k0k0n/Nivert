@@ -36,6 +36,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.format.DateTimeFormatter
@@ -247,8 +250,7 @@ internal fun MusicWideWidget(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
+                .coverBeside(MUSIC_BUTTONS_WIDE)
                 .clip(RoundedCornerShape(18.dp))
                 .background(LiquidColors.ink(alpha = 0.14f))
                 .border(1.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(18.dp))
@@ -321,6 +323,16 @@ internal fun MusicWideWidget(
             }
         }
     }
+}
+
+/** Trzy przyciski z odstępami. Tyle miejsca musi zostać obok okładki, także na węższej siatce. */
+private val MUSIC_BUTTONS_WIDE = 122.dp
+
+/** Okładka na całą wysokość karty, chyba że obok zabrakłoby [room] razem z odstępem. */
+internal fun Modifier.coverBeside(room: Dp): Modifier = layout { measurable, constraints ->
+    val side = minOf(constraints.maxHeight, constraints.maxWidth - (room + 14.dp).roundToPx()).coerceAtLeast(0)
+    val cover = measurable.measure(Constraints.fixed(side, side))
+    layout(side, side) { cover.place(0, 0) }
 }
 
 /** Czas utworu, a podczas przewijania miejsce pod palcem. */
@@ -608,8 +620,9 @@ fun NotesChecklistWidget(
     onOpenEditor: () -> Unit
 ) {
     val pendingCount = checklist.count { !it.isDone }
-    // Przy więcej niż 3 pozycjach trzecią linię zajmuje „+N więcej”, żeby nic nie znikało bez śladu.
-    val maxVisible = if (checklist.size > 3) 2 else 3
+    // Gdy pozycji jest więcej, niż się mieści, ostatnią linię zajmuje „+N więcej”, żeby nic nie znikało bez śladu.
+    val fits = (3 * LocalWidgetRoom.current).toInt()
+    val maxVisible = if (checklist.size > fits) fits - 1 else fits
     val hiddenCount = (checklist.size - maxVisible).coerceAtLeast(0)
     // Cały nagłówek i wolne miejsce pod listą otwierają edytor — wcześniej działał tylko ＋ 22 dp,
     // a reszta widżetu połykała dotyk (kontener ma pusty onClick).
@@ -827,7 +840,7 @@ fun CalendarEventsWideWidget(
                     .weight(1f)
                     .padding(top = 6.dp)
             ) {
-                events.take(3).forEach { ev ->
+                events.take((3 * LocalWidgetRoom.current).toInt()).forEach { ev ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

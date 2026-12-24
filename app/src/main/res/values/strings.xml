@@ -909,6 +909,19 @@
     <string name="currency_data">Currency rates: Rates By Exchange Rate API (exchangerate-api.com), in Poland NBP.</string>
     <string name="until_time">until %1$s</string>
     <string name="no_compass">No compass</string>
+    <string name="day_arc">Day arc</string>
+    <string name="wide_4_2_day_arc">Wide 4×2 • sun, events and weather</string>
+    <string name="in_time">in %1$s</string>
+    <string name="nothing_left_today">Nothing left today</string>
+    <string name="nothing_planned">Nothing planned</string>
+    <string name="day_arc_spoken">Day arc, now %1$s</string>
+    <string name="change_width">Change width</string>
+    <string name="change_height">Change height</string>
+    <string name="no_room_to_stretch">No room left on this page</string>
+    <plurals name="tasks_left">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
     <plurals name="apps">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>

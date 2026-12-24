@@ -147,11 +147,12 @@ object TileStorage {
         val dock = dockPreferred
             .filter { pkg -> installedApps.any { it.packageName == pkg } }
             .toMutableList()
-        if (dock.size < 4) {
+        val dockSlots = TileGridEngine.dockSlots(settings)
+        if (dock.size < dockSlots) {
             installedApps
                 .map { it.packageName }
                 .filterNot { it in dock }
-                .take(4 - dock.size)
+                .take(dockSlots - dock.size)
                 .forEach { dock.add(it) }
         }
 
@@ -186,7 +187,7 @@ object TileStorage {
                 HomeItem(UUID.randomUUID().toString(), page = 0, col = 2, row = 2, widgetType = WidgetType.BATTERY_SMALL),
                 HomeItem(UUID.randomUUID().toString(), page = 1, col = 0, row = 0, widgetType = WidgetType.NOTIFICATIONS_WIDE)
             ),
-            dockPackages = dock.take(4),
+            dockPackages = dock.take(dockSlots),
             pageCount = 2,
             settings = settings
         )

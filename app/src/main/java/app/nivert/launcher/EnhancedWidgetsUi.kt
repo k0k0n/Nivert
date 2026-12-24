@@ -385,55 +385,58 @@ fun CalendarMonthLargeWidget(
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            MonthGrid.names(weekStart).forEach { wd ->
-                Text(
-                    text = wd,
-                    color = LiquidColors.ink(alpha = 0.78f),
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
+        // Dni tygodnia trzymają się liczb, gdy ktoś rozciągnie kartę w górę.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                MonthGrid.names(weekStart).forEach { wd ->
+                    Text(
+                        text = wd,
+                        color = LiquidColors.ink(alpha = 0.78f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-        }
 
-        val totalCells = ((firstDowOffset + daysInMonth + 6) / 7) * 7
-        val rowsCount = (totalCells / 7).coerceIn(4, 6)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
-            for (r in 0 until rowsCount) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (c in 0 until 7) {
-                        val dayNum = r * 7 + c - firstDowOffset + 1
-                        val inMonth = dayNum in 1..daysInMonth
-                        val isToday = inMonth && dayNum == today.dayOfMonth
-                        val hasEv = inMonth && ym.atDay(dayNum) in eventDays
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isToday) LiquidColors.Accent else Color.Transparent)
+            val totalCells = ((firstDowOffset + daysInMonth + 6) / 7) * 7
+            val rowsCount = (totalCells / 7).coerceIn(4, 6)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+                for (r in 0 until rowsCount) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (c in 0 until 7) {
+                            val dayNum = r * 7 + c - firstDowOffset + 1
+                            val inMonth = dayNum in 1..daysInMonth
+                            val isToday = inMonth && dayNum == today.dayOfMonth
+                            val hasEv = inMonth && ym.atDay(dayNum) in eventDays
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                if (inMonth) {
-                                    Text(
-                                        text = dayNum.toString(),
-                                        color = if (isToday) LiquidColors.OnAccent else LiquidColors.ink(alpha = 0.90f),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
-                                    )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isToday) LiquidColors.Accent else Color.Transparent)
+                                ) {
+                                    if (inMonth) {
+                                        Text(
+                                            text = dayNum.toString(),
+                                            color = if (isToday) LiquidColors.OnAccent else LiquidColors.ink(alpha = 0.90f),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .size(3.5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (hasEv) Color(0xFFFFB86B) else Color.Transparent)
+                                )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(3.5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (hasEv) Color(0xFFFFB86B) else Color.Transparent)
-                            )
                         }
                     }
                 }
@@ -502,13 +505,7 @@ fun TimerWideWidget(
                 .fillMaxHeight()
                 .then(if (isEditMode) Modifier else Modifier.silentClick { TimerHub.toggleStartPause(context) })
         ) {
-            Text(
-                text = timeFormatted,
-                color = LiquidColors.Ink,
-                fontSize = if (timeFormatted.length > 5) 36.sp else 54.sp,
-                fontWeight = FontWeight.Light,
-                maxLines = 1
-            )
+            FittingDigits(timeFormatted, most = 54.sp, weight = FontWeight.Light)
             // Start i pauza są na przycisku obok, więc tutaj stoi tylko to, czego tam nie widać.
             val label = when {
                 timer.isFinished -> str(R.string.done_2)

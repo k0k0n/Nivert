@@ -228,8 +228,9 @@ private fun DrawScope.flatWater(path: Path, level: Float, motion: WaterMotion, c
 
 /** Woda w jednej karcie. */
 @Stable
-internal class CardWater(val motion: WaterMotion, val corner: Float, private val place: () -> Float, private val dry: Boolean) {
-    fun level(high: Float): Float = Waves.level(place(), high, dry)
+internal class CardWater(val motion: WaterMotion, val corner: Float, private val levelAt: (high: Float) -> Float) {
+    /** Tafla w dp od góry karty o wysokości [high]. */
+    fun level(high: Float): Float = levelAt(high)
 
     /** Miejsce na tafli przy prawym brzegu karty o wymiarach w dp. */
     fun shore(wide: Float, high: Float): Offset {
@@ -247,18 +248,30 @@ internal class CardWater(val motion: WaterMotion, val corner: Float, private val
 internal fun rememberCardWater(corner: Dp, flow: Float, active: Boolean, dry: Boolean = false, held: Boolean = false, place: () -> Float): CardWater {
     val motion = rememberWaterMotion(place, flow, held, active)
     val latest by rememberUpdatedState(place)
-    return remember(motion, corner, dry) { CardWater(motion, corner.value, { latest() }, dry) }
+    return remember(motion, corner, dry) { CardWater(motion, corner.value) { Waves.level(latest(), it, dry) } }
+}
+
+/** Woda o poziomie, który sam się nie zmienia. Porusza ją [touch]: miejsce czegoś, co po niej płynie. */
+@Composable
+internal fun rememberStillWater(corner: Dp, active: Boolean, held: Boolean, touch: () -> Float, levelAt: (high: Float) -> Float): CardWater {
+    val motion = rememberWaterMotion(touch, flow = 0f, held, active)
+    val latest by rememberUpdatedState(levelAt)
+    return remember(motion, corner) { CardWater(motion, corner.value) { latest(it) } }
 }
 
 /** Poziom dochodzi spokojnie do miejsca, które samo się w tym czasie przesuwa. */
 internal suspend fun glideTo(from: Float, goal: () -> Float, set: (Float) -> Unit) =
     animate(0f, 1f, animationSpec = tween(900)) { p, _ -> set(from + (goal() - from) * p) }
 
-/** Woda pod napisami karty. [over] rysuje coś jeszcze na tafli. */
+/**
+ * Woda pod napisami karty. [over] rysuje coś jeszcze na tafli.
+ * [night] i [dark] przechodzą w inny kolor bez składania karty od nowa: 0 to [color], 1 to [night].
+ */
 @Composable
-internal fun Modifier.cardWater(water: CardWater, color: Color, over: DrawScope.() -> Unit = {}): Modifier {
+internal fun Modifier.cardWater(water: CardWater, color: Color, night: Color = color, dark: () -> Float = { 0f }, over: DrawScope.() -> Unit = {}): Modifier {
     val darkInk = ActiveTheme.isLight
-    val tint = remember(color, darkInk) { Waves.tint(color, darkInk) }
+    val day = remember(color, darkInk) { Waves.tint(color, darkInk) }
+    val late = remember(night, darkInk) { Waves.tint(night, darkInk) }
     val pen = if (ActiveTheme.isFlat) null else rememberWaterPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo)
     val path = remember { Path() }
     val place = remember { CardOnScreen() }
@@ -267,6 +280,7 @@ internal fun Modifier.cardWater(water: CardWater, color: Color, over: DrawScope.
         .drawBehind {
             val level = water.level(size.height / density)
             val at = place.read()
+            val tint = if (night == color) day else lerp(day, late, dark())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pen != null && at != null) {
                 pen.draw(this, water.corner * density, at.origin, at.screen, CARD_ZOOM, level, water.motion, tint, darkInk)
             } else {

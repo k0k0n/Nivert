@@ -34,7 +34,7 @@ internal fun timerColor(timer: TimerState): Color = when {
     else -> ActiveTheme.tonal?.primary ?: WATER_BLUE
 }
 
-private val WATER_BLUE = Color(0xFF35AEFF)
+internal val WATER_BLUE = Color(0xFF35AEFF)
 
 /** Spokojniej niż muzyka, bo minutnik bywa na ekranie długo. */
 private const val TIMER_FLOW = 0.42f

@@ -242,6 +242,7 @@ private fun PageThumbnailCard(
                                         else -> when (item.primaryWidget) {
                                             WidgetType.CLOCK_WIDE, WidgetType.CLOCK_ANALOG_SMALL -> str(R.string.clock)
                                             WidgetType.AT_A_GLANCE_SLIM -> str(R.string.bar)
+                                            WidgetType.DAY_ARC_WIDE -> str(R.string.day_arc)
                                             WidgetType.WEATHER_SMALL, WidgetType.WEATHER_WIDE, WidgetType.WEATHER_LARGE -> str(R.string.weather)
                                             WidgetType.MUSIC_SMALL, WidgetType.MUSIC_WIDE -> str(R.string.music)
                                             WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> str(R.string.photos)

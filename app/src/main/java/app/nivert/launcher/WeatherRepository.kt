@@ -70,7 +70,11 @@ data class WeatherData(
     val isDay: Boolean = true,
     /** Wszystkie godziny pobranych dni. */
     val hours: List<HourPoint> = emptyList(),
-    val nowHour: Int = 0
+    val nowHour: Int = 0,
+    val sun: SunTimes? = null,
+    /** Dzień, od którego liczą się [hours], i strefa miasta. */
+    val firstDay: LocalDate? = null,
+    val offsetS: Int? = null
 ) {
     /** Dzisiaj to najbliższa doba od tej godziny, a kolejne dni od północy do północy. */
     fun hoursOf(day: Int): List<HourPoint> =
@@ -361,7 +365,10 @@ object WeatherHub {
                 feelsC = current.optDouble("apparent_temperature", tempC),
                 isDay = current.optInt("is_day", 1) == 1,
                 hours = hours,
-                nowHour = nowHourPrefix.takeLast(2).toIntOrNull() ?: 0
+                nowHour = nowHourPrefix.takeLast(2).toIntOrNull() ?: 0,
+                sun = sunTimes(sunriseArr?.optString(0), sunsetArr?.optString(0)),
+                firstDay = dates.firstOrNull()?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                offsetS = if (root.has("utc_offset_seconds")) root.optInt("utc_offset_seconds") else null
             )
         } catch (_: Exception) {
             null

@@ -55,6 +55,8 @@ internal fun GlassDock(
     iconSize: Dp,
     dockHeight: Dp,
     slotWidth: Dp,
+    /** O ile dock wystaje poza siatkę z każdej strony, gdy ikony są prawie tak szerokie jak kolumny. */
+    overhang: Dp,
     swipeUpPackages: Set<String> = emptySet(),
     onLaunchApp: (String) -> Unit,
     onOpenDockFolder: (String) -> Unit = {},
@@ -88,14 +90,17 @@ internal fun GlassDock(
     val backdrop = rememberWidgetBackdropColor(settings, glassPalette)
     val dockRim = remember(glass, glassPalette) { glassPalette.cardRimBrush(glass) }
     // Gdy z pulpitu jedzie ikona, dock pokazuje wolne miejsce także poza trybem edycji.
-    val showAddSlot = (isEditMode || dockDrag.homeDragging) && dockPackages.size < TileGridEngine.DOCK_SLOTS
+    val mostSlots = TileGridEngine.dockSlots(settings)
+    val showAddSlot = (isEditMode || dockDrag.homeDragging) && dockPackages.size < mostSlots
     val totalSlots = dockPackages.size + if (showAddSlot) 1 else 0
 
     val density = LocalDensity.current
     SideEffect {
         dockDrag.dockSlots = dockPackages
         dockDrag.slotCount = totalSlots
+        dockDrag.mostSlots = mostSlots
         with(density) {
+            dockDrag.sidePad = overhang.toPx()
             dockDrag.slotWidth = slotWidth.toPx()
             dockDrag.spacing = 10.dp.toPx()
             dockDrag.margin = 12.dp.toPx()
@@ -112,7 +117,7 @@ internal fun GlassDock(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp - overhang)
             .height(dockHeight)
             .onGloballyPositioned { dockDrag.dockCoordinates = it }
     ) {
@@ -144,6 +149,7 @@ internal fun GlassDock(
                     iconCorner = iconInnerCorner
                 )
             )
+            .padding(horizontal = overhang)
     ) {
         dockPackages.forEachIndexed { index, slot -> key(slot) {
             val dockFolderId = slot.dockFolderIdOrNull()
@@ -251,7 +257,7 @@ internal fun GlassDock(
 
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = (if (totalSlots >= TileGridEngine.DOCK_SLOTS) Modifier.weight(1f) else Modifier.width(slotWidth))
+                modifier = (if (totalSlots >= mostSlots) Modifier.weight(1f) else Modifier.width(slotWidth))
                     .zIndex(if (isDragged) 1f else 0f)
                     .iconDrag(
                         key = slot,
@@ -353,7 +359,7 @@ internal fun GlassDock(
         if (showAddSlot) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = if (totalSlots >= TileGridEngine.DOCK_SLOTS) Modifier.weight(1f) else Modifier.width(slotWidth)
+                modifier = if (totalSlots >= mostSlots) Modifier.weight(1f) else Modifier.width(slotWidth)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,

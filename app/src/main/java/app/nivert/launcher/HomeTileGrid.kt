@@ -1,22 +1,24 @@
 package app.nivert.launcher
 
+import android.widget.Toast
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onLongClick
@@ -39,11 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 internal fun computeHomeIconSizeDp(
     cellWidthDp: Dp,
@@ -76,6 +81,8 @@ internal data class HomeGridActions(
     val onEdgeCross: (String, Int) -> Unit,
     val onRemoveWidget: (String) -> Unit,
     val onResizeWidget: (String) -> Unit,
+    /** Karta rozciągnięta palcem na inne pola. */
+    val onStretchWidget: (String, CellBox) -> Unit = { _, _ -> },
     val onRemoveAppFromHome: (String) -> Unit,
     val onEditItemTap: (HomeItem) -> Unit,
     val onItemSwipeUp: (HomeItem) -> Unit = {},
@@ -123,10 +130,15 @@ internal fun HomePageGrid(
     var draggingItemId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
 
+    val stretch = remember { WidgetStretch() }
+    val haptics = rememberLiquidHaptics()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     LaunchedEffect(isEditMode) {
         if (!isEditMode) {
             draggingItemId = null
             dragOffset = Offset.Zero
+            stretch.clear()
         }
     }
 
@@ -281,10 +293,17 @@ internal fun HomePageGrid(
             )
         }
 
+        // Rozciągana karta ma już nowe pola, a sąsiedzi czekają na puszczenie palca na swoich miejscach.
+        val planned = stretch.page
+        val shownItems = if (planned == null) pageItems else pageItems.map { item ->
+            if (item.id == stretch.id) planned.find { it.id == item.id } ?: item else item
+        }
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
-                pageItems.forEach { item ->
+                shownItems.forEach { item ->
+                    val isPushed = stretch.isHeld && planned != null && item.id != stretch.id &&
+                        planned.any { it.id == item.id && (it.col != item.col || it.row != item.row) }
                     val isDragging = item.id == draggingItemId
                     val isMergeTarget = item.id == mergeTargetId
                     key(item.id) {
@@ -361,6 +380,19 @@ internal fun HomePageGrid(
                             },
                             onRemoveWidget = { onRemoveWidget(item.id) },
                             onResizeWidget = { onResizeWidget(item.id) },
+                            gridCols = cols,
+                            isPushed = isPushed,
+                            isStretched = stretch.isHeld && stretch.id == item.id,
+                            onStretchStart = { edge ->
+                                haptics.tap()
+                                stretch.start(item, edge, cols)
+                            },
+                            onStretch = { by -> if (stretch.move(by, pageItems, cols, stepX, stepY)) haptics.tick() },
+                            onStretchEnd = {
+                                stretch.cells?.takeIf { it != pageItems.find { it.id == item.id }?.cells(cols) }?.let { actions.onStretchWidget(item.id, it) }
+                                if (stretch.isCramped) LiquidToast.show(context, str(R.string.no_room_to_stretch), Toast.LENGTH_SHORT)
+                                stretch.settle(scope)
+                            },
                             onRemoveAppFromHome = { item.packageName?.let { onRemoveAppFromHome(it) } },
                             onEditTap = { onEditItemTap(item) },
                             onSwipeUp = if (
@@ -377,25 +409,29 @@ internal fun HomePageGrid(
                 }
             }
         ) { measurables, constraints ->
-            val placeables = measurables.mapIndexed { index, measurable ->
-                val item = pageItems[index]
+            val boxes = shownItems.map { item ->
                 val effColSpan = minOf(item.colSpan, cols)
-                val w = cellW * effColSpan + spacingPx * (effColSpan - 1)
-                val h = cellH * item.rowSpan + spacingPx * (item.rowSpan - 1)
-                measurable.measure(Constraints.fixed(w, h))
+                val x = item.col * (cellW + spacingPx)
+                val y = item.row * (cellH + spacingPx)
+                val box = IntRect(
+                    IntOffset(x, y),
+                    IntSize(cellW * effColSpan + spacingPx * (effColSpan - 1), cellH * item.rowSpan + spacingPx * (item.rowSpan - 1))
+                )
+                if (item.id == stretch.id) stretch.over.on(box) else box
+            }
+            val placeables = measurables.mapIndexed { index, measurable ->
+                measurable.measure(Constraints.fixed(boxes[index].width, boxes[index].height))
             }
 
             layout(constraints.maxWidth, constraints.maxHeight) {
                 placeables.forEachIndexed { index, placeable ->
-                    val item = pageItems[index]
-                    val x = item.col * (cellW + spacingPx)
-                    val y = item.row * (cellH + spacingPx)
+                    val item = shownItems[index]
                     val z = when {
-                        item.id == draggingItemId -> 10f
+                        item.id == draggingItemId || item.id == stretch.id -> 10f
                         item.id == mergeTargetId -> 5f
                         else -> 0f
                     }
-                    placeable.placeRelative(x, y, zIndex = z)
+                    placeable.placeRelative(boxes[index].left, boxes[index].top, zIndex = z)
                 }
             }
         }
@@ -459,6 +495,13 @@ private fun GridItemSlot(
     onDragEnd: () -> Unit,
     onRemoveWidget: () -> Unit,
     onResizeWidget: () -> Unit,
+    gridCols: Int,
+    /** Ustąpi miejsca rozciąganej karcie, gdy palec puści. */
+    isPushed: Boolean,
+    isStretched: Boolean,
+    onStretchStart: (StretchEdge) -> Unit,
+    onStretch: (Offset) -> Unit,
+    onStretchEnd: () -> Unit,
     onRemoveAppFromHome: () -> Unit,
     onEditTap: () -> Unit,
     onSwipeUp: (() -> Unit)? = null,
@@ -475,7 +518,7 @@ private fun GridItemSlot(
     // Widżet ze szkłem w edycji stoi: kołysanie kazałoby rysować załamaną tapetę w każdej klatce.
     val still = item.isWidget && LocalWallpaperRims.current != null
     // Kąt i skalę czyta dopiero warstwa. Odczyt tutaj składałby całe pole od nowa w każdej klatce.
-    val jiggleAngle: State<Float>? = if (isEditMode && !isDragging && !isMergeTarget && !still) {
+    val jiggleAngle: State<Float>? = if (isEditMode && !isDragging && !isMergeTarget && !isStretched && !still) {
         val infiniteTransition = rememberInfiniteTransition(label = "jiggle")
         val amplitude = if (item.isWidget) 0.7f else 1.8f
         val duration = 125 + (item.id.hashCode().absoluteValue % 35)
@@ -513,6 +556,7 @@ private fun GridItemSlot(
         label = "dragScale"
     )
 
+    val pushedAlpha by animateFloatAsState(if (isPushed) 0.35f else 1f, tween(160), label = "pushed")
     val slotAnchorBounds = rememberLayoutAnchor()
     // Odczyt położenia i skali przy rysowaniu szkła: ma jechać za palcem w tej samej klatce co widżet.
     val latestOffset by rememberUpdatedState(dragOffset)
@@ -621,13 +665,15 @@ private fun GridItemSlot(
                         scaleX = scale
                         scaleY = scale
                         rotationZ = jiggleAngle?.value ?: 0f
+                        alpha = pushedAlpha
                         // Ikona wjeżdżająca pod kosz albo nad dock załamuje się na jego krawędzi.
                         renderEffect = if (isDragging && lensOn && !item.isWidget) {
                             dragGlass(dockDrag, slotAnchorBounds.toRoot(Offset.Zero), dragOffset, scale)
                         } else null
                     }
             ) {
-                CompositionLocalProvider(LocalRimLift provides lift) { when {
+                val contentScale by animateFloatAsState(item.contentScale(gridCols), tween(180), label = "widgetScale")
+                CompositionLocalProvider(LocalRimLift provides lift, LocalWidgetScale provides contentScale, LocalWidgetRoom provides item.contentRoom(gridCols)) { when {
                     item.isNativeWidget && item.appWidgetId != null -> {
                         NativeAppWidgetCard(
                             appWidgetId = item.appWidgetId,
@@ -757,22 +803,31 @@ private fun GridItemSlot(
             }
         }
 
-        if (isEditMode && !isDragging && item.isWidget && TileGridEngine.canCycleHomeWidgetSize(item)) {
+        if (isEditMode && !isDragging && item.isWidget) {
+            for (edge in stretchEdges(item.cells(gridCols), gridCols)) {
+                StretchGrip(edge, item.id, isStretched, onStretchStart, onStretch, onStretchEnd)
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    .stretchDrag(
+                        key = item.id,
+                        onStart = { onStretchStart(StretchEdge.CORNER) },
+                        onDelta = onStretch,
+                        onEnd = onStretchEnd,
+                        onTap = { if (TileGridEngine.canCycleHomeWidgetSize(item)) onResizeWidget() }
+                    )
                     .padding(6.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xFF1A202B).copy(alpha = 0.88f))
                     .border(1.dp, Color.White.copy(alpha = 0.68f), RoundedCornerShape(50))
-                    .clickable { onResizeWidget() }
                     .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 LiquidIcon(kind = LiquidIconKind.RESIZE, size = 11.dp, tint = Color.White, strokeWidthDp = 1.8.dp)
                 Text(
-                    text = "${item.colSpan}×${item.rowSpan}",
+                    text = "${minOf(item.colSpan, gridCols)}×${item.rowSpan}",
                     color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold

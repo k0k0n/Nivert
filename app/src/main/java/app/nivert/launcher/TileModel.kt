@@ -86,6 +86,7 @@ enum class WidgetType(
 ) {
     CLOCK_WIDE(R.string.clock_and_date, R.string.wide_4_2_time_and_date, 4, 2),
     CLOCK_ANALOG_SMALL(R.string.analog_clock, R.string.square_2_2_dial_with_hands, 2, 2),
+    DAY_ARC_WIDE(R.string.day_arc, R.string.wide_4_2_day_arc, 4, 2),
     PHOTO_SMALL(R.string.photos_small, R.string.square_2_2_album_and_frame, 2, 2),
     PHOTO_WIDE(R.string.photos_wide, R.string.wide_4_2_album_and_frame, 4, 2),
     PHOTO_LARGE(R.string.photos_large, R.string.large_4_4_full_photo_frame, 4, 4),

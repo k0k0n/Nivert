@@ -307,8 +307,7 @@ fun LocationCompassWideWidget(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
+                .coverBeside(128.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(LiquidColors.ink(alpha = 0.11f))
                 .border(0.9.dp, LiquidColors.inkLine(alpha = 0.34f), RoundedCornerShape(20.dp))

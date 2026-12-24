@@ -626,7 +626,13 @@ fun CurrencyWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = str(R.string.currency_rates), style = ProHeaderStyle)
+            Text(
+                text = str(R.string.currency_rates),
+                style = ProHeaderStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
             Text(text = rates.date?.let(CurrencyHub::dateLabel) ?: "Offline", style = ProAccentHeaderStyle)
         }
 
@@ -856,7 +862,14 @@ fun SystemMonitorWidget(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(text = "SYSTEM", style = ProHeaderStyle)
-            Text(text = snapshot.networkLabel, style = ProAccentHeaderStyle)
+            Text(
+                text = snapshot.networkLabel,
+                style = ProAccentHeaderStyle,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
         }
 
         if (!isWide) {

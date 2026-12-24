@@ -324,6 +324,9 @@ internal fun StartStage.KeepSystemBars(
                     // Reszta czeka na koniec powrotu: to odczyty z systemu i dysku, które zabierały pierwsze klatki.
                     delay(AFTER_RETURN_MS)
                     hasPostNotificationsAccess = OtaHub.canNotify(context)
+                    // Zgody można też nadać i cofnąć w ustawieniach Androida.
+                    hasCalendarAccess = CalendarHub.hasPermission(context)
+                    hasContactsAccess = ContactsRepository.hasPermission(context)
                     lastCrashReport = CrashLog.getLastCrash(context)
                     QuickControlsHub.refreshRingerMode(context)
                     QuickControlsHub.refreshRadios(context)

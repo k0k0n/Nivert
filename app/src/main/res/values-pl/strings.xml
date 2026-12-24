@@ -908,6 +908,21 @@
     <string name="currency_data">Kursy walut: NBP w Polsce, poza nią Rates By Exchange Rate API (exchangerate-api.com).</string>
     <string name="until_time">do %1$s</string>
     <string name="no_compass">Brak kompasu</string>
+    <string name="day_arc">Oś dnia</string>
+    <string name="wide_4_2_day_arc">Szeroki 4×2 • słońce, wydarzenia i pogoda</string>
+    <string name="in_time">za %1$s</string>
+    <string name="nothing_left_today">Dziś już nic w planie</string>
+    <string name="nothing_planned">Nic w planie</string>
+    <string name="day_arc_spoken">Oś dnia, teraz %1$s</string>
+    <string name="change_width">Zmień szerokość</string>
+    <string name="change_height">Zmień wysokość</string>
+    <string name="no_room_to_stretch">Brak miejsca na tej stronie</string>
+    <plurals name="tasks_left">
+        <item quantity="one">%1$d zadanie</item>
+        <item quantity="few">%1$d zadania</item>
+        <item quantity="many">%1$d zadań</item>
+        <item quantity="other">%1$d zadania</item>
+    </plurals>
     <plurals name="apps">
         <item quantity="one">%1$d aplikacja</item>
         <item quantity="few">%1$d aplikacje</item>
