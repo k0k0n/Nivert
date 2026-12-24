@@ -49,7 +49,7 @@ private val RIM_BEND = 42.dp
 internal val ICON_RIM = 10.dp
 
 /** Środek karty powiększa tapetę jak grube szkło, więc przy ruchu widać ją w całym widżecie, a nie tylko na brzegu. */
-private const val CARD_ZOOM = 1.24f
+internal const val CARD_ZOOM = 1.24f
 private const val RIM_RAINBOW = 0.05f
 /** Jak szybko załamanie rośnie ku krawędzi. Pasek nad listą jest niski, więc jego środek musi zostać spokojny. */
 private const val RIM_CURVE = 2.2f

@@ -408,6 +408,8 @@ fun LiquidDatePickerDialog(
     var selectedDate by remember { mutableStateOf(initialDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialDate)) }
     val today by TodayDateHub.currentDate.collectAsState()
+    val regionContext = LocalContext.current
+    val weekStart = remember { Region.firstDay(Region.locale(regionContext)) }
     val plLocale = remember { AppText.locale }
     val monthTitle = remember(displayedMonth) {
         displayedMonth.atDay(1)
@@ -495,7 +497,7 @@ fun LiquidDatePickerDialog(
 
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(str(R.string.mo), str(R.string.tu), str(R.string.we), str(R.string.th), str(R.string.fr), str(R.string.sa), str(R.string.su)).forEach { wd ->
+                MonthGrid.names(weekStart).forEach { wd ->
                     Text(
                         text = wd,
                         color = LiquidColors.ink(alpha = 0.62f),
@@ -508,7 +510,7 @@ fun LiquidDatePickerDialog(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-            val firstDowOffset = displayedMonth.atDay(1).dayOfWeek.value - 1
+            val firstDowOffset = MonthGrid.offset(displayedMonth, weekStart)
             val daysInMonth = displayedMonth.lengthOfMonth()
             val rowsCount = (((firstDowOffset + daysInMonth + 6) / 7)).coerceIn(4, 6)
 

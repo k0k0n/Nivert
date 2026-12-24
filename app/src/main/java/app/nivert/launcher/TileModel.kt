@@ -113,8 +113,8 @@ enum class WidgetType(
     STEPS_WIDE(R.string.step_counter_and_activity, R.string.wide_4_2_steps_km_kcal, 4, 2),
     HABITS_COUNTDOWN_SMALL(R.string.countdown_habits_2_2, R.string.square_2_2_countdown_to_a, 2, 2),
     HABITS_COUNTDOWN_WIDE(R.string.countdown_and_habits_2, R.string.wide_4_2_important_dates_and, 4, 2),
-    CURRENCY_SMALL(R.string.nbp_rates_small, R.string.square_2_2_live_eur_usd, 2, 2),
-    CURRENCY_WIDE(R.string.nbp_exchange_rates, R.string.wide_4_2_5_currencies_and, 4, 2),
+    CURRENCY_SMALL(R.string.currency_rates_small, R.string.square_2_2_live_eur_usd, 2, 2),
+    CURRENCY_WIDE(R.string.currency_exchange_rates, R.string.wide_4_2_5_currencies_and, 4, 2),
     QUICK_CONTACTS_WIDE(R.string.quick_contacts_2, R.string.wide_4_2_4_favourite_people, 4, 2),
     SYSTEM_MONITOR_SMALL(R.string.system_monitor_small, R.string.square_2_2_live_ram_and, 2, 2),
     SYSTEM_MONITOR_WIDE(R.string.system_monitor, R.string.wide_4_2_ram_storage_temp, 4, 2);

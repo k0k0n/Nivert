@@ -37,6 +37,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import android.hardware.GeomagneticField
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -118,7 +119,7 @@ fun ScreenTimeWideWidget(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = ScreenTimeHub.formatDuration(screenTime.totalMinutes),
+                    text = (if (screenTime.isSystemExact) "" else "~ ") + ScreenTimeHub.formatDuration(screenTime.totalMinutes),
                     style = TextStyle(
                         color = LiquidColors.Ink,
                         fontSize = 24.sp,
@@ -262,7 +263,13 @@ fun LocationCompassWideWidget(
     isLiveActive: Boolean = true
 ) {
     val context = LocalContext.current
-    val heading by rememberCompassHeadingState(enabled = !isEditMode && isLiveActive)
+    val magnetic by rememberCompassHeadingState(enabled = !isEditMode && isLiveActive)
+    // Igła pokazuje północ magnetyczną, a mapa prawdziwą. W Ameryce czy Australii różnią się nawet o kilkanaście stopni.
+    val declination = remember(locationData.lat, locationData.lon) {
+        GeomagneticField(locationData.lat.toFloat(), locationData.lon.toFloat(), 0f, System.currentTimeMillis()).declination
+    }
+    val hasCompass = !magnetic.isNaN()
+    val heading = if (hasCompass) (magnetic + declination + 360f) % 360f else 0f
     val cardinal = remember(heading) { LocationCompassHub.headingToCardinal(heading) }
 
     // Trzy fale po pokazaniu widżetu, potem spokój.
@@ -373,7 +380,7 @@ fun LocationCompassWideWidget(
                         tint = LiquidColors.Accent
                     )
                     Text(
-                        text = "$cardinal • ${heading.toInt()}°",
+                        text = if (hasCompass) "$cardinal • ${heading.toInt()}°" else str(R.string.no_compass),
                         color = LiquidColors.accentOr(Color(0xFF9BE4FF)),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,

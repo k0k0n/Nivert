@@ -156,6 +156,13 @@ internal fun StartStage.KeepDataFresh() {
         }
     }
 
+    val today by TodayDateHub.currentDate.collectAsState()
+    LaunchedEffect(today) {
+        if (!isLoading) CalendarHub.refreshEvents(context)
+    }
+
+    LaunchedEffect(Unit) { TimerHub.restore(context) }
+
     DisposableEffect(context) {
         StepCounterHub.start(context)
         onDispose {
@@ -318,6 +325,10 @@ internal fun StartStage.KeepSystemBars(
                     delay(AFTER_RETURN_MS)
                     hasPostNotificationsAccess = OtaHub.canNotify(context)
                     lastCrashReport = CrashLog.getLastCrash(context)
+                    QuickControlsHub.refreshRingerMode(context)
+                    QuickControlsHub.refreshRadios(context)
+                    CalendarHub.refreshEvents(context)
+                    WeatherHub.refreshIfNeeded(settings)
                     BluetoothBatteryHub.refresh(context)
                     SystemMonitorHub.refresh(context)
                     StepCounterHub.start(context)

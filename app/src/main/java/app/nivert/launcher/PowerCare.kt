@@ -44,6 +44,9 @@ internal object LiveTicks {
     /** Słupkom korektora wystarcza 15 klatek na sekundę zamiast pełnego odświeżania ekranu. */
     const val EQUALIZER_FRAME_MS = 66L
 
+    /** Pełna minuta to też granica minut każdej strefy, więc wystarczy zegar UTC. */
+    fun untilNextMinute(nowMs: Long): Long = 60_000L - nowMs.mod(60_000L)
+
     /** Ile czekać, aż licznik sekund pokaże następną wartość. */
     fun untilNextSecond(elapsedMs: Long): Long = 1000L - elapsedMs.coerceAtLeast(0L) % 1000L
 

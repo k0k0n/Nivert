@@ -4,6 +4,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import android.media.AudioManager
 import android.os.SystemClock
 import kotlinx.coroutines.delay
@@ -69,7 +70,9 @@ data class WidgetExtras(
     val onOpenHabitsEditor: () -> Unit = {},
     val onOpenQuickContactsEditor: () -> Unit = {},
     val onOpenSearchFromWidget: () -> Unit = {},
-    val onRefreshSystemMonitor: () -> Unit = {}
+    val onRefreshSystemMonitor: () -> Unit = {},
+    /** Dotknięty widżet pogody rośnie w kartę. [Rect] to jego miejsce na ekranie. */
+    val onOpenWeather: (Rect?) -> Unit = {}
 )
 
 object DesktopCalculatorState {
@@ -106,6 +109,8 @@ object DesktopCalculatorState {
                 }
                 if (token in ops && expression.isNotEmpty() && expression.last().toString() in ops) {
                     expression = expression.dropLast(1) + token
+                } else if (token == "." && '.' in expression.takeLastWhile { it.isDigit() || it == '.' }) {
+                    return // Druga kropka w tej samej liczbie psuła całe działanie.
                 } else {
                     expression += token
                 }
@@ -904,7 +909,7 @@ fun TimerSmallWidget(
         label = "timerRingSweep"
     )
     val displaySec = if (timer.mode == TimerMode.STOPWATCH) timer.elapsedSeconds else timer.remainingSeconds
-    val timeFormatted = String.format(Locale.US, "%02d:%02d", displaySec / 60, displaySec % 60)
+    val timeFormatted = TimerHub.clock(displaySec)
     val ringColor = when {
         timer.isFinished -> LiquidColors.Danger
         timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> LiquidColors.Success
@@ -972,15 +977,15 @@ fun TimerSmallWidget(
                 },
                 enabled = !isEditMode,
                 modifier = Modifier.weight(1.05f)
-            ) { TimerHub.cycleMode() }
+            ) { TimerHub.cycleMode(context) }
             if (timer.mode == TimerMode.TIMER) {
-                TimerMiniChip("+1m", !isEditMode, Modifier.weight(0.95f)) { TimerHub.addSeconds(60) }
+                TimerMiniChip("+1m", !isEditMode, Modifier.weight(0.95f)) { TimerHub.addSeconds(context, 60) }
             } else if (timer.mode == TimerMode.POMODORO) {
                 TimerMiniChip(if (timer.pomodoroIsBreak) "25m" else "5m", !isEditMode, Modifier.weight(0.95f)) {
-                    TimerHub.togglePomodoroPhase()
+                    TimerHub.togglePomodoroPhase(context)
                 }
             }
-            TimerMiniChip("↺", !isEditMode, Modifier.weight(0.70f)) { TimerHub.reset() }
+            TimerMiniChip("↺", !isEditMode, Modifier.weight(0.70f)) { TimerHub.reset(context) }
         }
     }
 }
@@ -1018,6 +1023,8 @@ fun ControlsSmallWidget(
     val context = LocalContext.current
     val isTorchOn by QuickControlsHub.isTorchOn.collectAsState()
     val ringerMode by QuickControlsHub.ringerMode.collectAsState()
+    val wifiOn by QuickControlsHub.wifiOn.collectAsState()
+    val bluetoothOn by QuickControlsHub.bluetoothOn.collectAsState()
 
     LaunchedEffect(Unit) {
         QuickControlsHub.init(context)
@@ -1065,7 +1072,7 @@ fun ControlsSmallWidget(
             QuickControlTile(
                 icon = LiquidIconKind.WIFI,
                 label = "Wi-Fi",
-                active = false,
+                active = wifiOn,
                 enabled = !isEditMode,
                 onClick = { QuickControlsHub.openInternetPanel(context) },
                 modifier = Modifier.weight(1f)
@@ -1073,7 +1080,7 @@ fun ControlsSmallWidget(
             QuickControlTile(
                 icon = LiquidIconKind.BLUETOOTH,
                 label = "BT",
-                active = false,
+                active = bluetoothOn,
                 enabled = !isEditMode,
                 onClick = { QuickControlsHub.openBluetoothSettings(context) },
                 modifier = Modifier.weight(1f)

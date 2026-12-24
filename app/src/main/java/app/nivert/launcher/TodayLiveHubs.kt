@@ -48,6 +48,60 @@ data class ScreenTimeData(
     val isSystemExact: Boolean = false
 )
 
+/** Ekran aplikacji pojawił się albo zniknął. */
+internal data class ScreenMove(val pkg: String, val screen: String, val atMs: Long, val shown: Boolean)
+
+internal data class ScreenSession(val pkg: String, val fromMs: Long, val toMs: Long)
+
+internal object ScreenSessions {
+    private const val HOUR_MS = 3_600_000L
+    private const val LONGEST_OPEN_MS = 2L * HOUR_MS
+
+    /**
+     * Ciągi używania aplikacji. Przejście między dwoma ekranami tej samej aplikacji kończy stary ekran
+     * dopiero po otwarciu nowego, dlatego aplikacja jest używana, dopóki został jej choć jeden ekran.
+     */
+    fun of(moves: List<ScreenMove>, dayStartMs: Long, nowMs: Long): List<ScreenSession> {
+        val screens = mutableMapOf<String, MutableSet<String>>()
+        val since = mutableMapOf<String, Long>()
+        val done = mutableListOf<ScreenSession>()
+        var anyShown = false
+        for (move in moves) {
+            val open = screens.getOrPut(move.pkg) { mutableSetOf() }
+            if (move.shown) {
+                anyShown = true
+                if (open.isEmpty()) since[move.pkg] = move.atMs
+                open += move.screen
+            } else if (open.remove(move.screen)) {
+                if (open.isEmpty()) done += ScreenSession(move.pkg, since.getValue(move.pkg), move.atMs)
+            } else if (!anyShown && done.isEmpty()) {
+                // Aplikacja otwarta jeszcze przed północą.
+                done += ScreenSession(move.pkg, dayStartMs, move.atMs)
+            }
+        }
+        for ((pkg, open) in screens) {
+            if (open.isEmpty()) continue
+            val from = since.getValue(pkg)
+            done += ScreenSession(pkg, from, minOf(nowMs, from + LONGEST_OPEN_MS))
+        }
+        return done.filter { it.toMs > it.fromMs }
+    }
+
+    fun byHour(sessions: List<ScreenSession>, dayStartMs: Long): LongArray {
+        val hours = LongArray(24)
+        for (session in sessions) {
+            var at = session.fromMs
+            while (at < session.toMs) {
+                val hour = ((at - dayStartMs) / HOUR_MS).toInt()
+                val next = minOf(session.toMs, dayStartMs + (hour + 1) * HOUR_MS)
+                hours[hour.coerceIn(0, 23)] += next - at
+                at = next
+            }
+        }
+        return hours
+    }
+}
+
 object ScreenTimeHub {
     private val _data = MutableStateFlow(ScreenTimeData())
     val data: StateFlow<ScreenTimeData> = _data.asStateFlow()
@@ -155,40 +209,21 @@ object ScreenTimeHub {
 
             val events = usm.queryEvents(startOfDayMs, nowMs) ?: return null
             val event = UsageEvents.Event()
-            val activeStarts = mutableMapOf<String, Long>()
-            val pkgDurationMs = mutableMapOf<String, Long>()
-            val hourlyMs = LongArray(24)
-            val selfPkg = context.packageName
+            val moves = mutableListOf<ScreenMove>()
 
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 val pkg = event.packageName ?: continue
-                if (pkg == selfPkg) continue
-                when (event.eventType) {
-                    UsageEvents.Event.ACTIVITY_RESUMED -> {
-                        activeStarts[pkg] = event.timeStamp
-                    }
-                    UsageEvents.Event.ACTIVITY_PAUSED,
-                    UsageEvents.Event.ACTIVITY_STOPPED -> {
-                        val start = activeStarts.remove(pkg) ?: continue
-                        val dur = (event.timeStamp - start).coerceIn(0L, 4L * 3600_000L)
-                        if (dur > 0L) {
-                            pkgDurationMs[pkg] = (pkgDurationMs[pkg] ?: 0L) + dur
-                            val hour = ((start - startOfDayMs) / 3600_000L).toInt().coerceIn(0, 23)
-                            hourlyMs[hour] += dur
-                        }
-                    }
+                val shown = when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED -> true
+                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> false
+                    else -> continue
                 }
+                moves += ScreenMove(pkg, event.className.orEmpty(), event.timeStamp, shown)
             }
-
-            activeStarts.forEach { (pkg, start) ->
-                val dur = (nowMs - start).coerceIn(0L, 2L * 3600_000L)
-                if (dur > 0L) {
-                    pkgDurationMs[pkg] = (pkgDurationMs[pkg] ?: 0L) + dur
-                    val hour = ((start - startOfDayMs) / 3600_000L).toInt().coerceIn(0, 23)
-                    hourlyMs[hour] += dur
-                }
-            }
+            val sessions = ScreenSessions.of(moves, startOfDayMs, nowMs).filter { it.pkg != context.packageName }
+            val pkgDurationMs = sessions.groupingBy { it.pkg }.fold(0L) { sum, one -> sum + one.toMs - one.fromMs }
+            val hourlyMs = ScreenSessions.byHour(sessions, startOfDayMs)
 
             val appsByPkg = apps.associateBy { it.packageName }
             val catMs = mutableMapOf<String, Long>()
@@ -343,7 +378,7 @@ object LocationCompassHub {
 
         var title = cityTitle(settings.weatherCity)
         var sub = if (hasFix) {
-            String.format(Locale.US, "%.4f°N, %.4f°E", lat, lon)
+            LocationCompassHub.coordinates(lat, lon)
         } else {
             str(R.string.city_from_weather_turn_on_gps)
         }
@@ -398,6 +433,11 @@ object LocationCompassHub {
         }
     }
 
+    fun coordinates(lat: Double, lon: Double): String = String.format(
+        Locale.US, "%.4f°%s, %.4f°%s",
+        kotlin.math.abs(lat), if (lat < 0) "S" else "N", kotlin.math.abs(lon), if (lon < 0) "W" else "E"
+    )
+
     fun headingToCardinal(degrees: Float): String {
         val norm = ((degrees % 360f) + 360f) % 360f
         val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
@@ -406,6 +446,7 @@ object LocationCompassHub {
     }
 }
 
+/** Kierunek od północy magnetycznej. NaN, gdy telefon nie ma kompasu. */
 @Composable
 fun rememberCompassHeadingState(enabled: Boolean): State<Float> {
     val context = LocalContext.current
@@ -418,8 +459,9 @@ fun rememberCompassHeadingState(enabled: Boolean): State<Float> {
 
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val rotSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-            ?: sm?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sm?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
         if (sm == null || rotSensor == null) {
+            headingState.floatValue = Float.NaN
             return@DisposableEffect onDispose {}
         }
 

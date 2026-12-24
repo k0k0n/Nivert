@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import android.app.AlarmManager
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -29,6 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -48,8 +54,11 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -942,6 +951,7 @@ fun WidgetCard(
             .then(if (musicGlowBrush != null && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
             .background(fill)
             .liquidFrostGlassSurface(glass.glassFrost)
+            .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(WeatherHub.weather.collectAsStateWithLifecycle().value, widgetCornerRadius(widgetType), moving = isLiveActive && !isEditMode) else Modifier)
             .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
             .lightGlassEdge(shape, glass)
             .border(
@@ -951,6 +961,10 @@ fun WidgetCard(
             )
     }
 
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val openWeather: () -> Unit = {
+        widgetExtras.onOpenWeather(place[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) })
+    }
     val contentPadding = when (widgetType) {
         WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> NoPadding
         WidgetType.AT_A_GLANCE_SLIM -> PaddingValues(horizontal = 14.dp, vertical = 6.dp)
@@ -961,6 +975,7 @@ fun WidgetCard(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .onGloballyPositioned { place[0] = it }
                 .then(surfaceModifier)
                 .then(
                     if (!isEditMode) {
@@ -1005,6 +1020,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
+                        onOpen = openWeather,
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1018,6 +1034,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
+                        onOpen = openWeather,
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1114,6 +1131,7 @@ fun WidgetCard(
                         isEditMode = isEditMode,
                         isLiveActive = isLiveActive,
                         onRefreshWeather = onRefreshWeather,
+                        onOpenWeather = openWeather,
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1127,6 +1145,7 @@ fun WidgetCard(
                         isEditMode = isEditMode,
                         isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
+                        onOpen = openWeather,
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1197,13 +1216,13 @@ fun WidgetCard(
                     onOpenEditor = widgetExtras.onOpenHabitsEditor,
                     onLongClick = onEnterEditMode
                 )
-                WidgetType.CURRENCY_SMALL -> CurrencyNbpWidget(
+                WidgetType.CURRENCY_SMALL -> CurrencyWidget(
                     isWide = false,
                     isEditMode = isEditMode,
                     onOpenSearch = widgetExtras.onOpenSearchFromWidget,
                     onLongClick = onEnterEditMode
                 )
-                WidgetType.CURRENCY_WIDE -> CurrencyNbpWidget(
+                WidgetType.CURRENCY_WIDE -> CurrencyWidget(
                     isWide = true,
                     isEditMode = isEditMode,
                     onOpenSearch = widgetExtras.onOpenSearchFromWidget,
@@ -1249,9 +1268,9 @@ private fun WeatherSmallWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onRefresh: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val info = weather?.let { WeatherHub.weatherInfo(it.weatherCode) }
     val cityName = weather?.cityName ?: cityFallback
 
@@ -1261,7 +1280,7 @@ private fun WeatherSmallWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                onClick = { onOpen() },
                 onLongClick = onLongClick
             )
     ) {
@@ -1338,9 +1357,9 @@ private fun WeatherWideWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onRefresh: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val info = weather?.let { WeatherHub.weatherInfo(it.weatherCode) }
     val cityName = weather?.cityName ?: cityFallback
 
@@ -1350,7 +1369,7 @@ private fun WeatherWideWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                onClick = { onOpen() },
                 onLongClick = onLongClick
             )
     ) {
@@ -1468,11 +1487,17 @@ private fun ClockWideWidget(
             while (true) {
                 nowTime = LocalTime.now()
                 nowDate = LocalDate.now()
-                delay(15_000L)
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
             }
         }
     }
 
+    val nextAlarm = remember(nowTime) {
+        context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime
+            ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) }
+            ?.takeIf { it.isBefore(ZonedDateTime.now().plusDays(1)) }
+            ?.format(DateTimeFormatter.ofPattern(AppText.timePattern(), plLocale))
+    }
     val timeText = remember(nowTime) {
         nowTime.format(DateTimeFormatter.ofPattern(AppText.timePattern(short = true), plLocale))
     }
@@ -1537,13 +1562,20 @@ private fun ClockWideWidget(
                     fontWeight = FontWeight.Medium
                 )
             }
-            Text(
-                text = "NIVERT",
-                color = LiquidColors.ink(alpha = 0.45f),
-                fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (nextAlarm != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    LiquidIcon(LiquidIconKind.BELL, size = 12.dp, tint = LiquidColors.ink(alpha = 0.70f))
+                    Text(
+                        text = nextAlarm,
+                        color = LiquidColors.ink(alpha = 0.70f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
         }
     }
 }
@@ -1841,7 +1873,7 @@ private fun NotificationsWideWidget(
                         }
                         if (data.count > 1) {
                             Text(
-                                text = "+${data.count}",
+                                text = "+${data.count - 1}",
                                 color = LiquidColors.ink(alpha = 0.75f),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1866,6 +1898,7 @@ private fun ClockAnalogSmallWidget(
     var now by remember { mutableStateOf(LocalTime.now()) }
     var todayDay by remember { mutableStateOf(LocalDate.now().dayOfMonth.toString()) }
     val glassPalette = LocalGlassPalette.current
+    val context = LocalContext.current
 
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(isLiveActive, owner) {
@@ -1894,7 +1927,7 @@ private fun ClockAnalogSmallWidget(
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {},
+                        onClick = { WidgetAppLauncher.openClockApp(context) },
                         onLongClick = onLongClick
                     )
                 } else {
@@ -1993,12 +2026,18 @@ private fun ClockAnalogSmallWidget(
             drawCircle(color = Color(0xFF101520), radius = 1.5.dp.toPx(), center = center)
         }
 
-        // Day-of-month badge at 6 o'clock
+        // Dzień miesiąca
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp)
+                // Między środkiem a kreską szóstej, niezależnie od proporcji karty.
+                .layout { measurable, box ->
+                    val badge = measurable.measure(box.copy(minWidth = 0, minHeight = 0))
+                    val radius = minOf(box.maxWidth, box.maxHeight) * 0.48f
+                    layout(box.maxWidth, box.maxHeight) {
+                        badge.place((box.maxWidth - badge.width) / 2, (box.maxHeight / 2f + radius * 0.52f - badge.height / 2f).toInt())
+                    }
+                }
                 .clip(RoundedCornerShape(6.dp))
                 .background(LiquidColors.ink(alpha = 0.16f))
                 .border(0.6.dp, LiquidColors.inkLine(alpha = 0.34f), RoundedCornerShape(6.dp))

@@ -848,6 +848,7 @@ private fun StartStage.rememberWidgetExtras(): WidgetExtras {
                 launcherViewModel.decrementHabit(habitId)
             },
             onOpenHabitsEditor = { showHabitsEditor = true },
+            onOpenWeather = { overlays.open(StartOverlay.Weather(it)) },
             onOpenQuickContactsEditor = { showQuickContactsEditor = true },
             onOpenSearchFromWidget = { showSearch = true },
             onRefreshSystemMonitor = {

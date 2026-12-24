@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -182,6 +184,8 @@ fun StepsActivityWidget(
     onLongClick: () -> Unit
 ) {
     val safeGoal = goal.coerceAtLeast(1000)
+    val context = LocalContext.current
+    val region = remember { Region.locale(context) }
     val progress = (snapshot.stepsToday.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
     val pct = (progress * 100f).toInt().coerceIn(0, 100)
 
@@ -245,7 +249,7 @@ fun StepsActivityWidget(
                     )
                 }
                 Text(
-                    text = "${"%.1f".format(Locale.US, snapshot.distanceKm)} km • ${snapshot.kcal} kcal",
+                    text = "${Region.distance(snapshot.distanceKm, region, 1)} • ${snapshot.kcal} kcal",
                     style = TextStyle(
                         color = LiquidColors.ink(alpha = 0.88f),
                         fontSize = 10.5.sp,
@@ -298,7 +302,7 @@ fun StepsActivityWidget(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(
-                                    text = "📍 ${"%.2f".format(Locale.US, snapshot.distanceKm)} km",
+                                    text = "📍 ${Region.distance(snapshot.distanceKm, region, 2)}",
                                     style = TextStyle(color = LiquidColors.ink(alpha = 0.90f), fontSize = 12.sp, shadow = GlassStyle.labelShadow)
                                 )
                                 Text(
@@ -582,24 +586,26 @@ fun HabitsCountdownWidget(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CurrencyNbpWidget(
+fun CurrencyWidget(
     isWide: Boolean,
     isEditMode: Boolean,
     onOpenSearch: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val initial = remember { NbpCurrencyHub.getCachedRates(context) }
-    var rates by remember { mutableStateOf(initial.first) }
-    var date by remember { mutableStateOf(initial.second) }
+    val home = remember { CurrencyHub.home(context) }
+    var rates by remember { mutableStateOf(CurrencyHub.cached(context)) }
 
-    LaunchedEffect(Unit) {
-        val refreshed = NbpCurrencyHub.refreshIfNeeded(context)
-        rates = refreshed.first
-        date = refreshed.second
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        // Launcher potrafi działać tygodniami, więc kursy sprawdzamy przy każdym powrocie na pulpit.
+        owner.whileOnTop {
+            delay(AFTER_RETURN_MS)
+            rates = CurrencyHub.refreshIfNeeded(context)
+        }
     }
 
-    val codes = if (isWide) listOf("EUR", "USD", "CHF", "GBP", "CZK") else listOf("EUR", "USD", "CHF")
+    val codes = remember(home, isWide) { CurrencyHub.shownCodes(home, if (isWide) 5 else 3) }
 
     Column(
         modifier = Modifier
@@ -620,8 +626,8 @@ fun CurrencyNbpWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = str(R.string.nbp_rates), style = ProHeaderStyle)
-            Text(text = date ?: "Offline", style = ProAccentHeaderStyle)
+            Text(text = str(R.string.currency_rates), style = ProHeaderStyle)
+            Text(text = rates.date?.let(CurrencyHub::dateLabel) ?: "Offline", style = ProAccentHeaderStyle)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -635,7 +641,9 @@ fun CurrencyNbpWidget(
                     .weight(1f)
             ) {
                 codes.forEach { code ->
-                    val rate = rates[code] ?: 0.0
+                    val quote = CurrencyHub.quote(code, home, rates)
+                    val title = if (quote != null && quote.per > 1) "${quote.per} $code" else code
+                    val price = quote?.let { CurrencyHub.format(it.value) } ?: "–"
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -648,17 +656,17 @@ fun CurrencyNbpWidget(
                             .padding(horizontal = 2.dp)
                     ) {
                         Text(
-                            text = code,
+                            text = title,
                             style = TextStyle(color = LiquidColors.AccentText, fontSize = 11.sp, fontWeight = FontWeight.Bold, shadow = GlassStyle.labelShadow)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (code == "CZK") "%.3f".format(Locale.US, rate) else "%.2f".format(Locale.US, rate),
+                            text = price,
                             style = TextStyle(color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, shadow = GlassStyle.labelShadow),
                             maxLines = 1
                         )
                         Text(
-                            text = "PLN",
+                            text = home,
                             style = TextStyle(color = LiquidColors.ink(alpha = 0.65f), fontSize = 9.sp)
                         )
                     }
@@ -672,7 +680,9 @@ fun CurrencyNbpWidget(
                     .weight(1f)
             ) {
                 codes.forEach { code ->
-                    val rate = rates[code] ?: 0.0
+                    val quote = CurrencyHub.quote(code, home, rates)
+                    val title = if (quote != null && quote.per > 1) "${quote.per} $code" else code
+                    val price = quote?.let { CurrencyHub.format(it.value) } ?: "–"
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -685,11 +695,11 @@ fun CurrencyNbpWidget(
                             .padding(horizontal = 10.dp)
                     ) {
                         Text(
-                            text = code,
+                            text = title,
                             style = TextStyle(color = LiquidColors.AccentText, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = GlassStyle.labelShadow)
                         )
                         Text(
-                            text = "${"%.2f".format(Locale.US, rate)} zł",
+                            text = if (quote == null) price else "$price ${if (home == "PLN") "zł" else home}",
                             style = TextStyle(color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, shadow = GlassStyle.labelShadow)
                         )
                     }

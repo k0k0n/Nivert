@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
@@ -62,7 +63,13 @@ data class PaletteTokens(
 
     /** Te same kolory dla elementów na tapecie. */
     val desktopCard: Color get() = card.copy(alpha = cardOpacity)
-    val desktopAccentCard: Color get() = primaryContainer.copy(alpha = cardOpacity)
+    val desktopAccentCard: Color
+        get() {
+            // Niektóre telefony podają w jasnej palecie ciemny kolor, a napisy na karcie są wtedy ciemne.
+            var card = primaryContainer
+            repeat(6) { if (isLight && card.luminance() < 0.5f) card = lerp(card, Color.White, 0.3f) }
+            return card.copy(alpha = cardOpacity)
+        }
     val searchBar: Color get() = surfaceContainerHigh.copy(alpha = cardOpacity)
     val iconGlyph: Color get() = onPrimaryContainer
 

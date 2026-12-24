@@ -54,7 +54,9 @@ object NotificationHub {
             grouped.getOrPut(sbn.packageName) { mutableListOf() }.add(sbn)
         }
 
-        val mapped = grouped.mapValues { (_, items) ->
+        // Najświeższa aplikacja pierwsza: widżet pokazuje tylko dwie.
+        val newestFirst = grouped.entries.sortedByDescending { (_, items) -> items.maxOf { it.postTime } }.associate { it.toPair() }
+        val mapped = newestFirst.mapValues { (_, items) ->
             val sorted = items.sortedByDescending { it.postTime }
             val previews = sorted.mapNotNull { sbn ->
                 val ex = sbn.notification.extras

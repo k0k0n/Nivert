@@ -33,11 +33,25 @@ data class HourlyForecast(
     val weatherCode: Int
 )
 
+/** Godzina na wykresie otwartej pogody. [day] liczony od dzisiaj w mieście z prognozy. */
+data class HourPoint(
+    val day: Int,
+    val hour: Int,
+    val tempC: Double,
+    val weatherCode: Int,
+    val rainChance: Int,
+    val windKmh: Int,
+    val isDay: Boolean
+) {
+    val label: String get() = AppText.clock(hour.toString().padStart(2, '0') + ":00")
+}
+
 data class DailyForecast(
     val dayLabel: String,
     val minC: Double,
     val maxC: Double,
-    val weatherCode: Int
+    val weatherCode: Int,
+    val rainChance: Int = 0
 )
 
 data class WeatherData(
@@ -51,8 +65,17 @@ data class WeatherData(
     val hourly: List<HourlyForecast>,
     val daily: List<DailyForecast> = emptyList(),
     val sunrise: String = "",
-    val sunset: String = ""
-)
+    val sunset: String = "",
+    val feelsC: Double = tempC,
+    val isDay: Boolean = true,
+    /** Wszystkie godziny pobranych dni. */
+    val hours: List<HourPoint> = emptyList(),
+    val nowHour: Int = 0
+) {
+    /** Dzisiaj to najbliższa doba od tej godziny, a kolejne dni od północy do północy. */
+    fun hoursOf(day: Int): List<HourPoint> =
+        if (day == 0) hours.dropWhile { it.day == 0 && it.hour < nowHour }.take(24) else hours.filter { it.day == day }
+}
 
 data class CityResult(
     val name: String,
@@ -218,9 +241,9 @@ object WeatherHub {
             val urlStr = String.format(
                 Locale.US,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                    "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
-                    "&hourly=temperature_2m,weather_code" +
-                    "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset" +
+                    "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,apparent_temperature,is_day" +
+                    "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,is_day" +
+                    "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max" +
                     "&timezone=auto&forecast_days=5",
                 lat,
                 lon
@@ -245,7 +268,26 @@ object WeatherHub {
             val temps = hourlyObj.getJSONArray("temperature_2m")
             val codes = hourlyObj.getJSONArray("weather_code")
 
-            val nowHourPrefix = LocalDateTime.now().toString().take(13)
+            // Godzina w mieście z prognozy, a nie w telefonie: miasto może leżeć w innej strefie.
+            val nowHourPrefix = current.optString("time").ifBlank { LocalDateTime.now().toString() }.take(13)
+            val chances = hourlyObj.optJSONArray("precipitation_probability")
+            val winds = hourlyObj.optJSONArray("wind_speed_10m")
+            val daylight = hourlyObj.optJSONArray("is_day")
+            val dates = (0 until times.length()).map { times.getString(it).take(10) }.distinct()
+            val hours = (0 until times.length()).mapNotNull { i ->
+                if (temps.isNull(i)) return@mapNotNull null
+                HourPoint(
+                    // Z samej daty: przy zmianie czasu doba ma 23 albo 25 godzin.
+                    day = dates.indexOf(times.getString(i).take(10)),
+                    hour = times.getString(i).substring(11, 13).toInt(),
+                    tempC = temps.getDouble(i),
+                    weatherCode = codes.optInt(i, weatherCode),
+                    rainChance = chances?.optInt(i, 0) ?: 0,
+                    windKmh = (winds?.optDouble(i, 0.0) ?: 0.0).roundToInt(),
+                    isDay = (daylight?.optInt(i, 1) ?: 1) == 1
+                )
+            }
+            val dailyChances = daily.optJSONArray("precipitation_probability_max")
             var startIdx = 0
             for (i in 0 until times.length()) {
                 if (times.getString(i).take(13) >= nowHourPrefix) {
@@ -298,7 +340,8 @@ object WeatherHub {
                         dayLabel = dayLabel,
                         minC = minArr.getDouble(d),
                         maxC = maxArr.getDouble(d),
-                        weatherCode = dailyCodes?.optInt(d, weatherCode) ?: weatherCode
+                        weatherCode = dailyCodes?.optInt(d, weatherCode) ?: weatherCode,
+                        rainChance = dailyChances?.optInt(d, 0) ?: 0
                     )
                 )
             }
@@ -314,7 +357,11 @@ object WeatherHub {
                 hourly = hourlyList,
                 daily = dailyList,
                 sunrise = sunriseStr,
-                sunset = sunsetStr
+                sunset = sunsetStr,
+                feelsC = current.optDouble("apparent_temperature", tempC),
+                isDay = current.optInt("is_day", 1) == 1,
+                hours = hours,
+                nowHour = nowHourPrefix.takeLast(2).toIntOrNull() ?: 0
             )
         } catch (_: Exception) {
             null

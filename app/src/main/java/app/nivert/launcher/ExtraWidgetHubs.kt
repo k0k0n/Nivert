@@ -2,6 +2,9 @@ package app.nivert.launcher
 
 import android.util.Log
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
@@ -16,6 +19,8 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -44,6 +49,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -60,6 +66,14 @@ data class MediaPlaybackData(
     val durationMs: Long = 0L,
     val positionUpdateElapsedMs: Long = 0L
 )
+
+internal object MediaClock {
+    /** Odtwarzacz podaje miejsce w utworze z chwili [reportedAtMs], czasem sprzed kilku minut. */
+    fun position(reportedMs: Long, reportedAtMs: Long, speed: Float, playing: Boolean, nowMs: Long): Long {
+        val passed = if (playing && reportedAtMs > 0L) (nowMs - reportedAtMs).coerceAtLeast(0L) else 0L
+        return (reportedMs + (passed * speed).toLong()).coerceAtLeast(0L)
+    }
+}
 
 object MediaHub {
     private val _playback = MutableStateFlow(MediaPlaybackData())
@@ -85,7 +99,7 @@ object MediaHub {
             }
             _playback.value = shown.copy(
                 isPlaying = isPlaying(state),
-                positionMs = state.position.coerceAtLeast(0L),
+                positionMs = positionNow(state),
                 positionUpdateElapsedMs = SystemClock.elapsedRealtime()
             )
         }
@@ -171,6 +185,14 @@ object MediaHub {
         syncFromController(best)
     }
 
+    private fun positionNow(state: PlaybackState): Long = MediaClock.position(
+        reportedMs = state.position,
+        reportedAtMs = state.lastPositionUpdateTime,
+        speed = state.playbackSpeed,
+        playing = state.state == PlaybackState.STATE_PLAYING,
+        nowMs = SystemClock.elapsedRealtime()
+    )
+
     private fun isPlaying(state: PlaybackState?): Boolean =
         state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
 
@@ -211,7 +233,7 @@ object MediaHub {
         val ambientColors = rawArt?.let { extractAmbientColors(it) }
         val pbState = controller.playbackState
         val durationMs = (metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L).coerceAtLeast(0L)
-        val posMs = (pbState?.position ?: 0L).coerceAtLeast(0L)
+        val posMs = pbState?.let(::positionNow) ?: 0L
 
         _playback.value = MediaPlaybackData(
             title = title,
@@ -331,7 +353,14 @@ object MediaHub {
         val found = preferred.firstOrNull { pkg -> pm.getLaunchIntentForPackage(pkg) != null }
         if (found != null) {
             onLaunchApp(found)
-        } else {
+            return
+        }
+        try {
+            context.startActivity(
+                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
             LiquidToast.show(context, str(R.string.no_active_player), Toast.LENGTH_SHORT)
         }
     }
@@ -346,7 +375,24 @@ data class CalendarEventItem(
     val startMs: Long = 0L
 )
 
+internal object CalendarDays {
+    /**
+     * Dni wydarzenia: pierwszy i ostatni. Całodniowe są zapisane w czasie UTC, więc liczone czasem telefonu
+     * w Ameryce wypadałyby dzień za wcześnie. Koniec o północy nie zajmuje już następnego dnia.
+     */
+    fun span(beginMs: Long, endMs: Long, allDay: Boolean, zone: ZoneId): Pair<LocalDate, LocalDate> {
+        val used = if (allDay) ZoneOffset.UTC else zone
+        val first = Instant.ofEpochMilli(beginMs).atZone(used).toLocalDate()
+        val last = Instant.ofEpochMilli(maxOf(beginMs, endMs - 1L)).atZone(used).toLocalDate()
+        return first to last
+    }
+}
+
 object CalendarHub {
+    private val _eventDays = MutableStateFlow<Set<LocalDate>>(emptySet())
+    /** Wszystkie dni z wydarzeniami w bieżącym miesiącu, także te, które już minęły. */
+    val eventDays: StateFlow<Set<LocalDate>> = _eventDays.asStateFlow()
+
     private val _events = MutableStateFlow<List<CalendarEventItem>>(emptyList())
     val events: StateFlow<List<CalendarEventItem>> = _events.asStateFlow()
 
@@ -359,13 +405,20 @@ object CalendarHub {
     suspend fun refreshEvents(context: Context) = withContext(Dispatchers.IO) {
         if (!hasPermission(context)) {
             _events.value = emptyList()
+            _eventDays.value = emptySet()
             return@withContext
         }
 
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
         val nowMs = System.currentTimeMillis()
-        val endMs = nowMs + 31L * 24L * 60L * 60L * 1000L
+        // Dzień zapasu z obu stron: całodniowe wydarzenia zaczynają się o północy UTC, a nie tutejszej.
+        val monthStart = today.withDayOfMonth(1)
+        val fromMs = monthStart.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMs = maxOf(monthStart.plusMonths(1), today.plusDays(31)).plusDays(1)
+            .atStartOfDay(zone).toInstant().toEpochMilli()
         val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
-        ContentUris.appendId(uriBuilder, nowMs)
+        ContentUris.appendId(uriBuilder, fromMs)
         ContentUris.appendId(uriBuilder, endMs)
 
         val projection = arrayOf(
@@ -376,8 +429,6 @@ object CalendarHub {
             CalendarContract.Instances.ALL_DAY
         )
 
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
         val tomorrow = today.plusDays(1)
         val plLocale = AppText.locale
         val timeFmt = DateTimeFormatter.ofPattern(AppText.timePattern(), plLocale)
@@ -385,11 +436,13 @@ object CalendarHub {
         val dayShortFmt = DateTimeFormatter.ofPattern(AppText.datePattern("EEE d.MM"), plLocale)
 
         val list = mutableListOf<CalendarEventItem>()
+        val days = mutableSetOf<LocalDate>()
         try {
             context.contentResolver.query(
                 uriBuilder.build(),
                 projection,
-                null,
+                // Kalendarze odznaczone w aplikacji kalendarza mają być ukryte także tutaj.
+                "${CalendarContract.Instances.VISIBLE} = 1",
                 null,
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
@@ -399,19 +452,29 @@ object CalendarHub {
                 val endIdx = cursor.getColumnIndex(CalendarContract.Instances.END)
                 val allDayIdx = cursor.getColumnIndex(CalendarContract.Instances.ALL_DAY)
 
-                while (cursor.moveToNext() && list.size < 20) {
+                while (cursor.moveToNext()) {
                     val eventId = if (idIdx >= 0) cursor.getLong(idIdx) else list.size.toLong()
                     val title = if (titleIdx >= 0) cursor.getString(titleIdx).orEmpty().trim() else ""
                     val begin = if (beginIdx >= 0) cursor.getLong(beginIdx) else 0L
                     val end = if (endIdx >= 0) cursor.getLong(endIdx) else begin
                     val allDay = if (allDayIdx >= 0) cursor.getInt(allDayIdx) == 1 else false
 
-                    if (title.isEmpty() || end < nowMs) continue
+                    if (title.isEmpty()) continue
+                    val (startDate, lastDate) = CalendarDays.span(begin, end, allDay, zone)
+                    var day = startDate
+                    while (day <= lastDate && day < monthStart.plusMonths(1)) {
+                        if (day >= monthStart) days.add(day)
+                        day = day.plusDays(1)
+                    }
+                    val over = if (allDay) lastDate < today else end <= nowMs
+                    if (over || list.size >= 20) continue
 
                     val startZdt = Instant.ofEpochMilli(begin).atZone(zone)
-                    val startDate = startZdt.toLocalDate()
-                    val isToday = startDate == today
+                    val isToday = startDate <= today
                     val label = when {
+                        startDate < today && !allDay && lastDate == today ->
+                            str(R.string.until_time, Instant.ofEpochMilli(end).atZone(zone).format(timeFmt))
+                        startDate < today -> str(R.string.all_day)
                         allDay && isToday -> str(R.string.all_day)
                         allDay && startDate == tomorrow -> str(R.string.tomorrow)
                         allDay -> startDate.format(dayShortFmt)
@@ -437,6 +500,7 @@ object CalendarHub {
         }
 
         _events.value = list
+        _eventDays.value = days
     }
 
     fun openCalendarApp(context: Context) {
@@ -486,8 +550,9 @@ object TimerHub {
     private var endElapsedMs: Long = 0L
     private var stopwatchBaseElapsedMs: Long = 0L
 
-    fun setMode(mode: TimerMode) {
+    fun setMode(context: Context, mode: TimerMode) {
         if (_state.value.mode == mode) return
+        TimerAlarm.cancel(context)
         tickJob?.cancel()
         tickJob = null
         _state.value = when (mode) {
@@ -512,17 +577,19 @@ object TimerHub {
         }
     }
 
-    fun cycleMode() {
+    fun cycleMode(context: Context) {
         val entries = TimerMode.entries
         val nextIdx = (entries.indexOf(_state.value.mode) + 1) % entries.size
-        setMode(entries[nextIdx])
+        setMode(context, entries[nextIdx])
     }
 
-    fun addSeconds(deltaSec: Int) {
+    fun addSeconds(context: Context, deltaSec: Int) {
         val current = _state.value
         if (current.mode == TimerMode.STOPWATCH) return
         val baseRemaining = if (current.isFinished) 0 else current.remainingSeconds
-        val newRemaining = (baseRemaining + deltaSec).coerceIn(0, 99 * 60 + 59)
+        // Odejmowanie nie kończy odliczania i nie schodzi poniżej minuty, chyba że zostało już mniej.
+        val lowest = minOf(60, baseRemaining).coerceAtLeast(if (deltaSec > 0) 0 else 1)
+        val newRemaining = (baseRemaining + deltaSec).coerceIn(lowest, 99 * 60 + 59)
         val newTotal = if (current.isRunning) {
             maxOf(current.totalSeconds, newRemaining)
         } else {
@@ -536,11 +603,14 @@ object TimerHub {
             remainingSeconds = newRemaining,
             isFinished = false
         )
+        TimerAlarm.hush(context)
+        if (current.isRunning) TimerAlarm.set(context, endElapsedMs, _state.value)
     }
 
-    fun togglePomodoroPhase() {
+    fun togglePomodoroPhase(context: Context) {
         val cur = _state.value
         if (cur.mode != TimerMode.POMODORO) return
+        TimerAlarm.cancel(context)
         tickJob?.cancel()
         tickJob = null
         val nextIsBreak = !cur.pomodoroIsBreak
@@ -560,6 +630,7 @@ object TimerHub {
             tickJob?.cancel()
             tickJob = null
             _state.value = current.copy(isRunning = false)
+            TimerAlarm.cancel(context)
             return
         }
 
@@ -596,37 +667,59 @@ object TimerHub {
             isRunning = true,
             isFinished = false
         )
+        TimerAlarm.hush(appCtx)
+        TimerAlarm.askToNotify(context)
+        TimerAlarm.set(appCtx, endElapsedMs, _state.value)
+        countDown(appCtx)
+    }
 
+    /** Odliczanie przerwane zamknięciem launchera przez system wraca tam, gdzie powinno teraz być. */
+    fun restore(context: Context) {
+        if (_state.value.isRunning) return
+        val (end, saved) = TimerAlarm.saved(context) ?: return
+        endElapsedMs = end
+        _state.value = saved.copy(isRunning = true)
+        countDown(context.applicationContext)
+    }
+
+    /** Alarm systemu. Zwykle budzi drzemiący licznik, a gdy launchera nie było, najpierw odtwarza stan. */
+    fun onAlarm(context: Context) {
+        restore(context)
+        if (_state.value.isRunning && _state.value.mode != TimerMode.STOPWATCH) finish(context)
+    }
+
+    private fun finish(context: Context) {
+        tickJob?.cancel()
+        tickJob = null
+        TimerAlarm.cancel(context)
+        val now = _state.value
+        val message = if (now.mode == TimerMode.POMODORO) {
+            val completedWork = !now.pomodoroIsBreak
+            val next = if (completedWork) POMODORO_BREAK_SEC else POMODORO_WORK_SEC
+            _state.value = now.copy(
+                totalSeconds = next,
+                remainingSeconds = next,
+                isRunning = false,
+                isFinished = false,
+                pomodoroIsBreak = completedWork,
+                pomodoroSessions = now.pomodoroSessions + if (completedWork) 1 else 0
+            )
+            if (completedWork) str(R.string.pomodoro_done_time_for_a_5) else str(R.string.break_is_over_ready_for_the)
+        } else {
+            _state.value = now.copy(remainingSeconds = 0, isRunning = false, isFinished = true)
+            str(R.string.timer_finished)
+        }
+        TimerAlarm.ring(context, message)
+        notifyFinished(context, message)
+    }
+
+    private fun countDown(appCtx: Context) {
         tickJob?.cancel()
         tickJob = scope.launch {
             while (true) {
                 val leftMs = endElapsedMs - SystemClock.elapsedRealtime()
                 if (leftMs <= 0L) {
-                    val curNow = _state.value
-                    if (curNow.mode == TimerMode.POMODORO) {
-                        val completedWork = !curNow.pomodoroIsBreak
-                        val nextBreak = completedWork
-                        val nextDur = if (nextBreak) POMODORO_BREAK_SEC else POMODORO_WORK_SEC
-                        _state.value = curNow.copy(
-                            totalSeconds = nextDur,
-                            remainingSeconds = nextDur,
-                            isRunning = false,
-                            isFinished = false,
-                            pomodoroIsBreak = nextBreak,
-                            pomodoroSessions = if (completedWork) curNow.pomodoroSessions + 1 else curNow.pomodoroSessions
-                        )
-                        notifyFinished(
-                            appCtx,
-                            if (completedWork) str(R.string.pomodoro_done_time_for_a_5) else str(R.string.break_is_over_ready_for_the)
-                        )
-                    } else {
-                        _state.value = curNow.copy(
-                            remainingSeconds = 0,
-                            isRunning = false,
-                            isFinished = true
-                        )
-                        notifyFinished(appCtx, str(R.string.timer_finished))
-                    }
+                    finish(appCtx)
                     break
                 }
                 val leftSec = ((leftMs + 999L) / 1000L).toInt()
@@ -639,7 +732,14 @@ object TimerHub {
         }
     }
 
-    fun reset() {
+    /** Od godziny w górę także z godzinami, bo stoper pokazywałby „125:03”. */
+    fun clock(seconds: Int): String =
+        if (seconds >= 3600) String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        else String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+
+    fun reset(context: Context) {
+        TimerAlarm.cancel(context)
+        TimerAlarm.hush(context)
         tickJob?.cancel()
         tickJob = null
         val cur = _state.value
@@ -706,6 +806,7 @@ object QuickControlsHub {
     fun init(context: Context) {
         val appCtx = context.applicationContext
         refreshRingerMode(appCtx)
+        refreshRadios(appCtx)
         if (torchRegistered) return
         try {
             val cm = appCtx.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
@@ -749,6 +850,24 @@ object QuickControlsHub {
         }
     }
 
+    private val _wifiOn = MutableStateFlow(false)
+    val wifiOn: StateFlow<Boolean> = _wifiOn.asStateFlow()
+
+    private val _bluetoothOn = MutableStateFlow(false)
+    val bluetoothOn: StateFlow<Boolean> = _bluetoothOn.asStateFlow()
+
+    @SuppressLint("MissingPermission")
+    fun refreshRadios(context: Context) {
+        try {
+            val network = context.getSystemService(ConnectivityManager::class.java)
+            _wifiOn.value = network?.getNetworkCapabilities(network.activeNetwork)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            _bluetoothOn.value = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+        } catch (e: Exception) {
+            Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
+        }
+    }
+
     fun refreshRingerMode(context: Context) {
         try {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
@@ -763,7 +882,13 @@ object QuickControlsHub {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             val nextMode = when (am.ringerMode) {
                 AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
-                AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_SILENT
+                // Pełna cisza wymaga zgody na „Nie przeszkadzać”. Bez niej kafelek utykał na wibracjach.
+                AudioManager.RINGER_MODE_VIBRATE ->
+                    if (context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true) {
+                        AudioManager.RINGER_MODE_SILENT
+                    } else {
+                        AudioManager.RINGER_MODE_NORMAL
+                    }
                 else -> AudioManager.RINGER_MODE_NORMAL
             }
             am.ringerMode = nextMode

@@ -46,6 +46,8 @@ internal sealed interface StartOverlay {
     data class LibraryCategory(val category: AppLibraryCategory) : StartOverlay
     data class Folder(val folderId: String) : StartOverlay
     data class EditItem(val itemId: String) : StartOverlay
+    /** Pogoda wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
+    data class Weather(val from: Rect?) : StartOverlay
 }
 
 /**
@@ -72,6 +74,7 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     is StartOverlay.LibraryCategory -> 16
     is StartOverlay.Folder -> 17
     is StartOverlay.EditItem -> 18
+    is StartOverlay.Weather -> 19
 }
 
 /**

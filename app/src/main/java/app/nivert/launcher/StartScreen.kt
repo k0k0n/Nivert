@@ -114,6 +114,7 @@ fun StartScreen(
 
                 // Późniejsze okno leży wyżej.
                 LibraryCategoryWindow()
+                WeatherWindow()
                 SettingsWindow()
                 FolderWindow()
                 SearchWindow(smartSuggestions)

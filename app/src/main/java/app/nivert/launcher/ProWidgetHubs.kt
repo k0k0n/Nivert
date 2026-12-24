@@ -330,7 +330,7 @@ object SystemMonitorHub {
             net = when {
                 caps == null -> "Offline"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "5G / LTE"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> str(R.string.mobile_data)
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
                 else -> "Online"
             }

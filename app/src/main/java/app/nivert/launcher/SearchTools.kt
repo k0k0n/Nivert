@@ -174,115 +174,6 @@ data class ConversionResult(
     val categoryLabel: String
 )
 
-object NbpCurrencyHub {
-    private const val PREFS_NAME = "nivert_nbp_rates_v1"
-    private const val KEY_RATES_JSON = "rates_json"
-    private const val KEY_EFFECTIVE_DATE = "effective_date"
-    private const val KEY_FETCHED_MS = "fetched_ms"
-    private const val REFRESH_INTERVAL_MS = 12L * 60L * 60L * 1000L
-
-    val fallbackRatesToPln: Map<String, Double> = mapOf(
-        "PLN" to 1.0,
-        "EUR" to 4.28,
-        "USD" to 3.98,
-        "GBP" to 5.08,
-        "CHF" to 4.54,
-        "CZK" to 0.171,
-        "NOK" to 0.365,
-        "SEK" to 0.375,
-        "DKK" to 0.574,
-        "HUF" to 0.0105,
-        "JPY" to 0.0262,
-        "CAD" to 2.82,
-        "AUD" to 2.55,
-        "UAH" to 0.096,
-        "TRY" to 0.114,
-        "RON" to 0.860
-    )
-
-    @Volatile
-    private var memoryRates: Map<String, Double>? = null
-
-    @Volatile
-    private var memoryDate: String? = null
-
-    fun getCachedRates(context: Context): Pair<Map<String, Double>, String?> {
-        memoryRates?.let { return it to memoryDate }
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_RATES_JSON, null)
-        val date = prefs.getString(KEY_EFFECTIVE_DATE, null)
-        val merged = fallbackRatesToPln.toMutableMap()
-        if (!raw.isNullOrBlank()) {
-            try {
-                val obj = JSONObject(raw)
-                val keys = obj.keys()
-                while (keys.hasNext()) {
-                    val code = keys.next().uppercase()
-                    val v = obj.optDouble(code, -1.0)
-                    if (v > 0.0) merged[code] = v
-                }
-            } catch (e: Exception) {
-                Log.w("Nivert/Search", "Nieoczekiwany błąd operacji", e)
-            }
-        }
-        memoryRates = merged
-        memoryDate = date
-        return merged to date
-    }
-
-    suspend fun refreshIfNeeded(context: Context): Pair<Map<String, Double>, String?> = withContext(Dispatchers.IO) {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val lastMs = prefs.getLong(KEY_FETCHED_MS, 0L)
-        if (System.currentTimeMillis() - lastMs < REFRESH_INTERVAL_MS && memoryRates != null) {
-            return@withContext getCachedRates(context)
-        }
-        try {
-            val conn = (URL("https://api.nbp.pl/api/exchangerates/tables/A/?format=json").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5000
-                readTimeout = 5000
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/json")
-            }
-            if (conn.responseCode in 200..299) {
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                conn.disconnect()
-                val arr = JSONArray(body)
-                if (arr.length() > 0) {
-                    val table = arr.getJSONObject(0)
-                    val effDate = table.optString("effectiveDate", "").takeIf { it.isNotBlank() }
-                    val ratesArr = table.optJSONArray("rates")
-                    if (ratesArr != null) {
-                        val parsed = fallbackRatesToPln.toMutableMap()
-                        val storeObj = JSONObject()
-                        for (i in 0 until ratesArr.length()) {
-                            val item = ratesArr.optJSONObject(i) ?: continue
-                            val code = item.optString("code", "").uppercase()
-                            val mid = item.optDouble("mid", -1.0)
-                            if (code in fallbackRatesToPln && mid > 0.0) {
-                                parsed[code] = mid
-                                storeObj.put(code, mid)
-                            }
-                        }
-                        prefs.edit()
-                            .putString(KEY_RATES_JSON, storeObj.toString())
-                            .putString(KEY_EFFECTIVE_DATE, effDate)
-                            .putLong(KEY_FETCHED_MS, System.currentTimeMillis())
-                            .apply()
-                        memoryRates = parsed
-                        memoryDate = effDate
-                        return@withContext parsed to effDate
-                    }
-                }
-            } else {
-                conn.disconnect()
-            }
-        } catch (e: Exception) {
-            Log.w("Nivert/Search", "Nieoczekiwany błąd operacji", e)
-        }
-        getCachedRates(context)
-    }
-}
-
 object UnitCurrencyConverter {
     private val currencyAliases = mapOf(
         "pln" to "PLN", "zl" to "PLN", "zł" to "PLN", "zloty" to "PLN", "złoty" to "PLN", "złote" to "PLN", "złotych" to "PLN",
@@ -394,14 +285,20 @@ object UnitCurrencyConverter {
         "kt" to 1.852, "kn" to 1.852, "węzły" to 1.852, "wezly" to 1.852, "knot" to 1.852, "knots" to 1.852
     )
 
+    private val unitTables = listOf(
+        lengthToMeters, weightToGrams, volumeToMl, areaToSqMeters, dataToBytes, transferToMbps,
+        timeToSeconds, energyToKj, powerToKw, pressureToBar, speedToKmh
+    )
+
     private val pattern = Regex(
         """^\s*(-?\d+(?:[.,]\d+)?)\s*([a-zA-Z0-9ąćęłńóśźż€$£¥/°²]+)(?:\s+(?:na|to|w|in|->|=)\s+([a-zA-Z0-9ąćęłńóśźż€$£¥/°²]+))?\s*$"""
     )
 
     fun evaluate(
         rawQuery: String,
-        ratesToPln: Map<String, Double> = NbpCurrencyHub.fallbackRatesToPln,
-        nbpDate: String? = null
+        ratesToPln: Map<String, Double> = CurrencyHub.roughRatesToPln,
+        ratesDate: String? = null,
+        homeCurrency: String = if (AppText.isPolish) "PLN" else "EUR"
     ): ConversionResult? {
         val m = pattern.matchEntire(rawQuery.trim()) ?: return null
         val value = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
@@ -410,18 +307,23 @@ object UnitCurrencyConverter {
         val fromRaw = if (fromOrig == "KM" && AppText.isPolish) "km_hp" else fromOrig.lowercase()
         val toRaw = if (toOrig == "KM" && AppText.isPolish) "km_hp" else toOrig.lowercase()
 
-        val fromCurCode = currencyAliases[fromRaw]
+        // Skrót waluty spoza listy („inr”), o ile jest dla niego kurs i nie jest to jednostka, jak „cup”.
+        fun currencyOf(word: String): String? = currencyAliases[word]
+            ?: word.uppercase().takeIf { word.length == 3 && it in ratesToPln && unitTables.none { table -> word in table } }
+
+        val fromCurCode = currencyOf(fromRaw)
         if (fromCurCode != null) {
             val fromRate = ratesToPln[fromCurCode] ?: return null
             val targetCode = when {
-                toRaw.isNotEmpty() -> currencyAliases[toRaw] ?: return null
-                AppText.isPolish -> if (fromCurCode == "PLN") "EUR" else "PLN"
-                else -> if (fromCurCode == "EUR") "USD" else "EUR"
+                toRaw.isNotEmpty() -> currencyOf(toRaw) ?: return null
+                fromCurCode != homeCurrency -> homeCurrency
+                homeCurrency == "EUR" -> "USD"
+                else -> "EUR"
             }
             val toRate = ratesToPln[targetCode] ?: return null
             if (fromCurCode == targetCode) return null
             val res = value * fromRate / toRate
-            val cat = if (!nbpDate.isNullOrBlank()) str(R.string.currency_nbp_rate, nbpDate) else str(R.string.currency_offline)
+            val cat = if (!ratesDate.isNullOrBlank()) str(R.string.currency_rate, RateSource.of(homeCurrency).title, ratesDate) else str(R.string.currency_offline)
             return ConversionResult(
                 inputLabel = "${formatNum(value)} $fromCurCode",
                 outputValue = "${formatNum(res, 2)} $targetCode",

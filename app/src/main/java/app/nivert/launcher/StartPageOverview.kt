@@ -252,7 +252,7 @@ private fun PageThumbnailCard(
                                             WidgetType.BATTERY_SMALL, WidgetType.BLUETOOTH_BATTERY_WIDE -> str(R.string.battery)
                                             WidgetType.STEPS_SMALL, WidgetType.STEPS_WIDE -> str(R.string.steps_2)
                                             WidgetType.HABITS_COUNTDOWN_SMALL, WidgetType.HABITS_COUNTDOWN_WIDE -> str(R.string.habits)
-                                            WidgetType.CURRENCY_SMALL, WidgetType.CURRENCY_WIDE -> "NBP"
+                                            WidgetType.CURRENCY_SMALL, WidgetType.CURRENCY_WIDE -> str(R.string.rates)
                                             WidgetType.SYSTEM_MONITOR_SMALL, WidgetType.SYSTEM_MONITOR_WIDE -> "System"
                                             WidgetType.QUICK_CONTACTS_WIDE -> str(R.string.contacts_2)
                                             WidgetType.CALCULATOR_WIDE -> str(R.string.calc)

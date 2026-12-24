@@ -1,11 +1,8 @@
 package app.nivert.launcher
 
-import android.app.LocaleManager
 import android.content.Context
-import android.content.res.Resources
 import android.icu.text.TimeZoneNames
 import android.icu.util.ULocale
-import android.os.Build
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -69,21 +66,13 @@ internal object Degrees {
         fahrenheit = when (unit) {
             TemperatureUnit.CELSIUS -> false
             TemperatureUnit.FAHRENHEIT -> true
-            TemperatureUnit.AUTO -> phoneUsesFahrenheit(phoneLocale(context))
+            TemperatureUnit.AUTO -> phoneUsesFahrenheit(Region.locale(context))
         }
     }
 
     /** Android 14 ma osobny wybór jednostki. Na starszych decyduje kraj. */
     fun phoneUsesFahrenheit(locale: Locale): Boolean =
         LocalePreferences.getTemperatureUnit(locale) == LocalePreferences.TemperatureUnit.FAHRENHEIT
-
-    /** Język telefonu, a nie samego Niverta: „angielski” wybrany w aplikacji nie mówi nic o kraju. */
-    private fun phoneLocale(context: Context): Locale {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSystemService(LocaleManager::class.java)?.systemLocales?.get(0)?.let { return it }
-        }
-        return Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
-    }
 
     fun value(celsius: Double): Int = (if (fahrenheit) celsius * 1.8 + 32.0 else celsius).roundToInt()
 

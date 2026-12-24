@@ -84,15 +84,11 @@ internal fun SearchDialog(
     val surface = rememberWindowSurface(settings, densityBoost = 0.04f)
 
     var recentQueries by remember { mutableStateOf(SearchHistory.load(context)) }
-    val initialNbp = remember { NbpCurrencyHub.getCachedRates(context) }
-    var nbpRates by remember { mutableStateOf(initialNbp.first) }
-    var nbpDate by remember { mutableStateOf(initialNbp.second) }
+    var rates by remember { mutableStateOf(CurrencyHub.cached(context)) }
 
     LaunchedEffect(onScreen) {
         if (!onScreen) return@LaunchedEffect
-        val refreshed = NbpCurrencyHub.refreshIfNeeded(context)
-        nbpRates = refreshed.first
-        nbpDate = refreshed.second
+        rates = CurrencyHub.refreshIfNeeded(context)
     }
 
     val mathResult = remember(query) {
@@ -103,8 +99,8 @@ internal fun SearchDialog(
         }
     }
 
-    val conversionResult = remember(query, mathResult, nbpRates, nbpDate) {
-        if (mathResult != null) null else UnitCurrencyConverter.evaluate(query, nbpRates, nbpDate)
+    val conversionResult = remember(query, mathResult, rates) {
+        if (mathResult != null) null else UnitCurrencyConverter.evaluate(query, rates.toPln, rates.date, CurrencyHub.home(context))
     }
 
     val matchedCommands = remember(query, mathResult, conversionResult) {

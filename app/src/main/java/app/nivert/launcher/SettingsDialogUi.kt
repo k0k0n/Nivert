@@ -1668,7 +1668,7 @@ private fun WidgetsPage(dialogState: SettingsDialogState, actions: SettingsDialo
     }
     SettingsGroup(
         header = str(R.string.adaptive_stack),
-        footer = str(R.string.the_stack_brings_up_music_while)
+        footer = str(R.string.the_stack_brings_up_music_while) + "\n\n" + str(R.string.currency_data)
     ) {
         SettingsToggleRow(
             label = str(R.string.switch_by_context),

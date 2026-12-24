@@ -45,6 +45,7 @@ fun AtAGlanceSlimWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onRefreshWeather: () -> Unit,
+    onOpenWeather: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -118,7 +119,7 @@ fun AtAGlanceSlimWidget(
                     .background(LiquidColors.ink(alpha = 0.14f))
                     .border(0.75.dp, LiquidColors.inkLine(alpha = 0.30f), RoundedCornerShape(50))
                     .clickable(enabled = !isEditMode) {
-                        WeatherAppLauncher.openWeatherApp(context, weather.cityName)
+                        onOpenWeather()
                     }
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
@@ -143,11 +144,9 @@ fun WeatherLargeWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onRefresh: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
-    val cityName = weather?.cityName ?: cityFallback
-
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
@@ -157,7 +156,7 @@ fun WeatherLargeWidget(
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { WeatherAppLauncher.openWeatherApp(context, cityName) },
+                        onClick = { onOpen() },
                         onLongClick = onLongClick
                     )
                 } else {
@@ -345,24 +344,10 @@ fun CalendarMonthLargeWidget(
         today.format(DateTimeFormatter.ofPattern(AppText.datePattern("LLLL yyyy"), plLocale))
             .replaceFirstChar { it.uppercase() }
     }
-    val firstDowOffset = ym.atDay(1).dayOfWeek.value - 1
+    val weekStart = remember { Region.firstDay(Region.locale(context)) }
+    val firstDowOffset = MonthGrid.offset(ym, weekStart)
     val daysInMonth = ym.lengthOfMonth()
-    val eventDayNumbers = remember(events, ym) {
-        events.mapNotNull { ev ->
-            try {
-                val cal = Calendar.getInstance().apply { timeInMillis = ev.startMs }
-                if (cal.get(Calendar.YEAR) == ym.year &&
-                    cal.get(Calendar.MONTH) + 1 == ym.monthValue
-                ) {
-                    cal.get(Calendar.DAY_OF_MONTH)
-                } else {
-                    null
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }.toSet()
-    }
+    val eventDays by CalendarHub.eventDays.collectAsState()
 
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
@@ -404,7 +389,7 @@ fun CalendarMonthLargeWidget(
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            listOf(str(R.string.mo), str(R.string.tu), str(R.string.we), str(R.string.th), str(R.string.fr), str(R.string.sa), str(R.string.su)).forEach { wd ->
+            MonthGrid.names(weekStart).forEach { wd ->
                 Text(
                     text = wd,
                     color = LiquidColors.ink(alpha = 0.78f),
@@ -425,7 +410,7 @@ fun CalendarMonthLargeWidget(
                         val dayNum = r * 7 + c - firstDowOffset + 1
                         val inMonth = dayNum in 1..daysInMonth
                         val isToday = inMonth && dayNum == today.dayOfMonth
-                        val hasEv = inMonth && dayNum in eventDayNumbers
+                        val hasEv = inMonth && ym.atDay(dayNum) in eventDays
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.weight(1f)
@@ -516,7 +501,7 @@ fun TimerWideWidget(
         label = "timerWideRing"
     )
     val displaySec = if (timer.mode == TimerMode.STOPWATCH) timer.elapsedSeconds else timer.remainingSeconds
-    val timeFormatted = String.format(Locale.US, "%02d:%02d", displaySec / 60, displaySec % 60)
+    val timeFormatted = TimerHub.clock(displaySec)
 
     val ringAccent = when {
         timer.isFinished -> LiquidColors.Danger
@@ -582,7 +567,7 @@ fun TimerWideWidget(
                 GlassDropGroup(
                     count = TimerMode.entries.size,
                     selected = timer.mode.ordinal,
-                    onSelect = { TimerHub.setMode(TimerMode.entries[it]) },
+                    onSelect = { TimerHub.setMode(context, TimerMode.entries[it]) },
                     style = DropStyle(
                         fill = LiquidColors.ink(alpha = 0.24f),
                         rim = LiquidColors.inkLine(alpha = 0.85f),
@@ -619,20 +604,21 @@ fun TimerWideWidget(
             ) {
                 when (timer.mode) {
                     TimerMode.TIMER -> {
-                        TimerWideChip("+1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(60) }
-                        TimerWideChip("+5m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(300) }
-                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.75f)) { TimerHub.reset() }
+                        TimerWideChip("−1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, -60) }
+                        TimerWideChip("+1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, 60) }
+                        TimerWideChip("+5m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, 300) }
+                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.75f)) { TimerHub.reset(context) }
                     }
                     TimerMode.STOPWATCH -> {
-                        TimerWideChip(str(R.string.reset_stopwatch), !isEditMode, Modifier.weight(1f)) { TimerHub.reset() }
+                        TimerWideChip(str(R.string.reset_stopwatch), !isEditMode, Modifier.weight(1f)) { TimerHub.reset(context) }
                     }
                     TimerMode.POMODORO -> {
                         TimerWideChip(
                             if (timer.pomodoroIsBreak) str(R.string.work_25m) else str(R.string.break_5m),
                             !isEditMode,
                             Modifier.weight(1.3f)
-                        ) { TimerHub.togglePomodoroPhase() }
-                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.6f)) { TimerHub.reset() }
+                        ) { TimerHub.togglePomodoroPhase(context) }
+                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.6f)) { TimerHub.reset(context) }
                     }
                 }
             }
@@ -670,6 +656,7 @@ private fun TimerWideChip(
 /** Minutnik, stoper i pomodoro. Z [drop] zaznaczenie rysuje kropla, bez niego same przyciski. */
 @Composable
 private fun TimerModeChips(current: TimerMode, isEditMode: Boolean, drop: GlassDropScope?) {
+    val context = LocalContext.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxWidth()
@@ -688,7 +675,7 @@ private fun TimerModeChips(current: TimerMode, isEditMode: Boolean, drop: GlassD
                         color = if (sel) LiquidColors.inkLine(alpha = 0.75f) else LiquidColors.inkLine(alpha = 0.22f),
                         shape = RoundedCornerShape(10.dp)
                     )
-                    .clickable(enabled = !isEditMode) { TimerHub.setMode(mode) }
+                    .clickable(enabled = !isEditMode) { TimerHub.setMode(context, mode) }
                     .padding(vertical = 5.dp)
             ) {
                 Text(
