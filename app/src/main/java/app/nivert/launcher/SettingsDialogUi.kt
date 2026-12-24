@@ -175,7 +175,9 @@ private fun foldForSearch(text: String): String =
 fun LauncherSettingsDialog(
     dialogState: SettingsDialogState,
     actions: SettingsDialogActions,
-    openAppearanceFirst: Boolean = false
+    openAppearanceFirst: Boolean = false,
+    /** false = nad Ustawieniami leży inne okno i Wstecz należy do niego, a nie do podstrony pod spodem. */
+    isOnTop: Boolean = true
 ) {
     val settings = dialogState.settings
     val onDismiss = actions.onDismiss
@@ -214,11 +216,11 @@ fun LauncherSettingsDialog(
     }
 
     // Arkusz potwierdzenia ma pierwszeństwo przed powrotem do listy.
-    BackHandler(enabled = confirmRequest != null) { confirmRequest = null }
+    BackHandler(enabled = isOnTop && confirmRequest != null) { confirmRequest = null }
 
     // Systemowy gest wstecz (Android 14+ z przewidywanym powrotem): podstrona jedzie za palcem.
     // Na starszych wersjach flow kończy się od razu i działa jak zwykły BackHandler.
-    PredictiveBackHandler(enabled = confirmRequest == null && route != SettingsRoute.ROOT) { progress ->
+    PredictiveBackHandler(enabled = isOnTop && confirmRequest == null && route != SettingsRoute.ROOT) { progress ->
         try {
             progress.collect { event -> pageProgress.snapTo(1f - event.progress) }
             navHaptics.tick()
@@ -897,7 +899,6 @@ private fun UpdatesPage(
             icon = LiquidIconKind.SPARKLES,
             iconColor = SettingsTokens.Purple,
             onClick = {
-                actions.onDismiss()
                 actions.onOpenWhatsNew()
             }
         )

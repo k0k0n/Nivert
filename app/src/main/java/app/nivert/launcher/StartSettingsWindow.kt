@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun StartStage.SettingsWindow() {
     val hasNotificationAccess = rememberNotificationAccess()
+    val isOnTop = overlays.isTopmost(StartOverlay.Settings::class)
     AnimatedVisibility(
         visible = showSettings,
         enter = sheetEnter,
@@ -19,10 +20,12 @@ internal fun StartStage.SettingsWindow() {
     ) {
         SwipeDownToDismissContainer(
             isVisible = showSettings,
-            onDismiss = { showSettings = false }
+            onDismiss = { showSettings = false },
+            blurBehindDp = menuBlur(covered = showSettings && !isOnTop)
         ) {
         LauncherSettingsDialog(
             openAppearanceFirst = settingsOpenAppearance,
+            isOnTop = isOnTop,
             dialogState = SettingsDialogState(
                 settings = state.settings,
                 currentPageIndex = currentHomePageIndex(),

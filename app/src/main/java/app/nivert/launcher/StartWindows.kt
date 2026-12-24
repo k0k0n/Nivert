@@ -452,12 +452,12 @@ internal fun StartStage.UpdateWindow() {
     }
 }
 
-/** Okno rozmywa się, gdy nad nim otwarte jest menu po przytrzymaniu. */
+/** Okno rozmywa się, gdy coś nad nim leży, zwykle menu po przytrzymaniu. Inaczej jego napisy prześwitują przez szkło. */
 @Composable
-private fun StartStage.menuBlur(): Dp {
+internal fun StartStage.menuBlur(covered: Boolean = hapticTarget != null): Dp {
     val blurBehindOverlays = LocalGlassPalette.current.blursBehindWindows
     val stackedOverlayBlurDp by animateDpAsState(
-        targetValue = if (hapticTarget != null && blurBehindOverlays) 14.dp else 0.dp,
+        targetValue = if (covered && blurBehindOverlays) 14.dp else 0.dp,
         animationSpec = tween(durationMillis = 180),
         label = "stackedOverlayBlur"
     )

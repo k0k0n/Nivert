@@ -140,6 +140,38 @@ class LauncherScreenTest {
         }
     }
 
+    /** Okno otwarte z podstrony Ustawień zamyka się samo, a podstrona pod nim zostaje. */
+    @Test fun windowsAboveSettingsReturnToThem() {
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        tap("Aktualizacje i co nowego")
+        tap("Co nowego")
+        assertShown("Co nowego w Nivert")
+        back()
+        assertHidden("Co nowego w Nivert")
+        assertShown("Zgłoś błąd")
+        tap("Co nowego")
+        tap("Gotowe")
+        assertHidden("Co nowego w Nivert")
+        assertShown("Zgłoś błąd")
+        try {
+            OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L)))
+            pass(500)
+            tap("Zobacz aktualizację")
+            assertShown("Pobierz i zainstaluj")
+            back()
+            assertHidden("Pobierz i zainstaluj")
+            assertShown("Zgłoś błąd")
+        } finally {
+            OtaHub.show(OtaUiState())
+        }
+        back()
+        assertHidden("Zgłoś błąd")
+        assertShown("Profile skupienia")
+        back()
+        assertHidden("Profile skupienia")
+    }
+
     @Test fun searchFindsAndLaunchesApp() {
         tap("Szukaj")
         rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Apka 11")

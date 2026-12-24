@@ -88,6 +88,10 @@ internal class StartOverlayHost {
 
     fun isOpen(kind: KClass<out StartOverlay>): Boolean = kind in active
 
+    /** Czy Wstecz zamknie właśnie tę nakładkę. */
+    fun isTopmost(kind: KClass<out StartOverlay>): Boolean =
+        active.values.minByOrNull { it.backPriority() }?.let { it::class == kind } == true
+
     @Suppress("UNCHECKED_CAST")
     fun <T : StartOverlay> get(kind: KClass<T>): T? = active[kind] as T?
 

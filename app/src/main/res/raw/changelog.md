@@ -1,7 +1,3 @@
-### Added
-- English version. Phones set to any language other than Polish get it automatically
-- Settings → Language: pick a language just for Nivert (Android 13 and newer)
-- Search understands English commands and units too, e.g. “10 miles” or “work mode”
-
-### Updated
-- Dates and times follow the format used on your phone
+### Fixed
+- Closing “What's new” opened from Settings returns to Settings instead of the home screen
+- Back closes the window on top first, including the update window, and only then Settings
