@@ -55,7 +55,7 @@ internal fun StartStage.ItemEditWindow() {
                         val nowFrameless = updated.items.find { it.id == editItem.id }?.isFrameless == true
                         LiquidToast.show(
                             context,
-                            if (nowFrameless) "Tryb bezramkowy włączony" else "Przywrócono szklaną kartę widżetu",
+                            if (nowFrameless) str(R.string.frameless_mode_on) else str(R.string.glass_widget_card_restored),
                             Toast.LENGTH_SHORT
                         )
                     }
@@ -135,7 +135,7 @@ internal fun StartStage.ItemEditWindow() {
                     {
                         updateState(TileGridEngine.pinAppToDock(state, pkg, appsByPackage))
                         editingItemId = null
-                        LiquidToast.show(context, "Przypięto do Docka", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.pinned_to_dock), Toast.LENGTH_SHORT)
                     }
                 },
                 onRemoveWidget = if (editItem.isWidget) {
@@ -153,7 +153,7 @@ internal fun StartStage.ItemEditWindow() {
                     {
                         editingItemId = null
                         updateState(TileGridEngine.removeAppFromHome(state, pkg, appsByPackage))
-                        LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.moved_to_the_library), Toast.LENGTH_SHORT)
                     }
                 },
                 onUninstallApp = editItem.packageName?.takeIf { editItem.isApp }?.let { pkg ->
@@ -207,7 +207,7 @@ internal fun StartStage.AppCustomizationWindow() {
                         }
                         updateState(cur.copy(appCustomizations = newMap))
                         customizingAppPkg = null
-                        LiquidToast.show(context, "Zapisano wygląd aplikacji", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.app_look_saved), Toast.LENGTH_SHORT)
                     },
                     onPickGalleryIcon = {
                         launchers.iconPhoto.launch("image/*")
@@ -218,7 +218,7 @@ internal fun StartStage.AppCustomizationWindow() {
                         val newMap = cur.appCustomizations.toMutableMap().apply { remove(activeCustPkg) }
                         updateState(cur.copy(appCustomizations = newMap))
                         customizingAppPkg = null
-                        LiquidToast.show(context, "Przywrócono domyślną nazwę i ikonę", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.default_name_and_icon_restored), Toast.LENGTH_SHORT)
                     }
                 )
             }
@@ -251,7 +251,7 @@ internal fun StartStage.WidgetPickerWindow() {
                     )
                     updateState(state.copy(todayWidgets = state.todayWidgets + newEntry))
                     showWidgetPicker = false
-                    LiquidToast.show(context, "Dodano do Widoku Dzisiaj: ${widgetType.title}", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.added_to_the_today_page, widgetType.title), Toast.LENGTH_SHORT)
                 } else {
                     val targetPage = currentHomePageIndex()
                     val newWidget = HomeItem(
@@ -354,7 +354,7 @@ internal fun StartStage.HabitsAndContactsWindows() {
                 )
             )
             showHabitsEditor = false
-            LiquidToast.show(context, "Zapisano nawyki, odliczanie i cel kroków", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.habits_countdown_and_step_goal_saved), Toast.LENGTH_SHORT)
         },
         onDismissQuickContactsEditor = { showQuickContactsEditor = false },
         onRequestContactsAccess = {
@@ -363,7 +363,7 @@ internal fun StartStage.HabitsAndContactsWindows() {
         onSaveQuickContacts = { newContacts ->
             updateState(state.copy(quickContacts = newContacts))
             showQuickContactsEditor = false
-            LiquidToast.show(context, "Zapisano Szybkie Kontakty", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.quick_contacts_saved), Toast.LENGTH_SHORT)
         }
     )
 }
@@ -455,7 +455,7 @@ internal fun StartStage.BackupAndProfileWindows() {
             }
             updateState(nextState)
             editingFocusProfileId = null
-            LiquidToast.show(context, "Zapisano profil: ${edited.name}", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.profile_saved, edited.title), Toast.LENGTH_SHORT)
         },
         onDismissExportDialog = { showExportBackupDialog = false },
         onConfirmExportPassword = { pwd ->
@@ -477,12 +477,12 @@ internal fun StartStage.BackupAndProfileWindows() {
                 when (res) {
                     is BackupImportResult.Success -> applyRestoredBackup(res.state, res.restoredAssetsCount)
                     BackupImportResult.WrongPassword -> {
-                        importPasswordError = "Nieprawidłowe hasło — spróbuj ponownie"
+                        importPasswordError = str(R.string.wrong_password_try_again)
                     }
                     else -> {
                         pendingEncryptedImportBytes = null
                         importPasswordError = null
-                        LiquidToast.show(context, "Uszkodzony plik kopii zapasowej", Toast.LENGTH_LONG)
+                        LiquidToast.show(context, str(R.string.damaged_backup_file), Toast.LENGTH_LONG)
                     }
                 }
             }

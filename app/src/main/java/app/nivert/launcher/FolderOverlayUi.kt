@@ -48,7 +48,7 @@ fun FolderOverlayDialog(
     onAddAppToFolder: (String) -> Unit,
     onToggleCoverFolder: () -> Unit = {},
 ) {
-    var folderName by remember(folder.id) { mutableStateOf(folder.label.ifBlank { "Folder" }) }
+    var folderName by remember(folder.id) { mutableStateOf(folderTitle(folder.label)) }
     var isEditingFolder by remember(folder.id) { mutableStateOf(initialEditMode) }
     var showAddAppsPicker by remember(folder.id) { mutableStateOf(false) }
 
@@ -98,7 +98,7 @@ fun FolderOverlayDialog(
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
-                        text = if (isEditingFolder) "Dotknij ↗ aby wyjąć na pulpit" else "${folderApps.size} aplikacje",
+                        text = if (isEditingFolder) str(R.string.tap_to_move_to_the_home) else strCount(R.plurals.apps, folderApps.size),
                         color = LiquidColors.ink(alpha = 0.65f),
                         fontSize = 12.sp
                     )
@@ -114,7 +114,7 @@ fun FolderOverlayDialog(
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = if (isEditingFolder) "Gotowe" else "Edytuj",
+                            text = if (isEditingFolder) str(R.string.done) else str(R.string.edit),
                             color = LiquidColors.Ink,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
@@ -136,13 +136,13 @@ fun FolderOverlayDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = "Tryb Cover Folder",
+                                text = str(R.string.cover_folder_mode),
                                 color = LiquidColors.Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Klik = 1. apka • Przesuń ↑ = otwórz folder",
+                                text = str(R.string.tap_first_app_swipe_open_folder),
                                 color = LiquidColors.ink(alpha = 0.62f),
                                 fontSize = 10.sp
                             )
@@ -242,7 +242,7 @@ fun FolderOverlayDialog(
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(
-                                text = "＋ Dodaj aplikacje do folderu",
+                                text = str(R.string.add_apps_to_folder),
                                 color = LiquidColors.Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -261,7 +261,7 @@ fun FolderOverlayDialog(
                     LiquidSearchField(
                         query = filterQuery,
                         onQueryChange = { filterQuery = it },
-                        placeholder = "Wybierz apki do dodania..."
+                        placeholder = str(R.string.choose_apps_to_add)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -318,7 +318,7 @@ fun FolderOverlayDialog(
                             .padding(vertical = 9.dp)
                     ) {
                         Text(
-                            text = "← Wróć do folderu",
+                            text = str(R.string.back_to_folder),
                             color = LiquidColors.Ink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium

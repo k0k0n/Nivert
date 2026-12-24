@@ -55,7 +55,7 @@ fun FocusProfileStrip(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "TRYB PULPITU",
+                    text = str(R.string.home_screen_mode),
                     color = LiquidColors.ink(alpha = 0.56f),
                     fontSize = 10.sp,
                     letterSpacing = 1.1.sp,
@@ -122,7 +122,7 @@ private fun ProfileChips(
                     .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = profile.name,
+                    text = profile.title,
                     color = LiquidColors.Ink,
                     fontSize = 11.5.sp,
                     // Pod kroplą grubość się nie zmienia, bo szerokość napisu poruszałaby całym rzędem.
@@ -177,7 +177,7 @@ fun FocusProfileEditorDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Profil: ${profile.name}",
+                        text = str(R.string.profile, profile.title),
                         color = LiquidColors.Ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -185,7 +185,7 @@ fun FocusProfileEditorDialog(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Widoczne strony, preset szkła i harmonogram",
+                        text = str(R.string.visible_pages_glass_preset_and_schedule),
                         color = LiquidColors.ink(alpha = 0.62f),
                         fontSize = 11.5.sp
                     )
@@ -205,7 +205,7 @@ fun FocusProfileEditorDialog(
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "WIDOCZNE STRONY PULPITU",
+                text = str(R.string.visible_home_screen_pages),
                 color = LiquidColors.ink(alpha = 0.56f),
                 fontSize = 10.5.sp,
                 letterSpacing = 1.1.sp,
@@ -228,7 +228,7 @@ fun FocusProfileEditorDialog(
                         .clickable { visiblePages = emptyList() }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text("Wszystkie ($safePages)", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Normal)
+                    Text(str(R.string.all, safePages), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Normal)
                 }
 
                 for (pageIdx in 0 until safePages) {
@@ -248,14 +248,14 @@ fun FocusProfileEditorDialog(
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("Strona ${pageIdx + 1}", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        Text(str(R.string.page, pageIdx + 1), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "PRESET WYGLĄDU PO WŁĄCZENIU PROFILU",
+                text = str(R.string.appearance_preset_used_with_this_profile),
                 color = LiquidColors.ink(alpha = 0.56f),
                 fontSize = 10.5.sp,
                 letterSpacing = 1.1.sp,
@@ -277,7 +277,7 @@ fun FocusProfileEditorDialog(
                         .clickable { presetId = null }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text("Bez zmiany", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (noPreset) FontWeight.Bold else FontWeight.Normal)
+                    Text(str(R.string.no_change), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (noPreset) FontWeight.Bold else FontWeight.Normal)
                 }
                 allPresets.forEach { preset ->
                     val sel = presetId == preset.id
@@ -289,7 +289,7 @@ fun FocusProfileEditorDialog(
                             .clickable { presetId = preset.id }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text(preset.name, color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        Text(preset.title, color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
@@ -301,9 +301,9 @@ fun FocusProfileEditorDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text("Harmonogram godzinowy", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(str(R.string.hourly_schedule), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "Automatycznie włącza profil w wybranych godzinach",
+                        text = str(R.string.turns_the_profile_on_automatically_at),
                         color = LiquidColors.ink(alpha = 0.58f),
                         fontSize = 11.sp
                     )
@@ -321,13 +321,13 @@ fun FocusProfileEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     HourStepperCard(
-                        label = "Od godziny",
+                        label = str(R.string.from),
                         hour = startHour,
                         onChange = { startHour = (it + 24) % 24 },
                         modifier = Modifier.weight(1f)
                     )
                     HourStepperCard(
-                        label = "Do godziny",
+                        label = str(R.string.until),
                         hour = endHour,
                         onChange = { endHour = (it + 24) % 24 },
                         modifier = Modifier.weight(1f)
@@ -356,7 +356,7 @@ fun FocusProfileEditorDialog(
                     }
                     .padding(vertical = 12.dp)
             ) {
-                Text("Zapisz profil", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.save_profile), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

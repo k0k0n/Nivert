@@ -73,7 +73,7 @@ object AutoBackupManager {
         } catch (e: Exception) {
             Log.w(TAG, "Nie udało się odczytać nazwy folderu SAF", e)
             null
-        } ?: treeUri.lastPathSegment?.substringAfterLast(':')?.ifBlank { "Wybrany folder" } ?: "Wybrany folder"
+        } ?: treeUri.lastPathSegment?.substringAfterLast(':')?.ifBlank { str(R.string.selected_folder) } ?: str(R.string.selected_folder)
 
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val shouldEnable = enableAfterPick || prefs.getBoolean(KEY_ENABLED, false)
@@ -129,16 +129,16 @@ object AutoBackupManager {
         val appCtx = context.applicationContext
         val status = loadStatus(appCtx)
         val uriStr = status.folderUri
-            ?: return recordFailure(appCtx, "Nie wybrano folderu docelowego")
+            ?: return recordFailure(appCtx, str(R.string.no_destination_folder_selected))
 
         val state = explicitState ?: TileStorage.loadState(appCtx)
-            ?: return recordFailure(appCtx, "Brak zapisanego układu do skopiowania")
+            ?: return recordFailure(appCtx, str(R.string.no_saved_layout_to_back_up))
 
         val treeUri = try {
             Uri.parse(uriStr)
         } catch (e: Exception) {
             Log.w(TAG, "Nieprawidłowy URI folderu kopii", e)
-            return recordFailure(appCtx, "Nieprawidłowy adres folderu")
+            return recordFailure(appCtx, str(R.string.invalid_folder_address))
         }
 
         val dir = try {
@@ -148,14 +148,14 @@ object AutoBackupManager {
             null
         }
         if (dir == null || !dir.exists() || !dir.canWrite()) {
-            return recordFailure(appCtx, "Brak uprawnień zapisu w wybranym folderze — wybierz go ponownie")
+            return recordFailure(appCtx, str(R.string.no_permission_to_write_to_the))
         }
 
         val payload = try {
             EncryptedBackupManager.createBackupBytes(appCtx, state, password = "")
         } catch (e: Exception) {
             Log.w(TAG, "Nie udało się spakować kopii zapasowej", e)
-            return recordFailure(appCtx, "Błąd pakowania kopii zapasowej")
+            return recordFailure(appCtx, str(R.string.could_not_pack_the_backup))
         }
 
         val fileName = AutoBackupPolicy.buildFileName(LocalDateTime.now())
@@ -165,7 +165,7 @@ object AutoBackupManager {
         }
         // Własny typ MIME zapobiega dopisywaniu „.bin” przez dostawcę plików Androida.
         val targetDoc = dir.createFile("application/x-nivert-backup", fileName)
-            ?: return recordFailure(appCtx, "Nie udało się utworzyć pliku w folderze")
+            ?: return recordFailure(appCtx, str(R.string.could_not_create_a_file_in))
         val savedName = targetDoc.name?.takeIf { it.isNotBlank() } ?: fileName
 
         try {
@@ -182,7 +182,7 @@ object AutoBackupManager {
             } catch (delErr: Exception) {
                 Log.w(TAG, "Nie udało się usunąć niepełnego pliku $savedName", delErr)
             }
-            return recordFailure(appCtx, "Błąd zapisu pliku kopii")
+            return recordFailure(appCtx, str(R.string.could_not_write_the_backup_file))
         }
 
         val pruned = pruneOldBackups(dir)

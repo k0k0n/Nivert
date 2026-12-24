@@ -1,8 +1,10 @@
 package app.nivert.launcher
 
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -121,46 +123,48 @@ data class SettingsDialogActions(
     val onRunAutoBackupNow: () -> Unit = {}
 )
 
-private enum class SettingsRoute(val title: String) {
-    ROOT("Ustawienia"),
-    UPDATES("Aktualizacje"),
-    THEME("Motyw"),
-    APPEARANCE("Wygląd"),
-    ICONS("Ikony"),
-    GRID("Siatka i etykiety"),
-    PAGES("Pulpit i strony"),
-    FOCUS("Profile skupienia"),
-    LIBRARY("Biblioteka aplikacji"),
-    SMART("Sugestie i wyspa"),
-    WIDGETS("Widżety"),
-    WEATHER("Pogoda"),
-    PHOTOS("Zdjęcia na widżecie"),
-    SEARCH("Wyszukiwarka"),
-    GESTURES("Gesty"),
-    PRIVACY("Prywatność i biometria"),
-    BACKUP("Kopia zapasowa"),
-    DIAGNOSTICS("Diagnostyka")
+private enum class SettingsRoute(@StringRes private val titleRes: Int) {
+    ROOT(R.string.settings),
+    UPDATES(R.string.updates),
+    THEME(R.string.theme),
+    APPEARANCE(R.string.appearance),
+    ICONS(R.string.icons),
+    GRID(R.string.grid_and_labels),
+    PAGES(R.string.home_screen_and_pages),
+    FOCUS(R.string.home_screen_profiles),
+    LIBRARY(R.string.app_library),
+    SMART(R.string.suggestions_and_island),
+    WIDGETS(R.string.widgets),
+    WEATHER(R.string.weather),
+    PHOTOS(R.string.widget_photos),
+    SEARCH(R.string.search_2),
+    GESTURES(R.string.gestures),
+    PRIVACY(R.string.privacy_and_biometrics),
+    BACKUP(R.string.backup),
+    DIAGNOSTICS(R.string.diagnostics);
+
+    val title: String get() = str(titleRes)
 }
 
 /** Słowa, po których szukajka na ekranie głównym znajduje podstronę. */
-private val settingsSearchKeywords: Map<SettingsRoute, String> = mapOf(
-    SettingsRoute.UPDATES to "ota github wersja aktualizacja pobierz zainstaluj co nowego zmiany zgłoś błąd kod źródłowy licencja prywatność",
-    SettingsRoute.THEME to "motyw płynne szkło soczewka załamana tapeta w szkle zdjęcie kropla paleta klasyczny barwy mat rozmycie krycie jasny ciemny przezroczystość kart docka jak system systemowy tryb kolory z tapety zaokrąglenie styl całego launchera",
-    SettingsRoute.APPEARANCE to "preset szkło wyrazistość przezroczystość pryzmat refrakcja tapeta adaptacja pasek nawigacji pełny ekran animacja ruch przewijanie długi tekst",
-    SettingsRoute.ICONS to "ikony paczka icon pack styl kolor ciemny barwione kształt rozmiar efekt 3d żyroskop wypukłość odcień",
-    SettingsRoute.GRID to "siatka kolumny układ etykiety podpisy",
-    SettingsRoute.PAGES to "strony pulpit usuń wyczyść sortuj alfabetycznie foldery luki porządek",
-    SettingsRoute.FOCUS to "profile skupienia focus harmonogram praca",
-    SettingsRoute.LIBRARY to "biblioteka aplikacji nowe aplikacje ukryte skróty",
-    SettingsRoute.SMART to "sugestie inteligentne podpowiedzi wyspa aktywności muzyka minutnik połączenie nawigacja historia",
-    SettingsRoute.WIDGETS to "widżety powiadomienia muzyka kalendarz inteligentny stos uprawnienia",
-    SettingsRoute.WEATHER to "pogoda miasto gps lokalizacja open-meteo",
-    SettingsRoute.PHOTOS to "zdjęcia album ramka widżet zdjęć",
-    SettingsRoute.SEARCH to "wyszukiwarka szukaj wyszukiwanie kontakty auto uruchamianie",
-    SettingsRoute.GESTURES to "gesty przesunięcie w górę w dół",
-    SettingsRoute.PRIVACY to "prywatność biometria odcisk ukryte zablokowane",
-    SettingsRoute.BACKUP to "kopia zapasowa backup eksport import nivertbackup aes automatyczna folder przywróć",
-    SettingsRoute.DIAGNOSTICS to "diagnostyka błąd crash log raport"
+private val settingsSearchKeywords: Map<SettingsRoute, Int> = mapOf(
+    SettingsRoute.UPDATES to R.string.ota_github_version_update_download_install,
+    SettingsRoute.THEME to R.string.theme_fluid_glass_lens_refracted_wallpaper,
+    SettingsRoute.APPEARANCE to R.string.preset_glass_clarity_transparency_prism_refr,
+    SettingsRoute.ICONS to R.string.icons_icon_pack_style_color_colour,
+    SettingsRoute.GRID to R.string.grid_columns_layout_labels_captions,
+    SettingsRoute.PAGES to R.string.pages_home_screen_remove_clear_sort,
+    SettingsRoute.FOCUS to R.string.profiles_focus_schedule_work_modes,
+    SettingsRoute.LIBRARY to R.string.library_apps_new_apps_hidden_shortcuts,
+    SettingsRoute.SMART to R.string.suggestions_smart_hints_island_activity_musi,
+    SettingsRoute.WIDGETS to R.string.widgets_notifications_music_calendar_adaptiv,
+    SettingsRoute.WEATHER to R.string.weather_city_gps_location_open_meteo,
+    SettingsRoute.PHOTOS to R.string.photos_album_frame_photo_widget,
+    SettingsRoute.SEARCH to R.string.search_find_contacts_auto_launch,
+    SettingsRoute.GESTURES to R.string.gestures_swipe_up_down,
+    SettingsRoute.PRIVACY to R.string.privacy_biometrics_fingerprint_hidden_locked,
+    SettingsRoute.BACKUP to R.string.backup_export_import_nivertbackup_aes_automa,
+    SettingsRoute.DIAGNOSTICS to R.string.diagnostics_error_crash_log_report
 )
 
 private fun foldForSearch(text: String): String =
@@ -444,7 +448,7 @@ private fun SettingsTopBar(
                     .align(Alignment.CenterEnd)
                     .graphicsLayer { alpha = 1f - progress }
             ) {
-                Text(text = "Gotowe", color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(text = str(R.string.done), color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -537,11 +541,11 @@ private fun SettingsRootPage(
     val hasOtaBadge = otaState.hasUpdate
     val hasCrash = remember { !CrashLog.getLastCrash(context).isNullOrBlank() }
     val presetName = currentPresetName(settings, dialogState.customPresets)
-    val profileName = dialogState.focusProfiles.firstOrNull { it.id == dialogState.activeProfileId }?.name
+    val profileName = dialogState.focusProfiles.firstOrNull { it.id == dialogState.activeProfileId }?.title
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "Ustawienia",
+            text = str(R.string.settings),
             color = LiquidColors.Ink,
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
@@ -555,11 +559,11 @@ private fun SettingsRootPage(
         val matches = SettingsRoute.entries.filter { r ->
             r != SettingsRoute.ROOT &&
                 (foldForSearch(r.title).contains(query) ||
-                    foldForSearch(settingsSearchKeywords[r].orEmpty()).contains(query))
+                    foldForSearch(settingsSearchKeywords[r]?.let { str(it) }.orEmpty()).contains(query))
         }
         if (matches.isEmpty()) {
             Text(
-                text = "Brak wyników dla „${searchQuery.trim()}”",
+                text = str(R.string.no_results_for, searchQuery.trim()),
                 color = SettingsTokens.Secondary,
                 fontSize = 15.sp,
                 textAlign = TextAlign.Center,
@@ -568,7 +572,7 @@ private fun SettingsRootPage(
                     .padding(top = 24.dp)
             )
         } else {
-            SettingsGroup(header = "Wyniki", separatorInset = SettingsTokens.IconInset) {
+            SettingsGroup(header = str(R.string.results), separatorInset = SettingsTokens.IconInset) {
                 matches.forEach { r ->
                     val (icon, color) = routeIcon(r)
                     SettingsNavRow(label = r.title, icon = icon, iconColor = color, onClick = { onNavigate(r) })
@@ -590,12 +594,22 @@ private fun SettingsRootPage(
         RootRow(
             SettingsRoute.ICONS,
             onNavigate,
-            value = if (settings.hasThemedIcons) "Z motywu" else settings.iconStyle.label
+            value = if (settings.hasThemedIcons) str(R.string.from_theme) else settings.iconStyle.label
         )
         RootRow(SettingsRoute.GRID, onNavigate, value = "${settings.gridCols}×6")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val context = LocalContext.current
+            SettingsNavRow(
+                label = str(R.string.language),
+                icon = LiquidIconKind.GLOBE,
+                iconColor = SettingsTokens.Blue,
+                value = str(R.string.language_name),
+                onClick = { AppText.openLanguageSettings(context) }
+            )
+        }
     }
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
-        RootRow(SettingsRoute.PAGES, onNavigate, value = "${dialogState.pageCount} str.")
+        RootRow(SettingsRoute.PAGES, onNavigate, value = strCount(R.plurals.pages, dialogState.pageCount))
         RootRow(SettingsRoute.FOCUS, onNavigate, value = profileName)
         RootRow(SettingsRoute.LIBRARY, onNavigate)
     }
@@ -604,13 +618,13 @@ private fun SettingsRootPage(
             SettingsRoute.SMART,
             onNavigate,
             value = when {
-                settings.smartSuggestionsEnabled && settings.liquidIslandEnabled -> "Włączone"
-                settings.smartSuggestionsEnabled || settings.liquidIslandEnabled -> "Częściowo"
-                else -> "Wyłączone"
+                settings.smartSuggestionsEnabled && settings.liquidIslandEnabled -> str(R.string.on_2)
+                settings.smartSuggestionsEnabled || settings.liquidIslandEnabled -> str(R.string.partly)
+                else -> str(R.string.off)
             }
         )
         RootRow(SettingsRoute.WIDGETS, onNavigate)
-        RootRow(SettingsRoute.WEATHER, onNavigate, value = settings.weatherCity)
+        RootRow(SettingsRoute.WEATHER, onNavigate, value = cityTitle(settings.weatherCity))
         RootRow(
             SettingsRoute.PHOTOS,
             onNavigate,
@@ -626,19 +640,19 @@ private fun SettingsRootPage(
         RootRow(
             SettingsRoute.BACKUP,
             onNavigate,
-            value = if (dialogState.autoBackupStatus.enabled) "Co 7 dni" else "Ręcznie"
+            value = if (dialogState.autoBackupStatus.enabled) str(R.string.every_7_days) else str(R.string.manual)
         )
         SettingsNavRow(
-            label = "Domyślny launcher",
+            label = str(R.string.default_launcher),
             icon = LiquidIconKind.HOME,
             iconColor = SettingsTokens.Orange,
             onClick = actions.onOpenHomeSettings
         )
-        RootRow(SettingsRoute.DIAGNOSTICS, onNavigate, value = if (hasCrash) "1 raport" else null)
+        RootRow(SettingsRoute.DIAGNOSTICS, onNavigate, value = if (hasCrash) str(R.string.n1_report) else null)
     }
 
     Text(
-        text = "Nivert · prywatny launcher\naktualizacje przez GitHub",
+        text = str(R.string.nivert_private_launcher_updates_via_github),
         color = SettingsTokens.Header,
         fontSize = 12.5.sp,
         textAlign = TextAlign.Center,
@@ -690,9 +704,9 @@ private fun currentPresetName(settings: LauncherSettings, customPresets: List<Ap
         settings.iconShape == p.iconShape &&
         settings.depth3DMode == p.depth3DMode &&
         settings.prismGlassEnabled == p.prismGlassEnabled
-    return builtInAppearancePresets().firstOrNull(::matches)?.name
-        ?: customPresets.firstOrNull(::matches)?.name
-        ?: "Własny"
+    return builtInAppearancePresets().firstOrNull(::matches)?.title
+        ?: customPresets.firstOrNull(::matches)?.title
+        ?: str(R.string.custom)
 }
 
 @Composable
@@ -710,7 +724,7 @@ private fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) 
         LiquidIcon(LiquidIconKind.SEARCH, size = 17.dp, tint = LiquidColors.ink(alpha = 0.72f))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text(text = "Szukaj", color = LiquidColors.ink(alpha = 0.60f), fontSize = SettingsTokens.LabelSize)
+                Text(text = str(R.string.search), color = LiquidColors.ink(alpha = 0.60f), fontSize = SettingsTokens.LabelSize)
             }
             BasicTextField(
                 value = query,
@@ -769,14 +783,14 @@ private fun SettingsVersionCard(otaState: OtaUiState, hasUpdate: Boolean, onClic
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text = "Nivert", color = LiquidColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                text = "Wersja ${otaState.currentVersionName} (build ${otaState.currentVersionCode})",
+                text = str(R.string.version_build, otaState.currentVersionName, otaState.currentVersionCode),
                 color = SettingsTokens.Secondary,
                 fontSize = 13.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (hasUpdate) "Dostępna aktualizacja" else "Aktualizacje i co nowego",
+                text = if (hasUpdate) str(R.string.update_available) else str(R.string.updates_and_whats_new),
                 color = if (hasUpdate) SettingsTokens.Accent else SettingsTokens.Secondary,
                 fontSize = 13.5.sp,
                 fontWeight = if (hasUpdate) FontWeight.SemiBold else FontWeight.Normal,
@@ -827,31 +841,31 @@ private fun UpdatesPage(
     val context = LocalContext.current
     var autoDownload by remember { mutableStateOf(OtaHub.isAutoDownloadEnabled(context)) }
 
-    SettingsGroup(header = "Wersja") {
+    SettingsGroup(header = str(R.string.version)) {
         SettingsValueRow(
-            label = "Zainstalowana",
+            label = str(R.string.installed),
             value = "v${otaState.currentVersionName} (build ${otaState.currentVersionCode})"
         )
         val available = otaState.availableRelease
         if (available != null && otaState.hasUpdate) {
-            SettingsValueRow(label = "Dostępna", value = "v${available.versionName}", valueColor = LiquidColors.SuccessLight)
+            SettingsValueRow(label = str(R.string.available), value = "v${available.versionName}", valueColor = LiquidColors.SuccessLight)
         }
     }
 
     SettingsGroup(footer = otaState.message.takeIf { it.isNotBlank() }) {
         when (otaState.status) {
             OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL, OtaStatus.INSTALLING ->
-                SettingsActionRow(label = "Zobacz aktualizację", onClick = actions.onOpenUpdate)
+                SettingsActionRow(label = str(R.string.view_update), onClick = actions.onOpenUpdate)
             OtaStatus.DOWNLOADING -> SettingsActionRow(
-                label = "Pobieranie… ${(otaState.downloadProgress * 100).toInt()}%",
+                label = str(R.string.downloading_2, (otaState.downloadProgress * 100).toInt()),
                 onClick = actions.onOpenUpdate
             )
             OtaStatus.CHECKING -> SettingsActionRow(
-                label = "Sprawdzanie… (dotknij, aby anulować)",
+                label = str(R.string.checking_tap_to_cancel),
                 onClick = { OtaHub.cancelActiveOperation(context) }
             )
             else -> SettingsActionRow(
-                label = "Sprawdź aktualizacje",
+                label = str(R.string.check_for_updates),
                 onClick = {
                     OtaHub.startCheckForUpdate(context, silent = false)
                 }
@@ -861,8 +875,8 @@ private fun UpdatesPage(
 
     SettingsGroup {
         SettingsToggleRow(
-            label = "Pobieraj w tle",
-            subtitle = "Tylko przez Wi-Fi",
+            label = str(R.string.download_in_background),
+            subtitle = str(R.string.only_over_wi_fi),
             checked = autoDownload,
             onCheckedChange = { enabled ->
                 autoDownload = enabled
@@ -871,7 +885,7 @@ private fun UpdatesPage(
         )
         if (!hasPostNotificationsAccess) {
             SettingsActionRow(
-                label = "Włącz powiadomienia o aktualizacjach",
+                label = str(R.string.turn_on_update_notifications),
                 onClick = actions.onRequestPostNotifications
             )
         }
@@ -879,7 +893,7 @@ private fun UpdatesPage(
 
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
         SettingsNavRow(
-            label = "Co nowego",
+            label = str(R.string.whats_new),
             icon = LiquidIconKind.SPARKLES,
             iconColor = SettingsTokens.Purple,
             onClick = {
@@ -888,13 +902,13 @@ private fun UpdatesPage(
             }
         )
         SettingsNavRow(
-            label = "Zgłoś błąd",
+            label = str(R.string.report_a_bug),
             icon = LiquidIconKind.MESSAGE,
             iconColor = SettingsTokens.Orange,
             onClick = { SystemActions.openPage(context, OtaHub.PROJECT_PAGE + "/issues/new/choose") }
         )
         SettingsNavRow(
-            label = "Kod źródłowy i licencja",
+            label = str(R.string.source_code_and_licence),
             icon = LiquidIconKind.GLOBE,
             iconColor = SettingsTokens.Blue,
             onClick = { SystemActions.openPage(context, OtaHub.PROJECT_PAGE) }
@@ -912,8 +926,8 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
         ?: if (light) PaletteTokens.BaselineLight else PaletteTokens.Baseline
 
     SettingsGroup(
-        header = "Motyw",
-        footer = "Zmienia wygląd całego launchera. Układ pulpitu, widżety i foldery zostają bez zmian."
+        header = str(R.string.theme),
+        footer = str(R.string.changes_the_look_of_the_whole)
     ) {
         SettingsCustomRow {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -938,12 +952,12 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
 
     val isGlassTheme = settings.themeStyle == ThemeStyle.GLASS
     SettingsGroup(
-        header = "Wygląd",
-        footer = "„Jak system” przełącza motyw razem z trybem ciemnym telefonu." +
+        header = str(R.string.appearance),
+        footer = str(R.string.follow_system_switches_the_theme_together) +
             if (isGlassTheme) {
                 ""
             } else {
-                " Krycie dotyczy widżetów, docka, paska Szukaj i folderów: im mniej, tym mocniej widać tapetę."
+                str(R.string.opacity_applies_to_widgets_the_dock)
             }
     ) {
         SettingsSegmentedRow(
@@ -953,7 +967,7 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
         )
         if (!isGlassTheme) {
             SettingsSliderRow(
-                label = "Krycie kart",
+                label = str(R.string.card_opacity),
                 valueText = { "${(it * 100).roundToInt()}%" },
                 value = settings.cardOpacity,
                 valueRange = MIN_CARD_OPACITY..1f,
@@ -965,11 +979,11 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
     when (settings.themeStyle) {
         ThemeStyle.GLASS -> {
         SettingsGroup(
-            header = "Tylko w tym motywie",
-            footer = "Presety i pryzmat są w „Wygląd”, a styl, kształt i efekt 3D w „Ikony”."
+            header = str(R.string.only_in_this_theme),
+            footer = str(R.string.presets_and_the_prism_are_in)
         ) {
             SettingsSliderRow(
-                label = "Przezroczystość szkła",
+                label = str(R.string.glass_transparency),
                 valueText = { "${(it * 100).roundToInt()}%" },
                 value = 1f - settings.glassClarity,
                 valueRange = 0f..1f,
@@ -977,8 +991,8 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
             )
             if (lensSupported()) {
                 SettingsToggleRow(
-                    label = "Soczewka",
-                    subtitle = "Krawędzie szkła wyginają to, co pod nimi przejeżdża",
+                    label = str(R.string.lens),
+                    subtitle = str(R.string.the_edges_of_the_glass_bend),
                     checked = settings.liquidLensEnabled,
                     onCheckedChange = { onUpdateSettings(settings.copy(liquidLensEnabled = it)) }
                 )
@@ -987,29 +1001,29 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
         if (lensSupported() && settings.liquidLensEnabled) WallpaperLensGroup(settings, actions)
         }
         ThemeStyle.PALETTE -> SettingsGroup(
-            header = "Tylko w tym motywie",
-            footer = "Ikony ustawione ręcznie zachowują własny obrazek. Ustawienia szkła wrócą razem z motywem Płynne szkło."
+            header = str(R.string.only_in_this_theme),
+            footer = str(R.string.icons_you_set_by_hand_keep)
         ) {
             SettingsToggleRow(
-                label = "Zmieniaj ikony z motywem",
-                subtitle = "Okrągłe, w kolorach palety",
+                label = str(R.string.change_icons_with_the_theme),
+                subtitle = str(R.string.round_in_palette_colours),
                 checked = settings.themeIconsEnabled,
                 onCheckedChange = { onUpdateSettings(settings.copy(themeIconsEnabled = it)) }
             )
             SettingsSegmentedRow(
-                label = "Efekt 3D",
+                label = str(R.string.n3d_effect),
                 options = Depth3DMode.entries.map { it.label },
                 selectedIndex = Depth3DMode.entries.indexOf(settings.depth3DMode),
                 onSelect = { index -> onUpdateSettings(settings.copy(depth3DMode = Depth3DMode.entries[index])) }
             )
             SettingsToggleRow(
-                label = "Paleta z tapety",
-                subtitle = "Wyłączona: standardowy fiolet",
+                label = str(R.string.palette_from_wallpaper),
+                subtitle = str(R.string.off_standard_violet),
                 checked = settings.paletteFromWallpaper,
                 onCheckedChange = { onUpdateSettings(settings.copy(paletteFromWallpaper = it)) }
             )
             SettingsSliderRow(
-                label = "Zaokrąglenie kart",
+                label = str(R.string.card_corner_radius),
                 valueText = { "${it.roundToInt()}" },
                 value = settings.paletteCardRadius,
                 valueRange = PaletteTokens.MIN_CARD_RADIUS..PaletteTokens.MAX_CARD_RADIUS,
@@ -1017,23 +1031,23 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
             )
         }
         ThemeStyle.CLASSIC -> SettingsGroup(
-            header = "Tylko w tym motywie",
-            footer = "Ikony ustawione ręcznie zachowują własny obrazek. Ustawienia szkła wrócą razem z motywem Płynne szkło."
+            header = str(R.string.only_in_this_theme),
+            footer = str(R.string.icons_you_set_by_hand_keep)
         ) {
             SettingsToggleRow(
-                label = "Zmieniaj ikony z motywem",
-                subtitle = "Zaokrąglone kwadraty w pełnym kolorze",
+                label = str(R.string.change_icons_with_the_theme),
+                subtitle = str(R.string.rounded_squares_in_full_colour),
                 checked = settings.themeIconsEnabled,
                 onCheckedChange = { onUpdateSettings(settings.copy(themeIconsEnabled = it)) }
             )
             SettingsSegmentedRow(
-                label = "Efekt 3D",
+                label = str(R.string.n3d_effect),
                 options = Depth3DMode.entries.map { it.label },
                 selectedIndex = Depth3DMode.entries.indexOf(settings.depth3DMode),
                 onSelect = { index -> onUpdateSettings(settings.copy(depth3DMode = Depth3DMode.entries[index])) }
             )
             SettingsToggleRow(
-                label = "Rozmyte tło pod oknami",
+                label = str(R.string.blurred_background_under_windows),
                 checked = settings.classicBlurEnabled,
                 onCheckedChange = { onUpdateSettings(settings.copy(classicBlurEnabled = it)) }
             )
@@ -1046,20 +1060,19 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
 private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDialogActions) {
     val photo by WallpaperCopy.photo.collectAsStateWithLifecycle()
     SettingsGroup(
-        header = "Tapeta w szkle",
-        footer = "Nivert ustawi wybrane zdjęcie jako tapetę pulpitu, a jego kopię zostawi tylko w telefonie. " +
-            "Zdjęcie jest przycinane do środka. Przy wyglądzie „Jak system” ciemniejsze zdjęcie daje białe napisy także w dzień. Gdy zmienisz tapetę poza Nivert, szkło wróci do zwykłego wyglądu."
+        header = str(R.string.wallpaper_in_glass),
+        footer = str(R.string.nivert_sets_the_chosen_photo_as)
     ) {
         SettingsToggleRow(
-            label = "Tapeta załamana w szkle",
-            subtitle = "Pełne szkło w widżetach, docku, oknach i ikonach „Szkło”: tapeta powiększona w środku i wygięta na brzegu",
+            label = str(R.string.refracted_wallpaper_in_glass),
+            subtitle = str(R.string.full_glass_in_widgets_the_dock),
             checked = settings.wallpaperLensEnabled,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(wallpaperLensEnabled = it).let { new -> if (it) new.withGlassClarity(0f) else new }) }
         )
         if (settings.wallpaperLensEnabled) {
             SettingsNavRow(
-                label = "Zdjęcie tapety",
-                value = if (photo != null) "Zmień" else "Wybierz",
+                label = str(R.string.wallpaper_photo),
+                value = if (photo != null) str(R.string.change) else str(R.string.choose),
                 onClick = actions.onPickGlassWallpaper
             )
         }
@@ -1084,7 +1097,7 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
     val builtInPresets = remember { builtInAppearancePresets() }
     val currentName = currentPresetName(settings, dialogState.customPresets)
 
-    SettingsGroup(header = "Presety") {
+    SettingsGroup(header = str(R.string.presets)) {
         SettingsCustomRow {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1093,15 +1106,15 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
             ) {
                 builtInPresets.forEach { preset ->
                     PresetChip(
-                        name = preset.name,
-                        selected = preset.name == currentName,
+                        name = preset.title,
+                        selected = preset.title == currentName,
                         onClick = { actions.onApplyPreset(preset) }
                     )
                 }
                 dialogState.customPresets.forEach { preset ->
                     PresetChip(
-                        name = preset.name,
-                        selected = preset.name == currentName,
+                        name = preset.title,
+                        selected = preset.title == currentName,
                         onClick = { actions.onApplyPreset(preset) },
                         onDelete = { actions.onDeleteCustomPreset(preset.id) }
                     )
@@ -1112,7 +1125,7 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
             SettingsTextFieldRow(
                 value = presetName,
                 onValueChange = { presetName = it.take(24) },
-                placeholder = "Nazwa presetu",
+                placeholder = str(R.string.preset_name),
                 onDone = {
                     val clean = presetName.trim()
                     if (clean.isNotEmpty()) {
@@ -1123,7 +1136,7 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
                 },
                 trailing = {
                     Text(
-                        text = "Zapisz",
+                        text = str(R.string.save),
                         color = SettingsTokens.Accent,
                         fontSize = SettingsTokens.LabelSize,
                         fontWeight = FontWeight.SemiBold,
@@ -1142,20 +1155,20 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
                 }
             )
         } else {
-            SettingsActionRow(label = "Zapisz obecny wygląd jako preset", onClick = { showSavePreset = true })
+            SettingsActionRow(label = str(R.string.save_the_current_look_as_a), onClick = { showSavePreset = true })
         }
     }
 
     var previewClarity by remember(settings.glassClarity) { mutableFloatStateOf(settings.glassClarity) }
     SettingsGroup(
-        header = "Szkło",
-        footer = "Tapeta pozostaje w 100% ostra. Rozmycie działa tylko pod otwartymi oknami, takimi jak wyszukiwarka i Ustawienia."
+        header = str(R.string.glass),
+        footer = str(R.string.the_wallpaper_stays_100_sharp_blur)
     ) {
         SettingsCustomRow {
             GlassPreview(settings) { previewClarity }
         }
         SettingsSliderRow(
-            label = "Przezroczystość szkła",
+            label = str(R.string.glass_transparency),
             valueText = { "${(it * 100).roundToInt()}%" },
             value = 1f - settings.glassClarity,
             valueRange = 0f..1f,
@@ -1163,12 +1176,12 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
             onValueChange = { onUpdateSettings(settings.withGlassClarity(1f - it)) }
         )
         SettingsToggleRow(
-            label = "Refrakcja pryzmatu",
+            label = str(R.string.prism_refraction),
             checked = settings.prismGlassEnabled,
             onCheckedChange = { onUpdateSettings(settings.copy(prismGlassEnabled = it)) }
         )
         SettingsToggleRow(
-            label = "Adaptacja szkła do tapety",
+            label = str(R.string.adapt_glass_to_the_wallpaper),
             checked = settings.adaptiveWallpaperTint,
             onCheckedChange = { onUpdateSettings(settings.copy(adaptiveWallpaperTint = it)) }
         )
@@ -1209,7 +1222,7 @@ private fun GlassPreview(saved: LauncherSettings, clarity: () -> Float) {
                 .border(1.dp, previewRim, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp)
         ) {
-            Text(text = "Podgląd szkła", color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = str(R.string.glass_preview), color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 text = "${((1f - settings.glassClarity) * 100).roundToInt()}%",
                 color = LiquidColors.ink(alpha = 0.88f),
@@ -1224,19 +1237,19 @@ private fun GlassPreview(saved: LauncherSettings, clarity: () -> Float) {
 private fun ScreenAppearanceGroup(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
     val onUpdateSettings = actions.onUpdateSettings
-    SettingsGroup(header = "Ekran") {
+    SettingsGroup(header = str(R.string.screen)) {
         SettingsToggleRow(
-            label = "Ukryj pasek nawigacji",
-            subtitle = "Pełny ekran",
+            label = str(R.string.hide_navigation_bar),
+            subtitle = str(R.string.full_screen),
             checked = settings.hideNavigationBar,
             onCheckedChange = { onUpdateSettings(settings.copy(hideNavigationBar = it)) }
         )
         SettingsToggleRow(
-            label = "Przewijanie długich tekstów",
+            label = str(R.string.scroll_long_texts),
             subtitle = if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                "Widżety i wyspa"
+                str(R.string.widgets_and_island)
             } else {
-                "Nie działa: animacje są wyłączone w ustawieniach Androida"
+                str(R.string.not_working_animations_are_turned_off)
             },
             checked = settings.marqueeTextEnabled,
             onCheckedChange = { onUpdateSettings(settings.copy(marqueeTextEnabled = it)) }
@@ -1295,15 +1308,15 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     val packs = dialogState.installedIconPacks
 
     SettingsGroup(
-        header = "Paczka ikon",
+        header = str(R.string.icon_pack),
         footer = if (packs.isEmpty()) {
-            "Wykrywa paczki ikon zainstalowane w telefonie. Pojedynczą ikonę zmienisz z menu przytrzymania."
+            str(R.string.finds_icon_packs_installed_on_your)
         } else {
-            "Paczki działają ze wszystkimi stylami szkła i barwienia. Pojedynczą ikonę zmienisz z menu przytrzymania."
+            str(R.string.packs_work_with_all_glass_and)
         }
     ) {
         SettingsCheckRow(
-            label = "Systemowe",
+            label = str(R.string.system),
             selected = settings.iconPackPackage.isNullOrBlank(),
             onClick = { onUpdateSettings(settings.copy(iconPackPackage = null)) }
         )
@@ -1317,9 +1330,9 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     }
 
     if (settings.themeStyle != ThemeStyle.GLASS) {
-        SettingsGroup(footer = if (settings.hasThemedIcons) "Styl i kształt ikon ustala teraz motyw." else null) {
+        SettingsGroup(footer = if (settings.hasThemedIcons) str(R.string.icon_style_and_shape_are_now) else null) {
             SettingsToggleRow(
-                label = "Zmieniaj ikony z motywem",
+                label = str(R.string.change_icons_with_the_theme),
                 checked = settings.themeIconsEnabled,
                 onCheckedChange = { onUpdateSettings(settings.copy(themeIconsEnabled = it)) }
             )
@@ -1327,7 +1340,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     }
 
     if (!settings.hasThemedIcons) {
-        SettingsGroup(header = "Styl ikon") {
+        SettingsGroup(header = str(R.string.icon_style)) {
             SettingsSegmentedRow(
                 options = IconStyle.entries.map { it.label },
                 selectedIndex = IconStyle.entries.indexOf(settings.iconStyle),
@@ -1338,9 +1351,9 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
 
     if (settings.iconStyle == IconStyle.TINTED && !settings.hasThemedIcons) {
         val previewTint = glassPalette.effectiveIconTintColor(settings)
-        SettingsGroup(header = "Barwienie") {
+        SettingsGroup(header = str(R.string.tint)) {
             SettingsToggleRow(
-                label = "Kolor z tapety",
+                label = str(R.string.colour_from_wallpaper),
                 checked = settings.tintFollowWallpaper,
                 onCheckedChange = { onUpdateSettings(settings.copy(tintFollowWallpaper = it)) }
             )
@@ -1348,7 +1361,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
                 SettingsCustomRow {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Odcień",
+                            text = str(R.string.hue),
                             color = LiquidColors.Ink,
                             fontSize = SettingsTokens.LabelSize,
                             modifier = Modifier.weight(1f)
@@ -1366,7 +1379,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
                 }
             }
             SettingsSliderRow(
-                label = "Intensywność",
+                label = str(R.string.intensity),
                 valueText = { "${(it * 100).roundToInt()}%" },
                 value = settings.tintStrength,
                 valueRange = 0.35f..1.0f,
@@ -1375,7 +1388,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
         }
     }
 
-    SettingsGroup(header = if (settings.hasThemedIcons) "Rozmiar" else "Kształt i rozmiar") {
+    SettingsGroup(header = if (settings.hasThemedIcons) str(R.string.size) else str(R.string.shape_and_size)) {
         if (!settings.hasThemedIcons) SettingsCustomRow {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 IconShapeOption.entries.forEach { option ->
@@ -1414,7 +1427,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
             }
         }
         SettingsSliderRow(
-            label = "Rozmiar ikon",
+            label = str(R.string.icon_size),
             valueText = { "${(it * 100).roundToInt()}%" },
             value = settings.iconScale,
             valueRange = 0.80f..1.20f,
@@ -1423,8 +1436,8 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     }
 
     SettingsGroup(
-        header = "Efekt 3D",
-        footer = "Wypukłość ikon i szkła oraz reakcja na przechylenie telefonu (żyroskop)."
+        header = str(R.string.n3d_effect),
+        footer = str(R.string.depth_of_icons_and_glass_and)
     ) {
         SettingsSegmentedRow(
             options = Depth3DMode.entries.map { it.label },
@@ -1438,7 +1451,7 @@ private fun IconsPage(dialogState: SettingsDialogState, actions: SettingsDialogA
 private fun GridPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
     val gridOptions = listOf(4, 5)
-    SettingsGroup(header = "Układ siatki", footer = "${if (settings.gridCols == 4) "4 kolumny" else "${settings.gridCols} kolumn"} × 6 rzędów na stronę.") {
+    SettingsGroup(header = str(R.string.grid_layout), footer = strCount(R.plurals.grid_size, settings.gridCols)) {
         SettingsSegmentedRow(
             options = gridOptions.map { "$it×6" },
             selectedIndex = gridOptions.indexOf(settings.gridCols).coerceAtLeast(0),
@@ -1447,7 +1460,7 @@ private fun GridPage(dialogState: SettingsDialogState, actions: SettingsDialogAc
     }
     SettingsGroup {
         SettingsToggleRow(
-            label = "Podpisy pod ikonami",
+            label = str(R.string.labels_under_icons),
             checked = settings.showLabels,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(showLabels = it)) }
         )
@@ -1461,19 +1474,19 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     val current = dialogState.currentPageIndex + 1
 
     SettingsGroup(
-        header = "Strona $current z $pageCount",
-        footer = "Usunięte z pulpitu aplikacje nie są odinstalowywane — trafiają do Biblioteki aplikacji."
+        header = str(R.string.page_of, current, pageCount),
+        footer = str(R.string.apps_removed_from_the_home_screen)
     ) {
         if (pageCount > 1) {
             SettingsActionRow(
-                label = "Zostaw tylko 1. stronę",
+                label = str(R.string.keep_only_page_1),
                 danger = true,
                 onClick = {
                     confirm(
                         SettingsConfirmRequest(
-                            title = "Zostawić tylko pierwszą stronę?",
-                            message = "Usunie ${pageCount - 1} str. Aplikacje z nich trafią do Biblioteki.",
-                            confirmLabel = "Zostaw tylko 1. stronę"
+                            title = str(R.string.keep_only_the_first_page),
+                            message = strCount(R.plurals.removes_pages, pageCount - 1),
+                            confirmLabel = str(R.string.keep_only_page_1)
                         ) {
                             actions.onKeepOnlyFirstPage()
                             actions.onDismiss()
@@ -1482,13 +1495,13 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
                 }
             )
             SettingsActionRow(
-                label = "Usuń bieżącą stronę",
+                label = str(R.string.remove_current_page),
                 danger = true,
                 onClick = {
                     confirm(
                         SettingsConfirmRequest(
-                            title = "Usunąć stronę $current?",
-                            confirmLabel = "Usuń stronę"
+                            title = str(R.string.remove_page, current),
+                            confirmLabel = str(R.string.remove_page_2)
                         ) {
                             actions.onDeleteCurrentPage()
                             actions.onDismiss()
@@ -1498,14 +1511,14 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
             )
         }
         SettingsActionRow(
-            label = "Wyczyść bieżącą stronę",
+            label = str(R.string.clear_current_page),
             danger = true,
             onClick = {
                 confirm(
                     SettingsConfirmRequest(
-                        title = "Wyczyścić stronę $current?",
-                        message = "Strona zostanie, a ikony z niej trafią do Biblioteki.",
-                        confirmLabel = "Wyczyść stronę"
+                        title = str(R.string.clear_page, current),
+                        message = str(R.string.the_page_stays_its_icons_go),
+                        confirmLabel = str(R.string.clear_page_2)
                     ) {
                         actions.onClearCurrentPage()
                         actions.onDismiss()
@@ -1515,9 +1528,9 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
         )
     }
 
-    SettingsGroup(header = "Porządek i sortowanie", separatorInset = SettingsTokens.IconInset) {
+    SettingsGroup(header = str(R.string.tidy_up_and_sort), separatorInset = SettingsTokens.IconInset) {
         SettingsActionRow(
-            label = "Domknij luki",
+            label = str(R.string.close_gaps),
             icon = LiquidIconKind.SPARKLES,
             iconColor = SettingsTokens.Blue,
             onClick = {
@@ -1526,7 +1539,7 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
             }
         )
         SettingsActionRow(
-            label = "Najczęściej używane na początku",
+            label = str(R.string.most_used_first),
             icon = LiquidIconKind.FLAME,
             iconColor = SettingsTokens.Orange,
             onClick = {
@@ -1535,7 +1548,7 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
             }
         )
         SettingsActionRow(
-            label = "Grupuj tematycznie w foldery",
+            label = str(R.string.group_into_folders_by_topic),
             icon = LiquidIconKind.FOLDER,
             iconColor = SettingsTokens.Purple,
             onClick = {
@@ -1544,7 +1557,7 @@ private fun PagesPage(dialogState: SettingsDialogState, actions: SettingsDialogA
             }
         )
         SettingsActionRow(
-            label = "Sortuj alfabetycznie (A–Z)",
+            label = str(R.string.sort_alphabetically_a_z),
             icon = LiquidIconKind.SORT_AZ,
             iconColor = SettingsTokens.Indigo,
             onClick = {
@@ -1568,10 +1581,10 @@ private fun FocusPage(dialogState: SettingsDialogState, actions: SettingsDialogA
         }
     )
     SettingsGroup(
-        footer = "Dotknij profil, aby przełączyć strony i wygląd. Dotknij ⚙ przy profilu, aby wybrać widoczne strony, preset szkła i godziny."
+        footer = str(R.string.tap_a_profile_to_switch_pages)
     ) {
         SettingsToggleRow(
-            label = "Automatyczny harmonogram",
+            label = str(R.string.automatic_schedule),
             checked = dialogState.autoProfileScheduleEnabled,
             onCheckedChange = actions.onToggleAutoProfileSchedule
         )
@@ -1581,9 +1594,9 @@ private fun FocusPage(dialogState: SettingsDialogState, actions: SettingsDialogA
 @Composable
 private fun LibraryPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
-    SettingsGroup(footer = "Nowo zainstalowane aplikacje nie zaśmiecają ekranu głównego — od razu trafiają do Biblioteki.") {
+    SettingsGroup(footer = str(R.string.newly_installed_apps_dont_clutter_the)) {
         SettingsToggleRow(
-            label = "Nowe aplikacje tylko w Bibliotece",
+            label = str(R.string.new_apps_only_in_the_library),
             checked = settings.newAppsToLibraryOnly,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(newAppsToLibraryOnly = it)) }
         )
@@ -1591,7 +1604,7 @@ private fun LibraryPage(dialogState: SettingsDialogState, actions: SettingsDialo
     if (dialogState.hiddenFromHomeCount > 0) {
         SettingsGroup {
             SettingsActionRow(
-                label = "Przywróć skróty na pulpit (${dialogState.hiddenFromHomeCount})",
+                label = str(R.string.restore_home_screen_shortcuts, dialogState.hiddenFromHomeCount),
                 onClick = {
                     actions.onRestoreHiddenApps()
                     actions.onDismiss()
@@ -1605,31 +1618,31 @@ private fun LibraryPage(dialogState: SettingsDialogState, actions: SettingsDialo
 private fun WidgetsPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
     SettingsGroup(
-        header = "Dostęp",
-        footer = "Powiadomienia zasilają widżety Muzyki i Powiadomień, kalendarz — widżet wydarzeń.",
+        header = str(R.string.access),
+        footer = str(R.string.notifications_power_the_music_and_notificati),
         separatorInset = SettingsTokens.IconInset
     ) {
         SettingsNavRow(
-            label = "Powiadomienia i Muzyka",
+            label = str(R.string.notifications_and_music),
             icon = LiquidIconKind.BELL,
             iconColor = SettingsTokens.Red,
-            value = if (dialogState.hasNotificationAccess) "Włączone" else "Wyłączone",
+            value = if (dialogState.hasNotificationAccess) str(R.string.on_2) else str(R.string.off),
             onClick = actions.onOpenNotificationSettings
         )
         SettingsNavRow(
-            label = "Kalendarz",
+            label = str(R.string.calendar_2),
             icon = LiquidIconKind.CALENDAR,
             iconColor = SettingsTokens.Orange,
-            value = if (dialogState.hasCalendarAccess) "Włączony" else "Wyłączony",
+            value = if (dialogState.hasCalendarAccess) str(R.string.on_3) else str(R.string.off_2),
             onClick = actions.onRequestCalendarAccess
         )
     }
     SettingsGroup(
-        header = "Inteligentny stos",
-        footer = "Stos sam wysuwa Muzykę podczas odtwarzania, aktywny Minutnik, nowe powiadomienia albo Pogodę i Kalendarz rano. Ręczne przewinięcie ma zawsze pierwszeństwo."
+        header = str(R.string.adaptive_stack),
+        footer = str(R.string.the_stack_brings_up_music_while)
     ) {
         SettingsToggleRow(
-            label = "Przełączaj według kontekstu",
+            label = str(R.string.switch_by_context),
             checked = settings.smartStackEnabled,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(smartStackEnabled = it)) }
         )
@@ -1639,17 +1652,17 @@ private fun WidgetsPage(dialogState: SettingsDialogState, actions: SettingsDialo
 @Composable
 private fun WeatherPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
-    var cityInput by remember(settings.weatherCity) { mutableStateOf(settings.weatherCity) }
-    SettingsGroup(header = "Miasto", footer = "Dane pogodowe: Open-Meteo.") {
-        SettingsValueRow(label = "Aktualne", value = settings.weatherCity)
+    var cityInput by remember(settings.weatherCity) { mutableStateOf(cityTitle(settings.weatherCity)) }
+    SettingsGroup(header = str(R.string.city), footer = str(R.string.weather_data_open_meteo)) {
+        SettingsValueRow(label = str(R.string.current), value = cityTitle(settings.weatherCity))
         SettingsTextFieldRow(
             value = cityInput,
             onValueChange = { cityInput = it },
-            placeholder = "Nazwa miasta",
+            placeholder = str(R.string.city_name),
             onDone = { actions.onSearchCity(cityInput) },
             trailing = {
                 Text(
-                    text = "Ustaw",
+                    text = str(R.string.set),
                     color = SettingsTokens.Accent,
                     fontSize = SettingsTokens.LabelSize,
                     fontWeight = FontWeight.SemiBold,
@@ -1663,13 +1676,13 @@ private fun WeatherPage(dialogState: SettingsDialogState, actions: SettingsDialo
     }
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
         SettingsActionRow(
-            label = "Wykryj miasto przez GPS",
+            label = str(R.string.detect_city_with_gps),
             icon = LiquidIconKind.PIN,
             iconColor = SettingsTokens.Blue,
             onClick = actions.onDetectGps
         )
         SettingsToggleRow(
-            label = "Śledź lokalizację automatycznie",
+            label = str(R.string.follow_my_location_automatically),
             icon = LiquidIconKind.COMPASS,
             iconColor = SettingsTokens.Teal,
             checked = settings.autoGpsWeather,
@@ -1683,28 +1696,28 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
     val settings = dialogState.settings
     val confirm = LocalSettingsConfirm.current
     val count = settings.photoWidgetFiles.size
-    SettingsGroup(header = "Album ($count)") {
+    SettingsGroup(header = str(R.string.album, count)) {
         SettingsToggleRow(
-            label = "Automatyczna zmiana zdjęć",
+            label = str(R.string.change_photos_automatically),
             checked = settings.photoWidgetAutoRotate,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(photoWidgetAutoRotate = it)) }
         )
         SettingsActionRow(
-            label = if (count == 0) "Wybierz zdjęcia" else "Dodaj kolejne zdjęcia",
+            label = if (count == 0) str(R.string.choose_photos) else str(R.string.add_more_photos),
             onClick = actions.onPickPhotoWidgetImages
         )
     }
     if (count > 0) {
         SettingsGroup {
             SettingsActionRow(
-                label = "Wyczyść album",
+                label = str(R.string.clear_album),
                 danger = true,
                 onClick = {
                     confirm(
                         SettingsConfirmRequest(
-                            title = "Wyczyścić album widżetu zdjęć?",
-                            message = "Usunie $count zdjęć z widżetu. Oryginały w galerii zostają.",
-                            confirmLabel = "Wyczyść album",
+                            title = str(R.string.clear_the_photo_widget_album),
+                            message = strCount(R.plurals.removes_photos, count),
+                            confirmLabel = str(R.string.clear_album),
                             onConfirm = actions.onClearPhotoWidgetAlbum
                         )
                     )
@@ -1723,27 +1736,25 @@ private fun SmartPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     LaunchedEffect(Unit) { SmartSuggestionsHub.ensureLoaded(context) }
 
     SettingsGroup(
-        header = "Inteligentne sugestie",
-        footer = "Launcher uczy się, czego używasz o danej porze, w weekend, ze słuchawkami, podczas ładowania " +
-            "i po jakiej aplikacji. Sugestie są w wyszukiwarce, na stronie Dziś i w karcie „Sugestie” w Bibliotece. " +
-            "Wszystko liczy się na telefonie: historia nie wychodzi z urządzenia i nie trafia do kopii zapasowej."
+        header = str(R.string.smart_suggestions),
+        footer = str(R.string.the_launcher_learns_what_you_use)
     ) {
         SettingsToggleRow(
-            label = "Sugestie aplikacji",
+            label = str(R.string.app_suggestions),
             checked = settings.smartSuggestionsEnabled,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(smartSuggestionsEnabled = it)) }
         )
-        SettingsValueRow(label = "Zapamiętane uruchomienia", value = events.size.toString())
+        SettingsValueRow(label = str(R.string.remembered_launches), value = events.size.toString())
         SettingsActionRow(
-            label = "Wyczyść historię sugestii",
+            label = str(R.string.clear_suggestion_history),
             danger = true,
             enabled = events.isNotEmpty(),
             onClick = {
                 confirm(
                     SettingsConfirmRequest(
-                        title = "Wyczyścić historię sugestii?",
-                        message = "Sugestie zaczną uczyć się od nowa. Liczniki użycia w Bibliotece zostają.",
-                        confirmLabel = "Wyczyść historię"
+                        title = str(R.string.clear_suggestion_history_2),
+                        message = str(R.string.suggestions_will_start_learning_again_usage),
+                        confirmLabel = str(R.string.clear_history)
                     ) {
                         SmartSuggestionsHub.clear(context)
                     }
@@ -1753,32 +1764,28 @@ private fun SmartPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     }
 
     SettingsGroup(
-        header = "Wyspa",
-        footer = "Szklana pigułka u góry pulpitu pokazuje to, co trwa: muzykę, minutnik i stoper, połączenie, " +
-            "nawigację oraz postęp pobierania czy wysyłki. Stuknij, aby rozwinąć sterowanie, przytrzymaj, " +
-            "aby otworzyć aplikację, przesuń w górę lub w bok, aby usunąć z wyspy. Gdy system pokazuje dymek powiadomienia, wyspa na chwilę się chowa. " +
-            "Nowe wiadomości trafiają potem na wyspę: stuknij, aby odpowiedzieć, odrzucić albo otworzyć. " +
-            "Pomijane są aplikacje z biometrią. Korzysta z dostępu do powiadomień.",
+        header = str(R.string.island),
+        footer = str(R.string.a_glass_pill_at_the_top),
         separatorInset = SettingsTokens.IconInset
     ) {
         SettingsToggleRow(
-            label = "Wyspa",
+            label = str(R.string.island),
             checked = settings.liquidIslandEnabled,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(liquidIslandEnabled = it)) }
         )
         if (settings.liquidIslandEnabled) {
             SettingsToggleRow(
-                label = "Wiadomości na wyspie",
+                label = str(R.string.messages_on_the_island),
                 checked = settings.liquidIslandMessages,
                 onCheckedChange = { actions.onUpdateSettings(settings.copy(liquidIslandMessages = it)) }
             )
         }
         if (!dialogState.hasNotificationAccess) {
             SettingsNavRow(
-                label = "Dostęp do powiadomień",
+                label = str(R.string.notification_access),
                 icon = LiquidIconKind.BELL,
                 iconColor = SettingsTokens.Red,
-                value = "Wyłączony",
+                value = str(R.string.off_2),
                 onClick = actions.onOpenNotificationSettings
             )
         }
@@ -1788,19 +1795,19 @@ private fun SmartPage(dialogState: SettingsDialogState, actions: SettingsDialogA
 @Composable
 private fun SearchPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
-    SettingsGroup(footer = "Otwiera aplikację automatycznie, gdy zostanie dokładnie 1 wynik (wstrzymywane przy obliczeniach i kontaktach).") {
+    SettingsGroup(footer = str(R.string.opens_the_app_automatically_when_exactly)) {
         SettingsToggleRow(
-            label = "Auto-uruchamianie",
+            label = str(R.string.auto_launch),
             checked = settings.searchAutoLaunch,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(searchAutoLaunch = it)) }
         )
     }
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
         SettingsNavRow(
-            label = "Kontakty w wyszukiwarce",
+            label = str(R.string.contacts_in_search),
             icon = LiquidIconKind.PERSON,
             iconColor = SettingsTokens.Gray,
-            value = if (dialogState.hasContactsAccess) "Włączone" else "Wyłączone",
+            value = if (dialogState.hasContactsAccess) str(R.string.on_2) else str(R.string.off),
             onClick = actions.onRequestContactsAccess
         )
     }
@@ -1810,12 +1817,12 @@ private fun SearchPage(dialogState: SettingsDialogState, actions: SettingsDialog
 private fun GesturesPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
     SettingsGroup(
-        header = "Menu ekranu",
-        footer = "Działa też wtedy, gdy na pulpicie nie ma wolnego miejsca. To samo znajdziesz w menu po przytrzymaniu dowolnej ikony."
+        header = str(R.string.screen_menu),
+        footer = str(R.string.works_even_when_there_is_no)
     ) {
-        SettingsValueRow(label = "Przytrzymaj „Szukaj”", value = "Menu ekranu")
+        SettingsValueRow(label = str(R.string.hold_search), value = str(R.string.screen_menu))
     }
-    SettingsGroup(header = "Przesunięcie w górę") {
+    SettingsGroup(header = str(R.string.swipe_up)) {
         GestureAction.entries.forEach { action ->
             SettingsCheckRow(
                 label = action.label,
@@ -1824,7 +1831,7 @@ private fun GesturesPage(dialogState: SettingsDialogState, actions: SettingsDial
             )
         }
     }
-    SettingsGroup(header = "Przesunięcie w dół") {
+    SettingsGroup(header = str(R.string.swipe_down)) {
         GestureAction.entries.forEach { action ->
             SettingsCheckRow(
                 label = action.label,
@@ -1838,13 +1845,11 @@ private fun GesturesPage(dialogState: SettingsDialogState, actions: SettingsDial
 @Composable
 private fun PrivacyPage(dialogState: SettingsDialogState) {
     SettingsGroup(
-        footer = "Przytrzymaj ikonę aplikacji i wybierz: „Ukryj” — znika z pulpitu i Biblioteki, ale jest w karcie „Ukryte” " +
-            "na dole Biblioteki i w wyszukiwarce; „Zablokuj” — trafia do folderu „Zablokowane” otwieranego odciskiem palca " +
-            "i znika z wyszukiwarki; „Wymagaj biometrii” — zostaje na miejscu, ale pyta o odcisk przy otwarciu."
+        footer = str(R.string.hold_an_app_icon_and_choose)
     ) {
-        SettingsValueRow(label = "Wymagają biometrii", value = dialogState.lockedAppsCount.toString())
-        SettingsValueRow(label = "Ukryte", value = dialogState.hiddenAppsCount.toString())
-        SettingsValueRow(label = "Zablokowane", value = dialogState.hiddenLockedAppsCount.toString())
+        SettingsValueRow(label = str(R.string.require_biometrics), value = dialogState.lockedAppsCount.toString())
+        SettingsValueRow(label = str(R.string.hidden), value = dialogState.hiddenAppsCount.toString())
+        SettingsValueRow(label = str(R.string.locked), value = dialogState.hiddenLockedAppsCount.toString())
     }
 }
 
@@ -1852,18 +1857,18 @@ private fun PrivacyPage(dialogState: SettingsDialogState) {
 private fun BackupPage(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val confirm = LocalSettingsConfirm.current
     SettingsGroup(
-        header = "Pełna kopia (.nivertbackup)",
-        footer = "Pakuje układ, foldery w Docku, profile, ustawienia, własne ikony i zdjęcia z Ramki do jednego pliku z opcjonalnym szyfrowaniem AES-256. Import obsługuje też starsze pliki .liquidbackup i .json.",
+        header = str(R.string.full_backup_nivertbackup),
+        footer = str(R.string.packs_your_layout_dock_folders_profiles),
         separatorInset = SettingsTokens.IconInset
     ) {
         SettingsActionRow(
-            label = "Eksportuj kopię",
+            label = str(R.string.export_backup),
             icon = LiquidIconKind.UPLOAD,
             iconColor = SettingsTokens.Green,
             onClick = actions.onExportBackup
         )
         SettingsActionRow(
-            label = "Importuj kopię",
+            label = str(R.string.import_backup),
             icon = LiquidIconKind.DOWNLOAD,
             iconColor = SettingsTokens.Blue,
             onClick = actions.onImportBackup
@@ -1871,28 +1876,28 @@ private fun BackupPage(dialogState: SettingsDialogState, actions: SettingsDialog
     }
 
     if (dialogState.hasPreMigrationBackup) {
-        SettingsGroup(header = "Zapis sprzed aktualizacji") {
+        SettingsGroup(header = str(R.string.save_from_before_the_update)) {
             SettingsActionRow(
-                label = "Przywróć zapis sprzed aktualizacji",
+                label = str(R.string.restore_the_save_from_before_the),
                 onClick = {
                     confirm(
                         SettingsConfirmRequest(
-                            title = "Przywrócić układ sprzed aktualizacji?",
-                            message = "Zastąpi obecny układ (nie można cofnąć). Widżety systemowe trzeba będzie dodać ponownie.",
-                            confirmLabel = "Przywróć",
+                            title = str(R.string.restore_the_layout_from_before_the),
+                            message = str(R.string.it_will_replace_the_current_layout),
+                            confirmLabel = str(R.string.restore),
                             onConfirm = actions.onRestorePreMigrationBackup
                         )
                     )
                 }
             )
             SettingsActionRow(
-                label = "Usuń starą kopię",
+                label = str(R.string.delete_old_copy),
                 danger = true,
                 onClick = {
                     confirm(
                         SettingsConfirmRequest(
-                            title = "Usunąć zapis sprzed aktualizacji?",
-                            confirmLabel = "Usuń kopię",
+                            title = str(R.string.delete_the_save_from_before_the),
+                            confirmLabel = str(R.string.delete_copy),
                             onConfirm = actions.onDiscardPreMigrationBackup
                         )
                     )
@@ -1904,35 +1909,35 @@ private fun BackupPage(dialogState: SettingsDialogState, actions: SettingsDialog
     val status = dialogState.autoBackupStatus
     val lastLabel = remember(status.lastBackupEpochMs) {
         if (status.lastBackupEpochMs <= 0L) {
-            "Jeszcze nie wykonano"
+            str(R.string.not_done_yet)
         } else {
             Instant.ofEpochMilli(status.lastBackupEpochMs)
                 .atZone(ZoneId.systemDefault())
                 .toLocalDateTime()
-                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.forLanguageTag("pl-PL")))
+                .format(DateTimeFormatter.ofPattern(AppText.datePattern("dd.MM.yyyy") + " " + AppText.timePattern(), AppText.locale))
         }
     }
     SettingsGroup(
-        header = "Automatyczna kopia",
-        footer = "Zapisuje plik .nivertbackup w wybranym folderze i trzyma ${AutoBackupPolicy.MAX_KEPT_BACKUPS} ostatnie kopie (bez hasła; ręczny eksport nadal obsługuje AES-256)."
+        header = str(R.string.automatic_backup),
+        footer = str(R.string.saves_a_nivertbackup_file_in_the, AutoBackupPolicy.MAX_KEPT_BACKUPS)
     ) {
         SettingsToggleRow(
-            label = "Co tydzień",
+            label = str(R.string.every_week),
             checked = status.enabled,
             onCheckedChange = actions.onToggleAutoBackup
         )
-        SettingsValueRow(label = "Folder", value = if (status.hasFolder) status.folderDisplayName else "Nie wybrano")
-        SettingsValueRow(label = "Ostatnia kopia", value = lastLabel)
+        SettingsValueRow(label = "Folder", value = if (status.hasFolder) status.folderDisplayName else str(R.string.not_selected))
+        SettingsValueRow(label = str(R.string.last_backup), value = lastLabel)
         if (status.lastError.isNotBlank()) {
-            SettingsValueRow(label = "Ostatni błąd", value = status.lastError, valueColor = LiquidColors.adapt(Color(0xFFFFB74D), LiquidColors.LightWarning))
+            SettingsValueRow(label = str(R.string.last_error), value = status.lastError, valueColor = LiquidColors.adapt(Color(0xFFFFB74D), LiquidColors.LightWarning))
         }
         SettingsActionRow(
-            label = if (status.hasFolder) "Zmień folder" else "Wybierz folder",
+            label = if (status.hasFolder) str(R.string.change_folder) else str(R.string.choose_folder),
             onClick = actions.onPickAutoBackupFolder
         )
         if (status.hasFolder) {
             SettingsActionRow(
-                label = if (dialogState.isRunningAutoBackup) "Zapisywanie kopii…" else "Wykonaj kopię teraz",
+                label = if (dialogState.isRunningAutoBackup) str(R.string.saving_backup) else str(R.string.back_up_now),
                 enabled = !dialogState.isRunningAutoBackup,
                 onClick = actions.onRunAutoBackupNow
             )
@@ -1946,12 +1951,12 @@ private fun DiagnosticsPage() {
     var crashText by remember { mutableStateOf(CrashLog.getLastCrash(context)) }
     val text = crashText
     if (text.isNullOrBlank()) {
-        SettingsGroup(footer = "Gdy launcher się zawiesi, tutaj pojawi się raport do skopiowania.") {
-            SettingsValueRow(label = "Raporty błędów", value = "Brak")
+        SettingsGroup(footer = str(R.string.if_the_launcher_crashes_a_report)) {
+            SettingsValueRow(label = str(R.string.error_reports), value = str(R.string.none))
         }
         return
     }
-    SettingsGroup(header = "Ostatni raport błędu") {
+    SettingsGroup(header = str(R.string.last_error_report)) {
         SettingsCustomRow {
             Text(
                 text = text.take(480),
@@ -1963,14 +1968,14 @@ private fun DiagnosticsPage() {
             )
         }
         SettingsActionRow(
-            label = "Kopiuj log",
+            label = str(R.string.copy_log),
             onClick = {
                 CrashLog.copyToClipboard(context, text)
-                LiquidToast.show(context, "Skopiowano raport błędu", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.error_report_copied), Toast.LENGTH_SHORT)
             }
         )
         SettingsActionRow(
-            label = "Wyczyść",
+            label = str(R.string.clear),
             danger = true,
             onClick = {
                 CrashLog.clear(context)

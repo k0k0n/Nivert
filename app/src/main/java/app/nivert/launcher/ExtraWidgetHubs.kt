@@ -27,6 +27,7 @@ import android.os.VibratorManager
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -331,7 +332,7 @@ object MediaHub {
         if (found != null) {
             onLaunchApp(found)
         } else {
-            LiquidToast.show(context, "Brak aktywnego odtwarzacza", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_active_player), Toast.LENGTH_SHORT)
         }
     }
 }
@@ -378,10 +379,10 @@ object CalendarHub {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val tomorrow = today.plusDays(1)
-        val plLocale = Locale.forLanguageTag("pl-PL")
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-        val dayFmt = DateTimeFormatter.ofPattern("EEE HH:mm", plLocale)
-        val dayShortFmt = DateTimeFormatter.ofPattern("EEE d.MM", plLocale)
+        val plLocale = AppText.locale
+        val timeFmt = DateTimeFormatter.ofPattern(AppText.timePattern(), plLocale)
+        val dayFmt = DateTimeFormatter.ofPattern("EEE " + AppText.timePattern(), plLocale)
+        val dayShortFmt = DateTimeFormatter.ofPattern(AppText.datePattern("EEE d.MM"), plLocale)
 
         val list = mutableListOf<CalendarEventItem>()
         try {
@@ -411,11 +412,11 @@ object CalendarHub {
                     val startDate = startZdt.toLocalDate()
                     val isToday = startDate == today
                     val label = when {
-                        allDay && isToday -> "Cały dzień"
-                        allDay && startDate == tomorrow -> "Jutro"
+                        allDay && isToday -> str(R.string.all_day)
+                        allDay && startDate == tomorrow -> str(R.string.tomorrow)
                         allDay -> startDate.format(dayShortFmt)
                         isToday -> startZdt.format(timeFmt)
-                        startDate == tomorrow -> "Jutro ${startZdt.format(timeFmt)}"
+                        startDate == tomorrow -> str(R.string.tomorrow_2, startZdt.format(timeFmt))
                         else -> startZdt.format(dayFmt)
                     }
 
@@ -449,15 +450,17 @@ object CalendarHub {
             }
             context.startActivity(intent)
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można otworzyć Kalendarza", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.could_not_open_calendar), Toast.LENGTH_SHORT)
         }
     }
 }
 
-enum class TimerMode(val label: String) {
-    TIMER("Minutnik"),
-    STOPWATCH("Stoper"),
-    POMODORO("Pomodoro")
+enum class TimerMode(@StringRes private val labelRes: Int) {
+    TIMER(R.string.timer),
+    STOPWATCH(R.string.stopwatch),
+    POMODORO(R.string.pomodoro);
+
+    val label: String get() = str(labelRes)
 }
 
 data class TimerState(
@@ -614,7 +617,7 @@ object TimerHub {
                         )
                         notifyFinished(
                             appCtx,
-                            if (completedWork) "🍅 Pomodoro ukończone! Czas na 5 min przerwy" else "🍅 Koniec przerwy — gotowy na kolejną sesję"
+                            if (completedWork) str(R.string.pomodoro_done_time_for_a_5) else str(R.string.break_is_over_ready_for_the)
                         )
                     } else {
                         _state.value = curNow.copy(
@@ -622,7 +625,7 @@ object TimerHub {
                             isRunning = false,
                             isFinished = true
                         )
-                        notifyFinished(appCtx, "⏰ Minutnik zakończony!")
+                        notifyFinished(appCtx, str(R.string.timer_finished))
                     }
                     break
                 }
@@ -735,14 +738,14 @@ object QuickControlsHub {
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
             val camId = backFlashCameraId ?: findFlashCameraId(cm).also { backFlashCameraId = it }
             if (camId == null) {
-                LiquidToast.show(context, "Brak lampy błyskowej", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.no_flash_on_this_device), Toast.LENGTH_SHORT)
                 return
             }
             val next = !_isTorchOn.value
             cm.setTorchMode(camId, next)
             _isTorchOn.value = next
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można przełączyć latarki", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.could_not_toggle_the_flashlight), Toast.LENGTH_SHORT)
         }
     }
 
@@ -777,7 +780,7 @@ object QuickControlsHub {
             } catch (e: Exception) {
                 Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
             }
-            LiquidToast.show(context, "Otwieram ustawienia dźwięku", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.opening_sound_settings), Toast.LENGTH_SHORT)
             try {
                 context.startActivity(
                     Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

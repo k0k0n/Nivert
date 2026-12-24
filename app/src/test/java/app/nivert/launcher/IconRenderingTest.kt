@@ -13,7 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Ikony, które w stylach „Ciemny” i „Szkło” były puste, urwane albo zostawały jasnym kwadratem. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "pl")
 class IconRenderingTest {
     private fun icon(name: String) = SampleIcons.all.getValue(name)
     private fun dark(name: String) = icon(name).let { IconRendering.dark(it, IconRendering.color(it, SIZE), SIZE) }

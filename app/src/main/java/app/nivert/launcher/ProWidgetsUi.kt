@@ -79,14 +79,14 @@ fun BluetoothBatteryWideWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "BATERIE URZĄDZEŃ", style = ProHeaderStyle)
+            Text(text = str(R.string.device_batteries), style = ProHeaderStyle)
             Text(
                 text = if (snapshot.phoneTempC > 0f) {
-                    "${"%.1f".format(Locale.US, snapshot.phoneTempC)}°C • ${if (snapshot.isCharging) "⚡ Ładowanie" else "Telefon"}"
+                    "${"%.1f".format(Locale.US, snapshot.phoneTempC)}°C • ${if (snapshot.isCharging) str(R.string.charging_2) else str(R.string.phone)}"
                 } else if (snapshot.isCharging) {
-                    "⚡ Ładowanie"
+                    str(R.string.charging_2)
                 } else {
-                    "Telefon"
+                    str(R.string.phone)
                 },
                 style = TextStyle(
                     color = LiquidColors.ink(alpha = 0.86f),
@@ -111,7 +111,7 @@ fun BluetoothBatteryWideWidget(
             ) {
                 MiniRingGauge(
                     percent = snapshot.phoneLevel,
-                    label = "Telefon",
+                    label = str(R.string.phone),
                     accent = if (snapshot.isCharging) LiquidColors.Success else LiquidColors.Accent,
                     size = 62.dp
                 )
@@ -128,8 +128,8 @@ fun BluetoothBatteryWideWidget(
                             .clickable(enabled = !isEditMode) { onRequestBtPermission() }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        Text("Włącz dostęp Bluetooth", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Pokaże baterię słuchawek i zegarka", color = LiquidColors.ink(alpha = 0.76f), fontSize = 10.sp)
+                        Text(str(R.string.allow_bluetooth_access), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(str(R.string.shows_the_battery_of_headphones_and), color = LiquidColors.ink(alpha = 0.76f), fontSize = 10.sp)
                     }
                 } else if (snapshot.devices.isEmpty()) {
                     Column(
@@ -139,11 +139,11 @@ fun BluetoothBatteryWideWidget(
                         LiquidIcon(LiquidIconKind.BLUETOOTH, size = 22.dp, tint = LiquidColors.ink(alpha = 0.78f))
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Brak podpiętych urządzeń BT",
+                            text = str(R.string.no_bluetooth_devices_connected),
                             style = TextStyle(color = LiquidColors.ink(alpha = 0.85f), fontSize = 11.5.sp, shadow = GlassStyle.labelShadow)
                         )
                         Text(
-                            text = "Dotknij, aby odświeżyć",
+                            text = str(R.string.tap_to_refresh),
                             style = TextStyle(color = LiquidColors.ink(alpha = 0.65f), fontSize = 10.sp, shadow = GlassStyle.labelShadow)
                         )
                     }
@@ -209,12 +209,12 @@ fun StepsActivityWidget(
                 modifier = Modifier.fillMaxSize()
             ) {
                 Text(
-                    text = "Krokomierz",
+                    text = str(R.string.step_counter),
                     style = TextStyle(color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, shadow = GlassStyle.labelShadow)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Dotknij, aby zezwolić na czujnik kroków",
+                    text = str(R.string.tap_to_allow_the_step_sensor),
                     style = TextStyle(color = LiquidColors.AccentText, fontSize = 11.sp, textAlign = TextAlign.Center, shadow = GlassStyle.labelShadow)
                 )
             }
@@ -228,7 +228,7 @@ fun StepsActivityWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = "KROKI", style = ProHeaderStyle)
+                    Text(text = str(R.string.steps), style = ProHeaderStyle)
                     Text(text = "$pct%", style = ProAccentHeaderStyle)
                 }
                 Box(
@@ -262,8 +262,8 @@ fun StepsActivityWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = "AKTYWNOŚĆ DZIŚ", style = ProHeaderStyle)
-                    Text(text = "Cel: $safeGoal", style = ProAccentHeaderStyle)
+                    Text(text = str(R.string.activity_today), style = ProHeaderStyle)
+                    Text(text = str(R.string.goal, safeGoal), style = ProAccentHeaderStyle)
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -287,7 +287,7 @@ fun StepsActivityWidget(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = "${snapshot.stepsToday} kroków",
+                                text = strCount(R.plurals.steps, snapshot.stepsToday),
                                 style = TextStyle(
                                     color = LiquidColors.Ink,
                                     fontSize = 23.sp,
@@ -362,7 +362,7 @@ fun HabitsCountdownWidget(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = if (isWide) "ODLICZANIE I NAWYKI" else "NAWYKI I DATY",
+                text = if (isWide) str(R.string.countdown_and_habits) else str(R.string.habits_and_dates),
                 style = ProHeaderStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -370,7 +370,7 @@ fun HabitsCountdownWidget(
             )
             if (!isEditMode) {
                 Text(
-                    text = "Edytuj",
+                    text = str(R.string.edit),
                     style = ProAccentHeaderStyle,
                     modifier = Modifier.clickable { onOpenEditor() }
                 )
@@ -388,9 +388,9 @@ fun HabitsCountdownWidget(
             if (nextCountdown != null) {
                 val (cd, days) = nextCountdown
                 val daysLabel = when {
-                    days > 0L -> "za $days d"
-                    days == 0L -> "DZIŚ!"
-                    else -> "${-days} d temu"
+                    days > 0L -> str(R.string.in_d, days)
+                    days == 0L -> str(R.string.today_2)
+                    else -> str(R.string.d_ago, -days)
                 }
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -436,7 +436,7 @@ fun HabitsCountdownWidget(
                         .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "＋ Ustaw odliczanie",
+                        text = str(R.string.set_a_countdown),
                         style = TextStyle(
                             color = LiquidColors.AccentText,
                             fontSize = 10.5.sp,
@@ -457,7 +457,7 @@ fun HabitsCountdownWidget(
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 ) {
                     Text(
-                        text = "Dotknij Edytuj, aby dodać nawyki",
+                        text = str(R.string.tap_edit_to_add_habits),
                         style = TextStyle(color = LiquidColors.ink(alpha = 0.72f), fontSize = 11.sp, shadow = GlassStyle.labelShadow)
                     )
                 }
@@ -522,7 +522,7 @@ fun HabitsCountdownWidget(
                                     fontWeight = FontWeight.Bold
                                 )
                                 MarqueeText(
-                                    text = habit.title,
+                                    text = habit.shownTitle,
                                     style = TextStyle(
                                         color = LiquidColors.Ink,
                                         fontSize = 11.5.sp,
@@ -620,7 +620,7 @@ fun CurrencyNbpWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "KURSY NBP", style = ProHeaderStyle)
+            Text(text = str(R.string.nbp_rates), style = ProHeaderStyle)
             Text(text = date ?: "Offline", style = ProAccentHeaderStyle)
         }
 
@@ -727,10 +727,10 @@ fun QuickContactsWideWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "SZYBKIE KONTAKTY", style = ProHeaderStyle)
+            Text(text = str(R.string.quick_contacts), style = ProHeaderStyle)
             if (!isEditMode) {
                 Text(
-                    text = "Edytuj",
+                    text = str(R.string.edit),
                     style = ProAccentHeaderStyle,
                     modifier = Modifier.clickable { onOpenEditor() }
                 )
@@ -746,7 +746,7 @@ fun QuickContactsWideWidget(
         ) {
             if (contacts.isEmpty()) {
                 Text(
-                    text = "＋ Dotknij, aby przypiąć do 4 ulubionych kontaktów",
+                    text = str(R.string.tap_to_pin_up_to_4),
                     style = TextStyle(
                         color = LiquidColors.ink(alpha = 0.84f),
                         fontSize = 12.sp,
@@ -869,7 +869,7 @@ fun SystemMonitorWidget(
                     )
                     MiniRingGauge(
                         percent = snapshot.storageUsedPercent,
-                        label = "Dysk",
+                        label = str(R.string.disk),
                         accent = LiquidColors.adapt(Color(0xFFC29BFF), LiquidColors.LightPurple),
                         size = 62.dp
                     )
@@ -886,7 +886,7 @@ fun SystemMonitorWidget(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Wolne ${"%.0f".format(Locale.US, snapshot.storageFreeGb)} GB",
+                    text = str(R.string.gb_free, "%.0f".format(Locale.US, snapshot.storageFreeGb)),
                     style = TextStyle(color = LiquidColors.ink(alpha = 0.92f), fontSize = 10.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow)
                 )
                 Text(
@@ -920,7 +920,7 @@ fun SystemMonitorWidget(
                     )
                     MiniRingGauge(
                         percent = snapshot.storageUsedPercent,
-                        label = "Wolne ${"%.0f".format(Locale.US, snapshot.storageFreeGb)} GB",
+                        label = str(R.string.gb_free, "%.0f".format(Locale.US, snapshot.storageFreeGb)),
                         accent = LiquidColors.adapt(Color(0xFFC29BFF), LiquidColors.LightPurple),
                         size = 64.dp
                     )
@@ -942,7 +942,7 @@ fun SystemMonitorWidget(
                             )
                         )
                         Text(
-                            text = "Temp. ogniwa",
+                            text = str(R.string.battery_temp),
                             style = TextStyle(color = LiquidColors.ink(alpha = 0.78f), fontSize = 9.5.sp, shadow = GlassStyle.labelShadow)
                         )
                     }

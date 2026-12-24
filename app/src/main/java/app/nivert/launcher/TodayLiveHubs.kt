@@ -81,7 +81,7 @@ object ScreenTimeHub {
             }
             context.startActivity(intent)
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można otworzyć ustawień dostępu", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.could_not_open_access_settings), Toast.LENGTH_SHORT)
         }
     }
 
@@ -312,7 +312,7 @@ object ScreenTimeHub {
 
 data class LocationCompassData(
     val placeTitle: String = "Warszawa",
-    val subtitle: String = "Lokalizacja przybliżona",
+    val subtitle: String = str(R.string.approximate_location),
     val lat: Double = 52.2297,
     val lon: Double = 21.0122,
     val hasGpsFix: Boolean = false
@@ -341,24 +341,24 @@ object LocationCompassHub {
         val lon = bestLoc?.longitude ?: settings.weatherLon
         val hasFix = bestLoc != null
 
-        var title = settings.weatherCity
+        var title = cityTitle(settings.weatherCity)
         var sub = if (hasFix) {
             String.format(Locale.US, "%.4f°N, %.4f°E", lat, lon)
         } else {
-            "Miasto z pogody • włącz GPS"
+            str(R.string.city_from_weather_turn_on_gps)
         }
 
         if (hasFix) {
             try {
                 @Suppress("DEPRECATION")
-                val addresses = Geocoder(context, Locale.forLanguageTag("pl-PL"))
+                val addresses = Geocoder(context, AppText.locale)
                     .getFromLocation(lat, lon, 1)
                 val addr = addresses?.firstOrNull()
                 if (addr != null) {
                     val street = listOfNotNull(addr.thoroughfare, addr.subThoroughfare)
                         .joinToString(" ")
                         .trim()
-                    val area = addr.subLocality ?: addr.locality ?: settings.weatherCity
+                    val area = addr.subLocality ?: addr.locality ?: cityTitle(settings.weatherCity)
                     if (street.isNotBlank()) {
                         title = street
                         sub = area
@@ -393,7 +393,7 @@ object LocationCompassHub {
                 val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lon")
                 context.startActivity(Intent(Intent.ACTION_VIEW, webUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {
-                LiquidToast.show(context, "Nie można otworzyć Map", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.could_not_open_maps), Toast.LENGTH_SHORT)
             }
         }
     }
@@ -513,7 +513,7 @@ object WeatherAppLauncher {
             Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
         }
 
-        val query = if (cityQuery.isNotBlank()) "pogoda $cityQuery" else "pogoda"
+        val query = if (cityQuery.isNotBlank()) str(R.string.weather_2, cityQuery) else "pogoda"
         SystemActions.searchGoogle(context, query)
     }
 }
@@ -574,7 +574,7 @@ object WidgetAppLauncher {
             Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)
         }
 
-        LiquidToast.show(context, "Nie znaleziono aplikacji Zegar", Toast.LENGTH_SHORT)
+        LiquidToast.show(context, str(R.string.clock_app_not_found), Toast.LENGTH_SHORT)
     }
 
     fun openBatterySettings(context: Context) {
@@ -603,7 +603,7 @@ object WidgetAppLauncher {
             }
             context.startActivity(intent)
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można otworzyć statystyk użycia", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.could_not_open_usage_statistics), Toast.LENGTH_SHORT)
         }
     }
 

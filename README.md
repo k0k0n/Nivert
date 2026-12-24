@@ -1,9 +1,9 @@
 # Nivert
 
 Launcher na Androida z widżetami i trzema motywami: **Płynne szkło**, **Paleta** i **Klasyczny**.
-Wersja testowa. Interfejs jest tylko po polsku.
+Wersja testowa. Interfejs jest po polsku i po angielsku.
 
-*Nivert is an Android home screen with widgets and three themes. The interface is currently in Polish only.*
+*Nivert is an Android home screen with widgets and three themes. The interface is in English or Polish, following your phone's language.*
 
 <p align="center">
   <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Pulpit w motywie Płynne szkło: pogoda, stan telefonu, przełączniki i ikony">

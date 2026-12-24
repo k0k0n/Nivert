@@ -302,7 +302,7 @@ internal fun StartStage.FolderWindow() {
                         val nowCover = updated.dockFolders[dockFolderId]?.isCoverFolder == true
                         LiquidToast.show(
                             context,
-                            if (nowCover) "Cover Folder w Docku włączony (tap = 1. apka, ↑ = folder)" else "Tryb Cover Folder wyłączony",
+                            if (nowCover) str(R.string.cover_folder_in_the_dock_on) else str(R.string.cover_folder_mode_off),
                             Toast.LENGTH_SHORT
                         )
                     } else {
@@ -311,7 +311,7 @@ internal fun StartStage.FolderWindow() {
                         val nowCover = updated.items.find { it.id == displayFolder.id }?.isCoverFolder == true
                         LiquidToast.show(
                             context,
-                            if (nowCover) "Tryb Cover Folder włączony (tap = 1. apka, ↑ = folder)" else "Tryb Cover Folder wyłączony",
+                            if (nowCover) str(R.string.cover_folder_mode_on_tap_first) else str(R.string.cover_folder_mode_off),
                             Toast.LENGTH_SHORT
                         )
                     }
@@ -383,7 +383,7 @@ internal fun StartStage.HiddenVaultWindow() {
         val hiddenCategory = remember(hiddenAppsList) {
             AppLibraryCategory(
                 id = "cat_hidden_vault_overlay",
-                title = "Zablokowane",
+                title = str(R.string.locked),
                 apps = hiddenAppsList
             )
         }

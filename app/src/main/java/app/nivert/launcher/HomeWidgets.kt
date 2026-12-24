@@ -1001,7 +1001,7 @@ fun WidgetCard(
                     WeatherSmallWidget(
                         weather = weatherData,
                         isLoading = isWeatherLoading,
-                    cityFallback = settings.weatherCity,
+                    cityFallback = cityTitle(settings.weatherCity),
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
@@ -1014,7 +1014,7 @@ fun WidgetCard(
                     WeatherWideWidget(
                         weather = weatherData,
                         isLoading = isWeatherLoading,
-                    cityFallback = settings.weatherCity,
+                    cityFallback = cityTitle(settings.weatherCity),
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
@@ -1123,7 +1123,7 @@ fun WidgetCard(
                     WeatherLargeWidget(
                         weather = weatherData,
                         isLoading = isWeatherLoading,
-                        cityFallback = settings.weatherCity,
+                        cityFallback = cityTitle(settings.weatherCity),
                         isEditMode = isEditMode,
                         isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
@@ -1314,7 +1314,7 @@ private fun WeatherSmallWidget(
 
         Column {
             MarqueeText(
-                text = info?.second ?: if (isLoading) "Ładowanie..." else "Otwórz pogodę",
+                text = info?.second ?: if (isLoading) str(R.string.loading) else str(R.string.open_weather),
                 color = LiquidColors.weatherInk(alpha = 0.82f),
                 fontSize = 11.sp
             )
@@ -1378,7 +1378,7 @@ private fun WeatherWideWidget(
                         fontWeight = FontWeight.SemiBold
                     )
                     MarqueeText(
-                        text = info?.second ?: if (isLoading) "Ładowanie..." else "Otwórz aplikację pogody",
+                        text = info?.second ?: if (isLoading) str(R.string.loading) else str(R.string.open_weather_app),
                         color = LiquidColors.weatherInk(alpha = 0.78f),
                         fontSize = 11.sp
                     )
@@ -1458,7 +1458,7 @@ private fun ClockWideWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val plLocale = remember { AppText.locale }
     var nowTime by remember { mutableStateOf(LocalTime.now()) }
     var nowDate by remember { mutableStateOf(LocalDate.now()) }
 
@@ -1474,10 +1474,10 @@ private fun ClockWideWidget(
     }
 
     val timeText = remember(nowTime) {
-        nowTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+        nowTime.format(DateTimeFormatter.ofPattern(AppText.timePattern(short = true), plLocale))
     }
     val dateText = remember(nowDate) {
-        nowDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", plLocale))
+        nowDate.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMMM"), plLocale))
             .replaceFirstChar { it.uppercase(plLocale) }
     }
     val totalNotifs = liveDataMap.values.sumOf { it.count }
@@ -1531,7 +1531,7 @@ private fun ClockWideWidget(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = if (totalNotifs == 0) "Cisza" else "$totalNotifs powiad.",
+                    text = if (totalNotifs == 0) str(R.string.silent) else str(R.string.notif, totalNotifs),
                     color = LiquidColors.Ink,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -1639,7 +1639,7 @@ private fun BatterySmallWidget(
         }
 
         Text(
-            text = if (isCharging) "Ładowanie" else "Bateria",
+            text = if (isCharging) str(R.string.charging) else str(R.string.battery),
             color = LiquidColors.ink(alpha = 0.72f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium
@@ -1654,7 +1654,7 @@ private fun CalendarSmallWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val plLocale = remember { AppText.locale }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
     LaunchedEffect(Unit) {
@@ -1740,7 +1740,7 @@ private fun NotificationsWideWidget(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Powiadomienia",
+                text = str(R.string.notifications_2),
                 color = LiquidColors.ink(alpha = 0.78f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
@@ -1775,7 +1775,7 @@ private fun NotificationsWideWidget(
                     )
             ) {
                 Text(
-                    text = "Dotknij, aby włączyć dostęp do powiadomień →",
+                    text = str(R.string.tap_to_allow_notification_access),
                     color = LiquidColors.ink(alpha = 0.88f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -1794,7 +1794,7 @@ private fun NotificationsWideWidget(
                     )
             ) {
                 Text(
-                    text = "Brak nowych powiadomień",
+                    text = str(R.string.no_new_notifications),
                     color = LiquidColors.ink(alpha = 0.62f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Light
@@ -2071,7 +2071,7 @@ private fun PhotoFrameWidget(
         if (loadedBitmap != null) {
             Image(
                 bitmap = loadedBitmap!!,
-                contentDescription = "Zdjęcie w widżecie",
+                contentDescription = str(R.string.photo_in_the_widget),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -2144,13 +2144,13 @@ private fun PhotoFrameWidget(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Ramka Zdjęć",
+                    text = str(R.string.photo_frame),
                     color = LiquidColors.Ink,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Dotknij, aby wybrać zdjęcia",
+                    text = str(R.string.tap_to_choose_photos),
                     color = LiquidColors.ink(alpha = 0.66f),
                     fontSize = 10.sp,
                     textAlign = TextAlign.Center

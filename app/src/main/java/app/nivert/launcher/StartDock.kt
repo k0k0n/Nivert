@@ -219,7 +219,7 @@ internal fun GlassDock(
                 )
                 // Dotykiem menu otwiera iconDrag; to jest wejście dla czytników ekranu.
                 .semantics {
-                    onLongClick("Opcje") {
+                    onLongClick(str(R.string.options)) {
                         openMenu()
                         true
                     }
@@ -512,8 +512,8 @@ internal fun SearchPillOrPageDots(
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClickLabel = "Szukaj",
-                            onLongClickLabel = "Menu ekranu",
+                            onClickLabel = str(R.string.search),
+                            onLongClickLabel = str(R.string.screen_menu),
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onOpenScreenMenu(pillAnchor.bounds)
@@ -537,7 +537,7 @@ internal fun SearchPillOrPageDots(
                         strokeWidthDp = 1.5.dp
                     )
                     Text(
-                        text = "Szukaj",
+                        text = str(R.string.search),
                         color = LiquidColors.ink(alpha = 0.90f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium

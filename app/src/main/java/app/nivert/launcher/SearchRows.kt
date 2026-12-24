@@ -152,7 +152,7 @@ internal fun ContactsPrompt(onAllow: () -> Unit, onClose: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Text(
-            text = "Włącz wyszukiwanie kontaktów (lokalnie)",
+            text = str(R.string.turn_on_contact_search_on_this),
             color = LiquidColors.ink(alpha = 0.90f),
             fontSize = 12.sp,
             modifier = Modifier.weight(1f)

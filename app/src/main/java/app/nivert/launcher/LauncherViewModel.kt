@@ -127,7 +127,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         persistBlockedDueToCorruptedLoad = true
                         LiquidToast.show(
                             appContext,
-                            "Błąd odczytu układu — zachowano kopię starego zapisu (zaimportuj .nivertbackup w Ustawieniach)",
+                            str(R.string.could_not_read_the_layout_a),
                             Toast.LENGTH_LONG
                         )
                         null

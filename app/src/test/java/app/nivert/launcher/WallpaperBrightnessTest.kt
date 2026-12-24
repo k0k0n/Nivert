@@ -13,7 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Jasność tapety systemowej liczona prawdziwym kodem Androida. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "pl")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WallpaperBrightnessTest {
     private fun gray(level: (Float) -> Float): WallpaperColors {

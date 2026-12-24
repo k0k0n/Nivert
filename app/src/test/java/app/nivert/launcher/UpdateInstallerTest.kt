@@ -22,7 +22,7 @@ import java.io.File
 
 /** Instalacja aktualizacji od przycisku do odpowiedzi systemu. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29, 35])
+@Config(sdk = [29, 35], qualifiers = "pl")
 class UpdateInstallerTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val installer get() = context.packageManager.packageInstaller

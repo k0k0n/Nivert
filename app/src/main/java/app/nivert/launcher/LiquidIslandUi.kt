@@ -533,8 +533,8 @@ private fun IslandCompactPill(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClickLabel = "Rozwiń",
-                onLongClickLabel = "Otwórz aplikację",
+                onClickLabel = str(R.string.expand),
+                onLongClickLabel = str(R.string.open_app),
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -640,8 +640,8 @@ private fun IslandBubble(
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClickLabel = "Rozwiń",
-                onLongClickLabel = "Otwórz aplikację",
+                onClickLabel = str(R.string.expand),
+                onLongClickLabel = str(R.string.open_app),
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -744,7 +744,7 @@ private fun IslandExpandedCard(
                 }
                 if (actions.size < 3) {
                     IslandTextButton(
-                        label = "Otwórz",
+                        label = str(R.string.open),
                         color = accent.copy(alpha = 0.30f),
                         modifier = Modifier.weight(1f),
                         onClick = onOpen
@@ -975,7 +975,7 @@ private fun IslandIncomingCard(
                 ) {
                     if (reply.isEmpty()) {
                         Text(
-                            text = incoming.replyLabel ?: "Odpowiedz",
+                            text = incoming.replyLabel ?: str(R.string.reply),
                             color = IslandColors.ink(alpha = 0.45f),
                             fontSize = 14.sp
                         )
@@ -1000,10 +1000,10 @@ private fun IslandIncomingCard(
                         .clickable(enabled = canSend) {
                             if (LiquidIslandHub.reply(context, incoming, reply.trim())) {
                                 haptics.confirm()
-                                LiquidToast.show(context, "Wysłano", Toast.LENGTH_SHORT)
+                                LiquidToast.show(context, str(R.string.sent), Toast.LENGTH_SHORT)
                                 onClose()
                             } else {
-                                LiquidToast.show(context, "Nie udało się wysłać odpowiedzi", Toast.LENGTH_SHORT)
+                                LiquidToast.show(context, str(R.string.could_not_send_the_reply), Toast.LENGTH_SHORT)
                             }
                         }
                 ) {
@@ -1031,7 +1031,7 @@ private fun IslandIncomingCard(
             }
             if (incoming.clearable) {
                 IslandTextButton(
-                    label = "Odrzuć",
+                    label = str(R.string.dismiss),
                     color = IslandColors.DangerStrong.copy(alpha = 0.55f),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1041,7 +1041,7 @@ private fun IslandIncomingCard(
                 }
             }
             IslandTextButton(
-                label = "Otwórz",
+                label = str(R.string.open),
                 color = IslandColors.Accent.copy(alpha = 0.30f),
                 modifier = Modifier.weight(1f),
                 onClick = onOpen

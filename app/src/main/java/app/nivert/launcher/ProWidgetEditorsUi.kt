@@ -144,7 +144,7 @@ fun HabitsCountdownEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Odliczanie, Nawyki i Cel kroków", color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.countdown_habits_and_step_goal), color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 CloseCircle(onDismiss, size = 28.dp, icon = 12.dp)
             }
 
@@ -155,7 +155,7 @@ fun HabitsCountdownEditorDialog(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text("CEL DZIENNY KROKÓW", color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text(str(R.string.daily_step_goal), color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -172,7 +172,7 @@ fun HabitsCountdownEditorDialog(
                             .clickable { editedGoal = (editedGoal - 1000).coerceAtLeast(2000) }
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) { Text("−1000", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                    Text("$editedGoal kroków", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(strCount(R.plurals.steps, editedGoal), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -182,7 +182,7 @@ fun HabitsCountdownEditorDialog(
                     ) { Text("+1000", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 }
 
-                Text("ODLICZANIE DO DATY", color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text(str(R.string.count_down_to_a_date), color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 editedCountdowns.forEach { cd ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -214,7 +214,7 @@ fun HabitsCountdownEditorDialog(
                             .background(LiquidColors.ink(alpha = 0.12f))
                             .padding(horizontal = 10.dp, vertical = 9.dp)
                     ) {
-                        if (newCdTitle.isEmpty()) Text("Wydarzenie (np. Urlop)", color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
+                        if (newCdTitle.isEmpty()) Text(str(R.string.event_e_g_holiday), color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
                         BasicTextField(
                             value = newCdTitle,
                             onValueChange = { newCdTitle = it.take(28) },
@@ -228,7 +228,7 @@ fun HabitsCountdownEditorDialog(
                         val parsed = parseFlexibleDateIso(newCdDate)?.let {
                             try { LocalDate.parse(it) } catch (_: Exception) { null }
                         }
-                        parsed?.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) ?: "Wybierz datę"
+                        parsed?.format(DateTimeFormatter.ofPattern(AppText.datePattern("dd.MM.yyyy"), AppText.locale)) ?: str(R.string.choose_a_date)
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -256,7 +256,7 @@ fun HabitsCountdownEditorDialog(
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(7L to "+7 dni", 30L to "+30 dni", 90L to "+90 dni").forEach { (d, lbl) ->
+                    listOf(7L to str(R.string.n7_days), 30L to str(R.string.n30_days), 90L to str(R.string.n90_days)).forEach { (d, lbl) ->
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -274,8 +274,8 @@ fun HabitsCountdownEditorDialog(
                                 val t = newCdTitle.trim()
                                 val iso = parseFlexibleDateIso(newCdDate)
                                 when {
-                                    t.isEmpty() -> dateError = "Wpisz nazwę wydarzenia (np. Urlop)"
-                                    iso == null -> dateError = "Nieprawidłowa data — wpisz np. 24.12.2026 lub 2026-12-24"
+                                    t.isEmpty() -> dateError = str(R.string.enter_an_event_name_e_g)
+                                    iso == null -> dateError = str(R.string.invalid_date_try_24_12_2026)
                                     else -> {
                                         editedCountdowns = editedCountdowns + CountdownItem(UUID.randomUUID().toString(), t, iso)
                                         newCdTitle = ""
@@ -284,7 +284,7 @@ fun HabitsCountdownEditorDialog(
                                 }
                             }
                             .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) { Text("＋ Dodaj datę", color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(str(R.string.add_date), color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 }
                 if (!dateError.isNullOrBlank()) {
                     Text(
@@ -296,7 +296,7 @@ fun HabitsCountdownEditorDialog(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("DZIENNE NAWYKI (MAX 5)", color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text(str(R.string.daily_habits_max_5), color = LiquidColors.ink(alpha = 0.56f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 editedHabits.forEach { h ->
                     HabitGoalEditorCard(
                         habit = h,
@@ -315,7 +315,7 @@ fun HabitsCountdownEditorDialog(
                                 .background(LiquidColors.ink(alpha = 0.12f))
                                 .padding(horizontal = 10.dp, vertical = 9.dp)
                         ) {
-                            if (newHabitText.isEmpty()) Text("Nowy nawyk (np. Bez cukru)", color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
+                            if (newHabitText.isEmpty()) Text(str(R.string.new_habit_e_g_no_sugar), color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
                             BasicTextField(
                                 value = newHabitText,
                                 onValueChange = { newHabitText = it.take(24) },
@@ -337,7 +337,7 @@ fun HabitsCountdownEditorDialog(
                                     }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) { Text("Dodaj", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                        ) { Text(str(R.string.add), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
@@ -356,7 +356,7 @@ fun HabitsCountdownEditorDialog(
                         if (pendingTitle.isNotEmpty()) {
                             val iso = parseFlexibleDateIso(newCdDate)
                             if (iso == null) {
-                                dateError = "Nieprawidłowa data — wpisz np. 24.12.2026 lub 2026-12-24"
+                                dateError = str(R.string.invalid_date_try_24_12_2026)
                                 return@clickable
                             }
                             finalCountdowns = finalCountdowns + CountdownItem(UUID.randomUUID().toString(), pendingTitle, iso)
@@ -370,7 +370,7 @@ fun HabitsCountdownEditorDialog(
                     }
                     .padding(vertical = 12.dp)
             ) {
-                Text("Zapisz zmiany", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.save_changes), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -408,10 +408,10 @@ fun LiquidDatePickerDialog(
     var selectedDate by remember { mutableStateOf(initialDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialDate)) }
     val today by TodayDateHub.currentDate.collectAsState()
-    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val plLocale = remember { AppText.locale }
     val monthTitle = remember(displayedMonth) {
         displayedMonth.atDay(1)
-            .format(DateTimeFormatter.ofPattern("LLLL yyyy", plLocale))
+            .format(DateTimeFormatter.ofPattern(AppText.datePattern("LLLL yyyy"), plLocale))
             .replaceFirstChar { it.uppercase() }
     }
 
@@ -448,7 +448,7 @@ fun LiquidDatePickerDialog(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(monthTitle, color = LiquidColors.Ink, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", plLocale)),
+                        text = selectedDate.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMM yyyy"), plLocale)),
                         color = LiquidColors.AccentText,
                         fontSize = 11.sp
                     )
@@ -472,10 +472,10 @@ fun LiquidDatePickerDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 listOf(
-                    "Dziś" to today,
-                    "+7 dni" to today.plusDays(7),
-                    "+30 dni" to today.plusDays(30),
-                    "Za rok" to today.plusYears(1)
+                    str(R.string.today) to today,
+                    str(R.string.n7_days) to today.plusDays(7),
+                    str(R.string.n30_days) to today.plusDays(30),
+                    str(R.string.in_a_year) to today.plusYears(1)
                 ).forEach { (lbl, dt) ->
                     Box(
                         modifier = Modifier
@@ -495,7 +495,7 @@ fun LiquidDatePickerDialog(
 
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd").forEach { wd ->
+                listOf(str(R.string.mo), str(R.string.tu), str(R.string.we), str(R.string.th), str(R.string.fr), str(R.string.sa), str(R.string.su)).forEach { wd ->
                     Text(
                         text = wd,
                         color = LiquidColors.ink(alpha = 0.62f),
@@ -573,7 +573,7 @@ fun LiquidDatePickerDialog(
                         .clickable { onDismiss() }
                         .padding(vertical = 10.dp)
                 ) {
-                    Text("Anuluj", color = LiquidColors.ink(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(str(R.string.cancel), color = LiquidColors.ink(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -585,7 +585,7 @@ fun LiquidDatePickerDialog(
                         .clickable { onSelectDate(selectedDate) }
                         .padding(vertical = 10.dp)
                 ) {
-                    Text("Wybierz datę", color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(str(R.string.choose_a_date), color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -632,7 +632,7 @@ fun QuickContactsEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Szybkie Kontakty (${pinned.size}/4)", color = LiquidColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.quick_contacts_4, pinned.size), color = LiquidColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 CloseCircle(onDismiss, size = 28.dp, icon = 12.dp)
             }
 
@@ -672,7 +672,7 @@ fun QuickContactsEditorDialog(
                         LiquidSearchField(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
-                            placeholder = "Szukaj w kontaktach telefonu..."
+                            placeholder = str(R.string.search_phone_contacts)
                         )
                         searchResults.forEach { c ->
                             Row(
@@ -694,7 +694,7 @@ fun QuickContactsEditorDialog(
                                     Text(c.name, color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     Text(c.phoneNumber, color = LiquidColors.ink(alpha = 0.65f), fontSize = 11.sp)
                                 }
-                                Text("＋ Dodaj", color = LiquidColors.AccentText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(str(R.string.add_2), color = LiquidColors.AccentText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     } else {
@@ -707,11 +707,11 @@ fun QuickContactsEditorDialog(
                                 .clickable { onRequestContactsAccess() }
                                 .padding(vertical = 10.dp)
                         ) {
-                            Text("Włącz dostęp do Kontaktów telefonu", color = LiquidColors.Ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            Text(str(R.string.allow_access_to_phone_contacts), color = LiquidColors.Ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                         }
                     }
 
-                    Text("LUB DODAJ RĘCZNIE", color = LiquidColors.ink(alpha = 0.52f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                    Text(str(R.string.or_add_manually), color = LiquidColors.ink(alpha = 0.52f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
@@ -720,7 +720,7 @@ fun QuickContactsEditorDialog(
                                 .background(LiquidColors.ink(alpha = 0.12f))
                                 .padding(horizontal = 10.dp, vertical = 9.dp)
                         ) {
-                            if (manualName.isEmpty()) Text("Imię", color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
+                            if (manualName.isEmpty()) Text(str(R.string.name), color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
                             BasicTextField(
                                 value = manualName,
                                 onValueChange = { manualName = it.take(24) },
@@ -737,7 +737,7 @@ fun QuickContactsEditorDialog(
                                 .background(LiquidColors.ink(alpha = 0.12f))
                                 .padding(horizontal = 10.dp, vertical = 9.dp)
                         ) {
-                            if (manualPhone.isEmpty()) Text("Numer tel.", color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
+                            if (manualPhone.isEmpty()) Text(str(R.string.phone_no), color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
                             BasicTextField(
                                 value = manualPhone,
                                 onValueChange = { manualPhone = it.take(20) },
@@ -764,7 +764,7 @@ fun QuickContactsEditorDialog(
                                 }
                             }
                             .padding(vertical = 8.dp)
-                    ) { Text("＋ Dodaj numer", color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text(str(R.string.add_number), color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
 
@@ -779,7 +779,7 @@ fun QuickContactsEditorDialog(
                     .clickable { onSave(pinned) }
                     .padding(vertical = 12.dp)
             ) {
-                Text("Zapisz kontakty", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(str(R.string.save_contacts), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -787,10 +787,10 @@ fun QuickContactsEditorDialog(
 
 /** Szablony celu w edytorze nawyku: etykieta → (cel, krok, jednostka). */
 private val habitGoalTemplates = listOf(
-    "Odhacz" to HabitProgress.Preset(target = 1, step = 1, unit = ""),
-    "8 szklanek" to HabitProgress.Preset(target = 8, step = 1, unit = "szkl."),
-    "30 min" to HabitProgress.Preset(target = 30, step = 10, unit = "min"),
-    "20 stron" to HabitProgress.Preset(target = 20, step = 5, unit = "str.")
+    R.string.check_off to HabitProgress.Preset(target = 1, step = 1, unit = ""),
+    R.string.n8_glasses to HabitProgress.Preset(target = 8, step = 1, unit = "szkl."),
+    R.string.n30_min to HabitProgress.Preset(target = 30, step = 10, unit = "min"),
+    R.string.n20_pages to HabitProgress.Preset(target = 20, step = 5, unit = "str.")
 )
 
 /**
@@ -815,7 +815,7 @@ private fun HabitGoalEditorCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "${habit.title} (seria: ${habit.streak})",
+                text = str(R.string.streak, habit.shownTitle, habit.streak),
                 color = LiquidColors.Ink,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -848,23 +848,23 @@ private fun HabitGoalEditorCard(
                             onChange(habit.copy(target = preset.target, step = preset.step, unit = preset.unit))
                         }
                         .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) { Text(label, color = LiquidColors.ink(alpha = 0.9f), fontSize = 11.sp) }
+                ) { Text(str(label), color = LiquidColors.ink(alpha = 0.9f), fontSize = 11.sp) }
             }
         }
 
         HabitNumberStepper(
-            label = "Cel dzienny",
+            label = str(R.string.daily_goal),
             value = habit.target,
-            valueText = if (habit.target <= 1) "odhacz" else "${habit.target} ${habit.unit}".trim(),
+            valueText = if (habit.target <= 1) str(R.string.check_off_value) else "${habit.target} ${habitUnit(habit.unit)}".trim(),
             onChange = { onChange(habit.copy(target = it)) },
             bigStep = if (habit.target >= 10) 5 else 1
         )
 
         if (isCounter) {
             HabitNumberStepper(
-                label = "Jedno dotknięcie",
+                label = str(R.string.one_tap),
                 value = habit.step,
-                valueText = "+${habit.step} ${habit.unit}".trim(),
+                valueText = "+${habit.step} ${habitUnit(habit.unit)}".trim(),
                 onChange = { onChange(habit.copy(step = it.coerceAtMost(habit.target))) },
                 bigStep = if (habit.step >= 10) 5 else 1
             )
@@ -873,7 +873,7 @@ private fun HabitGoalEditorCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Jednostka", color = LiquidColors.ink(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(str(R.string.unit), color = LiquidColors.ink(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .width(110.dp)
@@ -881,9 +881,9 @@ private fun HabitGoalEditorCard(
                         .background(LiquidColors.ink(alpha = 0.12f))
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
-                    if (habit.unit.isEmpty()) Text("np. szkl.", color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
+                    if (habit.unit.isEmpty()) Text(str(R.string.e_g_glasses), color = LiquidColors.ink(alpha = 0.45f), fontSize = 12.sp)
                     BasicTextField(
-                        value = habit.unit,
+                        value = habitUnit(habit.unit),
                         onValueChange = { onChange(habit.copy(unit = it.take(HabitProgress.MAX_UNIT_LENGTH))) },
                         singleLine = true,
                         textStyle = TextStyle(color = LiquidColors.Ink, fontSize = 12.5.sp),

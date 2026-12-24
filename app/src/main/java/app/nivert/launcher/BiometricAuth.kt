@@ -42,7 +42,7 @@ object BiometricAuth {
         if (!canAuthenticate(context)) {
             LiquidToast.show(
                 context,
-                "Ustaw odcisk palca, twarz lub PIN w ustawieniach Androida, aby używać blokady",
+                str(R.string.set_up_a_fingerprint_face_or),
                 Toast.LENGTH_LONG
             )
             onFailure?.invoke()
@@ -88,7 +88,7 @@ object BiometricAuth {
                 }
             )
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można uruchomić weryfikacji biometrycznej", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.could_not_start_biometric_verification), Toast.LENGTH_SHORT)
             onFailure?.invoke()
         }
     }

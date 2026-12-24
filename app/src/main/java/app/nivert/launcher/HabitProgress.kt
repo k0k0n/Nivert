@@ -74,7 +74,7 @@ object HabitProgress {
     fun progressLabel(h: HabitItem, today: LocalDate): String {
         if (h.target <= 1) return ""
         val base = "${progressToday(h, today)}/${h.target}"
-        return if (h.unit.isBlank()) base else "$base ${h.unit}"
+        return if (h.unit.isBlank()) base else "$base ${habitUnit(h.unit)}"
     }
 
     /**

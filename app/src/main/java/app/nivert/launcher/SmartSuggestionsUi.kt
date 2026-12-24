@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.sp
 /** Nagłówek z powodem najwyższej sugestii, np. „SUGESTIE · O TEJ PORZE”. */
 private fun suggestionsHeader(suggestions: List<Pair<AppInfo, SuggestionReason>>): String {
     val reason = suggestions.firstOrNull()?.second
-    return if (reason == null || reason == SuggestionReason.FREQUENT) "SUGESTIE"
-    else "SUGESTIE · ${reason.label.uppercase()}"
+    return if (reason == null || reason == SuggestionReason.FREQUENT) str(R.string.suggestions_2)
+    else str(R.string.suggestions_3, reason.label.uppercase())
 }
 
 @Composable

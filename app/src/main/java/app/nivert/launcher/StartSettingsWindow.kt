@@ -62,25 +62,25 @@ internal fun StartStage.SettingsWindow() {
                     val updated = TileGridEngine.compactLayout(state)
                     updateState(updated)
                     scope.launch { pagerState.animateScrollToPage(1) }
-                    LiquidToast.show(context, "Domknięto luki na pulpicie", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.gaps_on_the_home_screen_closed), Toast.LENGTH_SHORT)
                 },
                 onSortByUsage = {
                     val updated = TileGridEngine.sortByUsage(state, appsByPackage)
                     updateState(updated)
                     scope.launch { pagerState.animateScrollToPage(1) }
-                    LiquidToast.show(context, "Posortowano: najczęściej używane", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.sorted_most_used_first), Toast.LENGTH_SHORT)
                 },
                 onGroupByCategory = {
                     val updated = TileGridEngine.groupByCategory(state, appsByPackage)
                     updateState(updated)
                     scope.launch { pagerState.animateScrollToPage(1) }
-                    LiquidToast.show(context, "Zgrupowano aplikacje tematycznie", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.apps_grouped_by_topic), Toast.LENGTH_SHORT)
                 },
                 onSortAlphabetically = {
                     val updated = TileGridEngine.sortAlphabetically(state, appsByPackage)
                     updateState(updated)
                     scope.launch { pagerState.animateScrollToPage(1) }
-                    LiquidToast.show(context, "Posortowano alfabetycznie A–Z", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.sorted_alphabetically_a_z), Toast.LENGTH_SHORT)
                 },
                 onSearchCity = { query ->
                     scope.launch {
@@ -93,9 +93,9 @@ internal fun StartStage.SettingsWindow() {
                             )
                             updateState(state.copy(settings = newSettings))
                             WeatherHub.refreshIfNeeded(newSettings, force = true)
-                            LiquidToast.show(context, "Ustawiono: ${found.name}", Toast.LENGTH_SHORT)
+                            LiquidToast.show(context, str(R.string.set_2, found.name), Toast.LENGTH_SHORT)
                         } else {
-                            LiquidToast.show(context, "Nie znaleziono miasta", Toast.LENGTH_SHORT)
+                            LiquidToast.show(context, str(R.string.city_not_found), Toast.LENGTH_SHORT)
                         }
                     }
                 },
@@ -110,7 +110,7 @@ internal fun StartStage.SettingsWindow() {
                 },
                 onRequestContactsAccess = {
                     if (hasContactsAccess) {
-                        LiquidToast.show(context, "Kontakty w wyszukiwarce są już włączone", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.contacts_in_search_are_already_on), Toast.LENGTH_SHORT)
                     } else {
                         launchers.contacts.launch(Manifest.permission.READ_CONTACTS)
                     }
@@ -118,14 +118,14 @@ internal fun StartStage.SettingsWindow() {
                 onRequestCalendarAccess = {
                     if (hasCalendarAccess) {
                         scope.launch { CalendarHub.refreshEvents(context) }
-                        LiquidToast.show(context, "Odświeżono wydarzenia z Kalendarza", Toast.LENGTH_SHORT)
+                        LiquidToast.show(context, str(R.string.calendar_events_refreshed), Toast.LENGTH_SHORT)
                     } else {
                         launchers.calendar.launch(Manifest.permission.READ_CALENDAR)
                     }
                 },
                 onRestoreHiddenApps = {
                     launcherViewModel.restoreAllHiddenApps(appsByPackage)
-                    LiquidToast.show(context, "Przywrócono wszystkie skróty na pulpit", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.all_shortcuts_restored_to_the_home), Toast.LENGTH_SHORT)
                 },
                 onRequestPostNotifications = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -145,15 +145,15 @@ internal fun StartStage.SettingsWindow() {
                 },
                 onApplyPreset = { preset ->
                     launcherViewModel.applyAppearancePreset(preset)
-                    LiquidToast.show(context, "Zastosowano preset: ${preset.name}", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.preset_applied, preset.title), Toast.LENGTH_SHORT)
                 },
                 onSaveCustomPreset = { name ->
                     launcherViewModel.saveCustomPreset(name)
-                    LiquidToast.show(context, "Zapisano preset: $name", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.preset_saved, name), Toast.LENGTH_SHORT)
                 },
                 onDeleteCustomPreset = { presetId ->
                     launcherViewModel.deleteCustomPreset(presetId)
-                    LiquidToast.show(context, "Usunięto preset", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.preset_removed), Toast.LENGTH_SHORT)
                 },
                 onPickPhotoWidgetImages = {
                     launchers.widgetPhotos.launch("image/*")
@@ -162,7 +162,7 @@ internal fun StartStage.SettingsWindow() {
                 onClearPhotoWidgetAlbum = {
                     PhotoWidgetHub.deletePhotos(context, state.settings.photoWidgetFiles)
                     launcherViewModel.updateSettings { it.copy(photoWidgetFiles = emptyList()) }
-                    LiquidToast.show(context, "Wyczyszczono album zdjęć", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.photo_album_cleared), Toast.LENGTH_SHORT)
                 },
                 onSelectFocusProfile = { pid -> activateFocusProfile(pid) },
                 onEditFocusProfile = { prof -> editingFocusProfileId = prof.id },
@@ -170,7 +170,7 @@ internal fun StartStage.SettingsWindow() {
                     launcherViewModel.setAutoProfileSchedule(enabled)
                     LiquidToast.show(
                         context,
-                        if (enabled) "Harmonogram profili włączony" else "Harmonogram profili wyłączony",
+                        if (enabled) str(R.string.profile_schedule_on) else str(R.string.profile_schedule_off),
                         Toast.LENGTH_SHORT
                     )
                 },
@@ -181,14 +181,14 @@ internal fun StartStage.SettingsWindow() {
                     } else {
                         LiquidToast.show(
                             context,
-                            "Nie udało się odczytać zapisu sprzed aktualizacji",
+                            str(R.string.could_not_read_the_save_from),
                             Toast.LENGTH_LONG
                         )
                     }
                 },
                 onDiscardPreMigrationBackup = {
                     launcherViewModel.discardPreMigrationBackup()
-                    LiquidToast.show(context, "Usunięto starą kopię sprzed migracji", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.old_copy_from_before_the_migration), Toast.LENGTH_SHORT)
                 },
                 onToggleAutoBackup = { enabled ->
                     if (enabled && !autoBackupStatus.hasFolder) {
@@ -198,7 +198,7 @@ internal fun StartStage.SettingsWindow() {
                         launcherViewModel.setAutoBackupEnabled(enabled) { updated ->
                             LiquidToast.show(
                                 context,
-                                if (updated.enabled) "Automatyczna kopia co 7 dni: WŁ." else "Automatyczna kopia: WYŁ.",
+                                if (updated.enabled) str(R.string.automatic_backup_every_7_days_on) else str(R.string.automatic_backup_off),
                                 Toast.LENGTH_SHORT
                             )
                         }
@@ -211,8 +211,8 @@ internal fun StartStage.SettingsWindow() {
                 onRunAutoBackupNow = {
                     launcherViewModel.runAutoBackupNow { result ->
                         val msg = when (result) {
-                            is AutoBackupRunResult.Success -> "Zapisano kopię: ${result.fileName}"
-                            is AutoBackupRunResult.Failure -> "Błąd kopii: ${result.reason}"
+                            is AutoBackupRunResult.Success -> str(R.string.backup_saved, result.fileName)
+                            is AutoBackupRunResult.Failure -> str(R.string.backup_error, result.reason)
                         }
                         LiquidToast.show(context, msg, Toast.LENGTH_LONG)
                     }

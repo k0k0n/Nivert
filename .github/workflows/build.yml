@@ -105,11 +105,17 @@ jobs:
             exit 0
           fi
 
-          # Opis wydania = numer wersji (czyta go aplikacja) + lista zmian z res/raw/changelog.md
-          # (ten sam plik pokazuje ekran „Co nowego” po aktualizacji).
+          # Opis wydania = numer wersji (czyta go aplikacja) + lista zmian po polsku i po angielsku
+          # (te same pliki pokazuje ekran „Co nowego” po aktualizacji).
+          # Wersje do 7.0.4 nie znają nagłówka „## English” i pokazałyby obie listy naraz,
+          # dlatego wydanie 131, do którego się aktualizują, ma tylko polską.
           {
             echo "versionName: ${VERSION_NAME}, versionCode: ${VERSION_CODE}"
-            if [ -f app/src/main/res/raw/changelog.md ]; then
+            echo
+            cat app/src/main/res/raw-pl/changelog.md
+            if [ "$VERSION_CODE" -gt 131 ]; then
+              echo
+              echo "## English"
               echo
               cat app/src/main/res/raw/changelog.md
             fi

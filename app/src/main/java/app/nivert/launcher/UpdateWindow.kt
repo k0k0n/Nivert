@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 /** „12,4 MB”. */
-internal fun megabytes(bytes: Long): String = String.format(Locale.forLanguageTag("pl"), "%.1f MB", bytes / 1_048_576.0)
+internal fun megabytes(bytes: Long): String = String.format(AppText.locale, "%.1f MB", bytes / 1_048_576.0)
 
 /** Cała aktualizacja w jednym oknie: co się zmieniło, pobieranie i instalacja. */
 @Composable
@@ -64,17 +64,17 @@ internal fun UpdateOverlay(
     val busy = ota.status == OtaStatus.DOWNLOADING || ota.status == OtaStatus.INSTALLING || ota.status == OtaStatus.CHECKING
     NewsFrame(
         title = when (ota.status) {
-            OtaStatus.CHECKING, OtaStatus.IDLE -> "Szukam aktualizacji"
-            OtaStatus.DOWNLOADING -> "Pobieranie aktualizacji"
-            OtaStatus.INSTALLING -> "Instalowanie aktualizacji"
-            OtaStatus.UP_TO_DATE -> "Masz najnowszą wersję"
-            OtaStatus.ERROR -> "Nie udało się"
-            OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL -> "Dostępna aktualizacja"
+            OtaStatus.CHECKING, OtaStatus.IDLE -> str(R.string.looking_for_updates)
+            OtaStatus.DOWNLOADING -> str(R.string.downloading_update)
+            OtaStatus.INSTALLING -> str(R.string.installing_update)
+            OtaStatus.UP_TO_DATE -> str(R.string.you_have_the_latest_version)
+            OtaStatus.ERROR -> str(R.string.something_went_wrong)
+            OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL -> str(R.string.update_available)
         },
         subtitle = when {
-            ota.status == OtaStatus.UP_TO_DATE || release == null -> "Wersja ${ota.currentVersionName}"
-            release.assetSizeBytes > 0L -> "Wersja ${release.versionName} · ${megabytes(release.assetSizeBytes)}"
-            else -> "Wersja ${release.versionName}"
+            ota.status == OtaStatus.UP_TO_DATE || release == null -> str(R.string.version_2, ota.currentVersionName)
+            release.assetSizeBytes > 0L -> str(R.string.version_3, release.versionName, megabytes(release.assetSizeBytes))
+            else -> str(R.string.version_2, release.versionName)
         },
         settings = settings,
         onDismiss = onDismiss
@@ -109,19 +109,19 @@ internal fun UpdateOverlay(
                 OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL -> {
                     WideButton("GitHub", Modifier.weight(1f), onClick = onOpenPage)
                     WideButton(
-                        if (ota.status == OtaStatus.READY_TO_INSTALL) "Zainstaluj" else "Pobierz i zainstaluj",
+                        if (ota.status == OtaStatus.READY_TO_INSTALL) str(R.string.install_2) else str(R.string.download_and_install),
                         Modifier.weight(1.7f), strong = true, onClick = onRun
                     )
                 }
                 OtaStatus.DOWNLOADING -> {
-                    WideButton("Anuluj", Modifier.weight(1f), onClick = onCancelDownload)
-                    WideButton("Pobieraj w tle", Modifier.weight(1.7f), strong = true, onClick = onDismiss)
+                    WideButton(str(R.string.cancel), Modifier.weight(1f), onClick = onCancelDownload)
+                    WideButton(str(R.string.download_in_background), Modifier.weight(1.7f), strong = true, onClick = onDismiss)
                 }
                 OtaStatus.ERROR -> {
-                    WideButton("Zamknij", Modifier.weight(1f), onClick = onDismiss)
-                    WideButton("Spróbuj ponownie", Modifier.weight(1.7f), strong = true, onClick = onRun)
+                    WideButton(str(R.string.close), Modifier.weight(1f), onClick = onDismiss)
+                    WideButton(str(R.string.try_again), Modifier.weight(1.7f), strong = true, onClick = onRun)
                 }
-                else -> WideButton("Zamknij", Modifier.weight(1f), onClick = onDismiss)
+                else -> WideButton(str(R.string.close), Modifier.weight(1f), onClick = onDismiss)
             }
         }
     }
@@ -155,10 +155,10 @@ private fun UpdateProgress(ota: OtaUiState) {
         val total = ota.availableRelease?.assetSizeBytes ?: 0L
         Text(
             text = when {
-                downloading && total > 0L -> "${megabytes((total * ota.downloadProgress).toLong())} z ${megabytes(total)}"
-                downloading -> "Pobieranie…"
-                ota.status == OtaStatus.INSTALLING -> "Nivert zniknie na chwilę i sam wróci"
-                else -> "To potrwa chwilę"
+                downloading && total > 0L -> str(R.string.downloaded_of, megabytes((total * ota.downloadProgress).toLong()), megabytes(total))
+                downloading -> str(R.string.downloading_3)
+                ota.status == OtaStatus.INSTALLING -> str(R.string.nivert_will_disappear_for_a_moment)
+                else -> str(R.string.this_will_take_a_moment)
             },
             color = LiquidColors.ink(alpha = 0.85f),
             fontSize = 14.sp,
@@ -170,10 +170,10 @@ private fun UpdateProgress(ota: OtaUiState) {
 /** Lista „Co nowego” zainstalowanej wersji. */
 @Composable
 fun WhatsNewOverlay(changelog: ReleaseChangelog, settings: LauncherSettings, onDismiss: () -> Unit) {
-    NewsFrame("Co nowego w Nivert", "Wersja ${changelog.versionLabel}", settings, onDismiss) {
+    NewsFrame(str(R.string.whats_new_in_nivert), str(R.string.version_2, changelog.versionLabel), settings, onDismiss) {
         ChangeList(changelog, Modifier.weight(1f, fill = false))
         Spacer(Modifier.height(16.dp))
-        WideButton("Gotowe", Modifier.fillMaxWidth(), onClick = onDismiss)
+        WideButton(str(R.string.done), Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
 
@@ -242,11 +242,11 @@ private fun ChangeList(changelog: ReleaseChangelog, modifier: Modifier = Modifie
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())
     ) {
-        ChangelogSectionCard("DODANO", LiquidColors.SuccessLight, changelog.added)
-        ChangelogSectionCard("ZAKTUALIZOWANO", LiquidColors.Accent, changelog.updated)
-        ChangelogSectionCard("NAPRAWIONO", LiquidColors.adapt(Color(0xFFFFC978), LiquidColors.LightWarning), changelog.fixed)
+        ChangelogSectionCard(str(R.string.added), LiquidColors.SuccessLight, changelog.added)
+        ChangelogSectionCard(str(R.string.updated), LiquidColors.Accent, changelog.updated)
+        ChangelogSectionCard(str(R.string.fixed), LiquidColors.adapt(Color(0xFFFFC978), LiquidColors.LightWarning), changelog.fixed)
         if (changelog.isEmpty) {
-            Text(text = "Ta wersja nie ma opisu zmian.", color = LiquidColors.ink(alpha = 0.80f), fontSize = 13.sp)
+            Text(text = str(R.string.this_version_has_no_change_notes), color = LiquidColors.ink(alpha = 0.80f), fontSize = 13.sp)
         }
     }
 }

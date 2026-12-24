@@ -573,7 +573,7 @@ private fun GridItemSlot(
                         }
                     } else if (item.isWidget) {
                         Modifier.semantics {
-                            onLongClick("Opcje") {
+                            onLongClick(str(R.string.options)) {
                                 currentOnItemLongPress(slotAnchorBounds.bounds)
                                 true
                             }
@@ -603,7 +603,7 @@ private fun GridItemSlot(
                             )
                             // Dotykiem menu otwiera iconDrag; to jest wejście dla czytników ekranu.
                             .semantics {
-                                onLongClick("Opcje") {
+                                onLongClick(str(R.string.options)) {
                                     currentOnItemLongPress(slotAnchorBounds.bounds)
                                     true
                                 }
@@ -698,7 +698,7 @@ private fun GridItemSlot(
                             }
                             if (settings.showLabels) {
                                 Spacer(modifier = Modifier.height(5.dp))
-                                IconLabel(item.label.ifBlank { "Folder" })
+                                IconLabel(folderTitle(item.label))
                             }
                         }
                     }

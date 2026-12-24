@@ -337,7 +337,7 @@ internal fun Modifier.menuOnHold(key: Any, onMenu: () -> Unit): Modifier = iconD
     onDelta = {},
     onEnd = {}
 ).semantics {
-    onLongClick("Opcje") {
+    onLongClick(str(R.string.options)) {
         onMenu()
         true
     }

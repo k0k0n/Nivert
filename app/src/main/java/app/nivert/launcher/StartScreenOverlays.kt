@@ -75,7 +75,7 @@ internal fun StartScreenTopBanners(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "⚠ Wykryto błąd w poprzednim uruchomieniu",
+                    text = str(R.string.an_error_was_detected_in_the),
                     color = Color(0xFFFFB2BA),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -99,7 +99,7 @@ internal fun StartScreenTopBanners(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Kopiuj log",
+                    text = str(R.string.copy_log),
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -142,8 +142,8 @@ internal fun StartScreenTopBanners(
         ) {
             Text(
                 text = when (otaState.status) {
-                    OtaStatus.DOWNLOADING -> "Pobieranie v$relVer (${(otaState.downloadProgress * 100).toInt()}%)"
-                    else -> "Dostępna aktualizacja v$relVer"
+                    OtaStatus.DOWNLOADING -> str(R.string.downloading_v_2, relVer, (otaState.downloadProgress * 100).toInt())
+                    else -> str(R.string.update_available_v, relVer)
                 },
                 color = LiquidColors.Ink,
                 fontSize = 12.sp,
@@ -164,7 +164,7 @@ internal fun StartScreenTopBanners(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (otaState.status == OtaStatus.READY_TO_INSTALL) "Instaluj" else "Aktualizuj",
+                        text = if (otaState.status == OtaStatus.READY_TO_INSTALL) str(R.string.install) else str(R.string.update),
                         color = LiquidColors.Ink,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -244,22 +244,22 @@ internal fun StartScreenHapticOverlay(
                         config = HapticMenuConfig(
                             title = app?.label ?: pkg.substringAfterLast('.'),
                             subtitle = if (isLocked) {
-                                "${app?.category?.ifBlank { "Dock" } ?: "Dock"} • Biometria"
+                                str(R.string.biometrics, app?.category?.ifBlank { null }?.let(::categoryTitle) ?: "Dock")
                             } else {
-                                app?.category?.let { "$it • Dock" } ?: "Dock"
+                                app?.category?.let { "${categoryTitle(it)} • Dock" } ?: "Dock"
                             },
                             app = app,
                             shortcuts = activeShortcuts,
                             notificationPreviews = liveDataMap[pkg]?.recentMessages ?: emptyList(),
                             settings = settings,
                             anchorBounds = target.anchorBounds,
-                            onPrimaryActionLabel = "Zamień w folder w Docku",
-                            onDockToggleLabel = "Wyjmij z Docka na pulpit",
-                            onLockToggleLabel = if (isLocked) "Wyłącz biometrię" else "Wymagaj biometrii",
-                            onHideToggleLabel = "Zablokuj",
-                            onHideOnlyLabel = "Ukryj",
-                            onRemoveFromHomeLabel = "Usuń z ekranu głównego",
-                            onDangerLabel = "Odinstaluj aplikację"
+                            onPrimaryActionLabel = str(R.string.turn_into_a_dock_folder),
+                            onDockToggleLabel = str(R.string.move_from_dock_to_home_screen),
+                            onLockToggleLabel = if (isLocked) str(R.string.turn_off_biometrics) else str(R.string.require_biometrics_2),
+                            onHideToggleLabel = str(R.string.lock_2),
+                            onHideOnlyLabel = str(R.string.hide_2),
+                            onRemoveFromHomeLabel = str(R.string.remove_from_home_screen),
+                            onDangerLabel = str(R.string.uninstall_app)
                         ),
                         actions = HapticMenuActions(
                             onDismiss = onDismiss,
@@ -274,7 +274,7 @@ internal fun StartScreenHapticOverlay(
                                 onUpdateState(updated)
                                 if (newFid != null) {
                                     onOpenFolderEdit("$DOCK_FOLDER_PREFIX$newFid")
-                                    LiquidToast.show(context, "Utworzono Cover Folder w Docku — dodaj aplikacje", Toast.LENGTH_SHORT)
+                                    LiquidToast.show(context, str(R.string.cover_folder_created_in_the_dock), Toast.LENGTH_SHORT)
                                 }
                             },
                             onDockToggle = {
@@ -285,7 +285,7 @@ internal fun StartScreenHapticOverlay(
                             onHideOnly = { onToggleHideOnly(pkg) },
                             onRemoveFromHome = {
                                 onUpdateState(TileGridEngine.removeAppFromHome(state, pkg, appsByPackage))
-                                LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                                LiquidToast.show(context, str(R.string.moved_to_the_library), Toast.LENGTH_SHORT)
                             },
                             onDangerAction = { onUninstallPackage(pkg) }
                         )
@@ -298,17 +298,17 @@ internal fun StartScreenHapticOverlay(
                         val folderApps = df.packages.mapNotNull { appsByPackage[it] }
                         HapticTouchMenuDialog(
                             config = HapticMenuConfig(
-                                title = df.label.ifBlank { "Folder w Docku" },
+                                title = df.label.ifBlank { null }?.let(::categoryTitle) ?: str(R.string.dock_folder),
                                 subtitle = if (df.isCoverFolder) {
-                                    "Cover Folder w Docku • ${folderApps.size} aplikacji"
+                                    strCount(R.plurals.dock_cover_folder, folderApps.size)
                                 } else {
-                                    "Folder w Docku • ${folderApps.size} aplikacji"
+                                    strCount(R.plurals.dock_folder, folderApps.size)
                                 },
                                 folderApps = folderApps,
                                 settings = settings,
                                 anchorBounds = target.anchorBounds,
-                                onPrimaryActionLabel = if (df.isCoverFolder) "Wyłącz Cover Folder" else "Włącz Cover Folder",
-                                onDangerLabel = "Rozwiąż folder"
+                                onPrimaryActionLabel = if (df.isCoverFolder) str(R.string.turn_off_cover_folder) else str(R.string.turn_on_cover_folder),
+                                onDangerLabel = str(R.string.dissolve_folder)
                             ),
                             actions = HapticMenuActions(
                                 onDismiss = onDismiss,
@@ -321,13 +321,13 @@ internal fun StartScreenHapticOverlay(
                                     val nowCover = updated.dockFolders[df.id]?.isCoverFolder == true
                                     LiquidToast.show(
                                         context,
-                                        if (nowCover) "Cover Folder: klik = 1. apka, ↑ = folder" else "Zwykły folder w Docku",
+                                        if (nowCover) str(R.string.cover_folder_tap_first_app_folder) else str(R.string.regular_dock_folder),
                                         Toast.LENGTH_SHORT
                                     )
                                 },
                                 onDangerAction = {
                                     onUpdateState(TileGridEngine.dissolveDockFolder(state, df.id, appsByPackage))
-                                    LiquidToast.show(context, "Rozwiązano folder w Docku", Toast.LENGTH_SHORT)
+                                    LiquidToast.show(context, str(R.string.dock_folder_dissolved), Toast.LENGTH_SHORT)
                                 }
                             )
                         )
@@ -346,21 +346,21 @@ internal fun StartScreenHapticOverlay(
                                     config = HapticMenuConfig(
                                         title = app?.label ?: item.label,
                                         subtitle = if (isLocked) {
-                                            "${app?.category?.ifBlank { "Aplikacja" } ?: "Aplikacja"} • Biometria"
+                                            str(R.string.biometrics, app?.category?.ifBlank { null }?.let(::categoryTitle) ?: str(R.string.app))
                                         } else {
-                                            app?.category ?: ""
+                                            app?.category?.let(::categoryTitle).orEmpty()
                                         },
                                         app = app,
                                         shortcuts = activeShortcuts,
                                         notificationPreviews = liveDataMap[pkg]?.recentMessages ?: emptyList(),
                                         settings = settings,
                                         anchorBounds = target.anchorBounds,
-                                        onDockToggleLabel = "Przypnij do Docka",
-                                        onLockToggleLabel = if (isLocked) "Wyłącz biometrię" else "Wymagaj biometrii",
-                                        onHideToggleLabel = "Zablokuj",
-                                        onHideOnlyLabel = "Ukryj",
-                                        onRemoveFromHomeLabel = "Usuń z ekranu głównego",
-                                        onDangerLabel = "Odinstaluj aplikację"
+                                        onDockToggleLabel = str(R.string.pin_to_dock),
+                                        onLockToggleLabel = if (isLocked) str(R.string.turn_off_biometrics) else str(R.string.require_biometrics_2),
+                                        onHideToggleLabel = str(R.string.lock_2),
+                                        onHideOnlyLabel = str(R.string.hide_2),
+                                        onRemoveFromHomeLabel = str(R.string.remove_from_home_screen),
+                                        onDangerLabel = str(R.string.uninstall_app)
                                     ),
                                     actions = HapticMenuActions(
                                         onDismiss = onDismiss,
@@ -372,14 +372,14 @@ internal fun StartScreenHapticOverlay(
                                         onCustomizeApp = { onCustomizeApp(pkg) },
                                         onDockToggle = {
                                             onUpdateState(TileGridEngine.pinAppToDock(state, pkg, appsByPackage))
-                                            LiquidToast.show(context, "Przypięto do Docka", Toast.LENGTH_SHORT)
+                                            LiquidToast.show(context, str(R.string.pinned_to_dock), Toast.LENGTH_SHORT)
                                         },
                                         onLockToggle = { onToggleAppLock(pkg) },
                                         onHideToggle = { onToggleHideAndLock(pkg) },
                                         onHideOnly = { onToggleHideOnly(pkg) },
                                         onRemoveFromHome = {
                                             onUpdateState(TileGridEngine.removeAppFromHome(state, pkg, appsByPackage))
-                                            LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                                            LiquidToast.show(context, str(R.string.moved_to_the_library), Toast.LENGTH_SHORT)
                                         },
                                         onDangerAction = { onUninstallPackage(pkg) }
                                     )
@@ -390,17 +390,17 @@ internal fun StartScreenHapticOverlay(
                                 val folderApps = item.folderPackages.mapNotNull { appsByPackage[it] }
                                 HapticTouchMenuDialog(
                                     config = HapticMenuConfig(
-                                        title = item.label.ifBlank { "Folder" },
+                                        title = folderTitle(item.label),
                                         subtitle = if (item.isCoverFolder) {
-                                            "Cover Folder • ${folderApps.size} aplikacji"
+                                            strCount(R.plurals.cover_folder, folderApps.size)
                                         } else {
-                                            "Folder • ${folderApps.size} aplikacji"
+                                            strCount(R.plurals.folder, folderApps.size)
                                         },
                                         folderApps = folderApps,
                                         settings = settings,
                                         anchorBounds = target.anchorBounds,
-                                        onPrimaryActionLabel = if (item.isCoverFolder) "Wyłącz Cover Folder" else "Włącz Cover Folder",
-                                        onDangerLabel = "Rozwiąż folder"
+                                        onPrimaryActionLabel = if (item.isCoverFolder) str(R.string.turn_off_cover_folder) else str(R.string.turn_on_cover_folder),
+                                        onDangerLabel = str(R.string.dissolve_folder)
                                     ),
                                     actions = HapticMenuActions(
                                         onDismiss = onDismiss,
@@ -413,7 +413,7 @@ internal fun StartScreenHapticOverlay(
                                             val nowCover = updated.items.find { it.id == item.id }?.isCoverFolder == true
                                             LiquidToast.show(
                                                 context,
-                                                if (nowCover) "Cover Folder: klik = 1. apka, ↑ = folder" else "Przywrócono zwykły folder",
+                                                if (nowCover) str(R.string.cover_folder_tap_first_app_folder) else str(R.string.regular_folder_restored),
                                                 Toast.LENGTH_SHORT
                                             )
                                         },
@@ -429,23 +429,23 @@ internal fun StartScreenHapticOverlay(
                                 HapticTouchMenuDialog(
                                     config = HapticMenuConfig(
                                         title = when {
-                                            item.isNativeWidget -> item.label.ifBlank { "Widżet z aplikacji" }
-                                            stackCount > 1 -> "Stos widżetów"
-                                            else -> item.primaryWidget?.title ?: "Widżet"
+                                            item.isNativeWidget -> item.label.ifBlank { str(R.string.app_widget) }
+                                            stackCount > 1 -> str(R.string.widget_stack_2)
+                                            else -> item.primaryWidget?.title ?: str(R.string.widget)
                                         },
                                         subtitle = when {
-                                            item.isNativeWidget -> "Widżet aplikacji • ${item.colSpan}×${item.rowSpan}"
-                                            stackCount > 1 -> "$stackCount widżety • przewijaj w karuzeli 3D"
+                                            item.isNativeWidget -> str(R.string.app_widget_2, item.colSpan, item.rowSpan)
+                                            stackCount > 1 -> strCount(R.plurals.stack_widgets, stackCount)
                                             else -> item.primaryWidget?.subtitle ?: ""
                                         },
                                         isWidget = true,
                                         settings = settings,
                                         anchorBounds = target.anchorBounds,
                                         onPrimaryActionLabel = if (item.isBuiltInWidget) {
-                                            if (item.isFrameless) "Pokaż szklaną ramkę" else "Tryb bezramkowy (Floating)"
+                                            if (item.isFrameless) str(R.string.show_glass_frame) else str(R.string.frameless_mode_floating)
                                         } else null,
-                                        onResizeLabel = "Zmień rozmiar (${item.colSpan}×${item.rowSpan})",
-                                        onDangerLabel = if (stackCount > 1) "Usuń cały stos" else "Usuń widżet"
+                                        onResizeLabel = str(R.string.resize, item.colSpan, item.rowSpan),
+                                        onDangerLabel = if (stackCount > 1) str(R.string.remove_whole_stack) else str(R.string.remove_widget)
                                     ),
                                     actions = HapticMenuActions(
                                         onDismiss = onDismiss,
@@ -481,17 +481,17 @@ internal fun StartScreenHapticOverlay(
                         HapticTouchMenuDialog(
                             config = HapticMenuConfig(
                                 title = entry.displayTitle,
-                                subtitle = if (entry.isNativeAppWidget) entry.displaySubtitle else "Widżet • Widok Dzisiaj",
+                                subtitle = if (entry.isNativeAppWidget) entry.displaySubtitle else str(R.string.widget_today_page),
                                 isWidget = true,
                                 settings = settings,
                                 anchorBounds = target.anchorBounds,
-                                editModeLabel = "Edytuj stronę Dziś",
+                                editModeLabel = str(R.string.edit_today_page),
                                 onResizeLabel = if (entry.canCycleSize()) {
-                                    "Zmień rozmiar (${entry.colSpan}×${entry.rowSpan})"
+                                    str(R.string.resize, entry.colSpan, entry.rowSpan)
                                 } else {
                                     null
                                 },
-                                onDangerLabel = "Usuń widżet"
+                                onDangerLabel = str(R.string.remove_widget)
                             ),
                             actions = HapticMenuActions(
                                 onDismiss = onDismiss,
@@ -521,12 +521,12 @@ internal fun StartScreenHapticOverlay(
                 is HapticMenuTarget.ScreenTarget -> {
                     HapticTouchMenuDialog(
                         config = HapticMenuConfig(
-                            title = "Ekran główny",
-                            subtitle = "Strona ${target.homePage.coerceIn(1, homePageCount)} z $homePageCount",
+                            title = str(R.string.home_screen),
+                            subtitle = str(R.string.page_of, target.homePage.coerceIn(1, homePageCount), homePageCount),
                             isWidget = true,
                             settings = settings,
                             anchorBounds = target.anchorBounds,
-                            onPrimaryActionLabel = "Przegląd stron",
+                            onPrimaryActionLabel = str(R.string.page_overview),
                             primaryActionIcon = LiquidIconKind.LAYERS
                         ),
                         actions = HapticMenuActions(
@@ -549,33 +549,33 @@ internal fun StartScreenHapticOverlay(
                         config = HapticMenuConfig(
                             title = app?.label ?: pkg.substringAfterLast('.'),
                             subtitle = when {
-                                isHiddenLocked -> "Folder Zablokowane"
-                                isPlainHidden -> "Ukryta • widoczna w karcie Ukryte i w wyszukiwarce"
-                                isLocked -> "${app?.category ?: "Biblioteka"} • Biometria"
-                                else -> app?.category?.let { "$it • Biblioteka" } ?: "Biblioteka aplikacji"
+                                isHiddenLocked -> str(R.string.locked_folder)
+                                isPlainHidden -> str(R.string.hidden_visible_on_the_hidden_card)
+                                isLocked -> str(R.string.biometrics, app?.category?.let(::categoryTitle) ?: str(R.string.library))
+                                else -> app?.category?.let { str(R.string.library_2, categoryTitle(it)) } ?: str(R.string.app_library)
                             },
                             app = app,
                             shortcuts = if (isHiddenLocked) emptyList() else activeShortcuts,
                             notificationPreviews = if (isHiddenLocked) emptyList() else (liveDataMap[pkg]?.recentMessages ?: emptyList()),
                             settings = settings,
                             anchorBounds = target.anchorBounds,
-                            onPrimaryActionLabel = if (!isHiddenLocked && !isPlainHidden && !alreadyOnHome && app != null) "Dodaj do ekranu głównego" else null,
-                            onDockToggleLabel = if (!isHiddenLocked && pkg !in state.dockPackages) "Przypnij do Docka" else null,
+                            onPrimaryActionLabel = if (!isHiddenLocked && !isPlainHidden && !alreadyOnHome && app != null) str(R.string.add_to_home_screen) else null,
+                            onDockToggleLabel = if (!isHiddenLocked && pkg !in state.dockPackages) str(R.string.pin_to_dock) else null,
                             onLockToggleLabel = if (!isHiddenLocked) {
-                                if (isLocked) "Wyłącz biometrię" else "Wymagaj biometrii"
+                                if (isLocked) str(R.string.turn_off_biometrics) else str(R.string.require_biometrics_2)
                             } else {
                                 null
                             },
-                            onHideToggleLabel = if (isHiddenLocked) "Odblokuj" else "Zablokuj",
+                            onHideToggleLabel = if (isHiddenLocked) str(R.string.unlock) else str(R.string.lock_2),
                             onHideOnlyLabel = when {
                                 isHiddenLocked -> null
-                                isPlainHidden -> "Pokaż w Bibliotece"
-                                else -> "Ukryj"
+                                isPlainHidden -> str(R.string.show_in_library)
+                                else -> str(R.string.hide_2)
                             },
                             hideOnlyIcon = if (isPlainHidden) LiquidIconKind.EYE_OPEN else LiquidIconKind.EYE_OFF,
-                            onMoveToCategoryLabel = if (!isHiddenLocked) "Przenieś do kategorii" else null,
-                            onRemoveFromHomeLabel = if (alreadyOnHome) "Usuń z ekranu głównego" else null,
-                            onDangerLabel = "Odinstaluj aplikację"
+                            onMoveToCategoryLabel = if (!isHiddenLocked) str(R.string.move_to_category) else null,
+                            onRemoveFromHomeLabel = if (alreadyOnHome) str(R.string.remove_from_home_screen) else null,
+                            onDangerLabel = str(R.string.uninstall_app)
                         ),
                         actions = HapticMenuActions(
                             onDismiss = onDismiss,
@@ -599,7 +599,7 @@ internal fun StartScreenHapticOverlay(
                                     val updated = TileGridEngine.addAppToHomeFromLibrary(state, app, preferredPage = 0)
                                     onUpdateState(updated)
                                     onCloseLibraryCategory()
-                                    LiquidToast.show(context, "Dodano na ekran główny", Toast.LENGTH_SHORT)
+                                    LiquidToast.show(context, str(R.string.added_to_home_screen), Toast.LENGTH_SHORT)
                                 }
                             } else {
                                 null
@@ -607,7 +607,7 @@ internal fun StartScreenHapticOverlay(
                             onDockToggle = if (!isHiddenLocked && pkg !in state.dockPackages) {
                                 {
                                     onUpdateState(TileGridEngine.pinAppToDock(state, pkg, appsByPackage))
-                                    LiquidToast.show(context, "Przypięto do Docka", Toast.LENGTH_SHORT)
+                                    LiquidToast.show(context, str(R.string.pinned_to_dock), Toast.LENGTH_SHORT)
                                 }
                             } else {
                                 null
@@ -621,7 +621,7 @@ internal fun StartScreenHapticOverlay(
                             onRemoveFromHome = if (alreadyOnHome) {
                                 {
                                     onUpdateState(TileGridEngine.removeAppFromHome(state, pkg, appsByPackage))
-                                    LiquidToast.show(context, "Usunięto z ekranu głównego", Toast.LENGTH_SHORT)
+                                    LiquidToast.show(context, str(R.string.removed_from_home_screen), Toast.LENGTH_SHORT)
                                 }
                             } else {
                                 null

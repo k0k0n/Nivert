@@ -80,7 +80,7 @@ object WeatherHub {
         _isLoading.value = true
         try {
             val fetched = fetchOpenMeteo(
-                city = settings.weatherCity,
+                city = cityTitle(settings.weatherCity),
                 lat = settings.weatherLat,
                 lon = settings.weatherLon
             )
@@ -99,7 +99,7 @@ object WeatherHub {
         if (trimmed.isEmpty()) return@withContext null
         try {
             val encoded = URLEncoder.encode(trimmed, "UTF-8")
-            val urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=pl&format=json"
+            val urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=${AppText.locale.language}&format=json"
             val json = httpGet(urlStr) ?: return@withContext null
             val root = JSONObject(json)
             val results = root.optJSONArray("results") ?: return@withContext null
@@ -186,10 +186,10 @@ object WeatherHub {
     suspend fun detectDeviceLocation(context: Context): CityResult? = withContext(Dispatchers.IO) {
         try {
             val location = fetchFreshDeviceLocation(context) ?: return@withContext null
-            var cityName = "Moja lokalizacja"
+            var cityName = str(R.string.my_location)
             try {
                 @Suppress("DEPRECATION")
-                val addresses = Geocoder(context, Locale.forLanguageTag("pl-PL"))
+                val addresses = Geocoder(context, AppText.locale)
                     .getFromLocation(location.latitude, location.longitude, 1)
                 val addr = addresses?.firstOrNull()
                 cityName = addr?.locality ?: addr?.subAdminArea ?: addr?.adminArea ?: cityName
@@ -262,7 +262,7 @@ object WeatherHub {
                     val hh = tStr.substringAfter('T', "00:00").take(5)
                     hourlyList.add(
                         HourlyForecast(
-                            hourLabel = hh,
+                            hourLabel = AppText.clock(hh),
                             tempC = temps.getDouble(idx).roundToInt(),
                             weatherCode = codes.getInt(idx)
                         )
@@ -270,19 +270,19 @@ object WeatherHub {
                 }
             }
 
-            val plLocale = Locale.forLanguageTag("pl-PL")
+            val plLocale = AppText.locale
             val dailyTimes = daily.optJSONArray("time")
             val dailyCodes = daily.optJSONArray("weather_code")
             val sunriseArr = daily.optJSONArray("sunrise")
             val sunsetArr = daily.optJSONArray("sunset")
-            val sunriseStr = sunriseArr?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty()
-            val sunsetStr = sunsetArr?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty()
+            val sunriseStr = AppText.clock(sunriseArr?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty())
+            val sunsetStr = AppText.clock(sunsetArr?.optString(0, "")?.substringAfter('T', "")?.take(5).orEmpty())
 
             val dailyList = mutableListOf<DailyForecast>()
             val dayCount = minOf(5, maxArr.length(), minArr.length())
             for (d in 0 until dayCount) {
                 val dayLabel = if (d == 0) {
-                    "Dziś"
+                    str(R.string.today)
                 } else {
                     try {
                         val dateStr = dailyTimes?.optString(d, "").orEmpty()
@@ -342,16 +342,16 @@ object WeatherHub {
     }
 
     fun weatherInfo(code: Int): Pair<String, String> = when (code) {
-        0 -> "☀️" to "Bezchmurnie"
-        1, 2 -> "⛅" to "Częściowo pochmurno"
-        3 -> "☁️" to "Pochmurno"
-        45, 48 -> "🌫️" to "Mgła"
-        51, 53, 55, 56, 57 -> "🌦️" to "Mżawka"
-        61, 63, 65, 66, 67 -> "🌧️" to "Deszcz"
-        71, 73, 75, 77 -> "❄️" to "Śnieg"
-        80, 81, 82 -> "🌧️" to "Przelotny deszcz"
-        85, 86 -> "🌨️" to "Przelotny śnieg"
-        95, 96, 99 -> "⛈️" to "Burza"
-        else -> "⛅" to "Zmiennie"
+        0 -> "☀️" to str(R.string.clear_sky)
+        1, 2 -> "⛅" to str(R.string.partly_cloudy)
+        3 -> "☁️" to str(R.string.cloudy)
+        45, 48 -> "🌫️" to str(R.string.fog)
+        51, 53, 55, 56, 57 -> "🌦️" to str(R.string.drizzle)
+        61, 63, 65, 66, 67 -> "🌧️" to str(R.string.rain)
+        71, 73, 75, 77 -> "❄️" to str(R.string.snow)
+        80, 81, 82 -> "🌧️" to str(R.string.rain_showers)
+        85, 86 -> "🌨️" to str(R.string.snow_showers)
+        95, 96, 99 -> "⛈️" to str(R.string.thunderstorm)
+        else -> "⛅" to str(R.string.changeable)
     }
 }

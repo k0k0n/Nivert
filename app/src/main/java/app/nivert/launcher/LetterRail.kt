@@ -223,7 +223,7 @@ internal fun LetterRail(
             // Tuż przy krawędzi system czeka na gest „wstecz”.
             .systemGestureExclusion()
             .semantics {
-                contentDescription = "Litery"
+                contentDescription = str(R.string.letters)
                 progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..(letters.size - 1).coerceAtLeast(1).toFloat(), (letters.size - 2).coerceAtLeast(0))
                 setProgress { value ->
                     val target = starts.getOrNull(value.roundToInt()) ?: return@setProgress false

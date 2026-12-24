@@ -135,7 +135,7 @@ fun AppCustomizationDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Edytuj nazwę i ikonę",
+                        text = str(R.string.edit_name_and_icon),
                         color = LiquidColors.Ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
@@ -186,7 +186,7 @@ fun AppCustomizationDialog(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Nazwa wyświetlana",
+                        text = str(R.string.display_name),
                         color = LiquidColors.ink(alpha = 0.62f),
                         fontSize = 11.sp
                     )
@@ -233,7 +233,7 @@ fun AppCustomizationDialog(
                         .padding(vertical = 9.dp, horizontal = 8.dp)
                 ) {
                     Text(
-                        text = "Z galerii",
+                        text = str(R.string.from_gallery),
                         color = LiquidColors.Ink,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -255,7 +255,7 @@ fun AppCustomizationDialog(
                         .padding(vertical = 9.dp, horizontal = 8.dp)
                 ) {
                     Text(
-                        text = "Domyślna ikona",
+                        text = str(R.string.default_icon),
                         color = LiquidColors.ink(alpha = 0.88f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -272,7 +272,7 @@ fun AppCustomizationDialog(
                         .padding(vertical = 9.dp, horizontal = 12.dp)
                 ) {
                     Text(
-                        text = "Reset",
+                        text = str(R.string.reset),
                         color = LiquidColors.DangerLight,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -284,7 +284,7 @@ fun AppCustomizationDialog(
 
             // Installed Icon Packs browser
             Text(
-                text = "WYBIERZ IKONĘ Z PACZKI IKON",
+                text = str(R.string.choose_an_icon_from_an_icon),
                 color = LiquidColors.ink(alpha = 0.56f),
                 fontSize = 10.sp,
                 letterSpacing = 1.1.sp,
@@ -305,7 +305,7 @@ fun AppCustomizationDialog(
                         .padding(18.dp)
                 ) {
                     Text(
-                        text = "Brak zainstalowanych paczek ikon.\nZainstaluj dowolną paczkę ze sklepu z aplikacjami albo wybierz własne zdjęcie przyciskiem „Z galerii” powyżej.",
+                        text = str(R.string.no_icon_packs_installed_install_any),
                         color = LiquidColors.ink(alpha = 0.68f),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -362,7 +362,7 @@ fun AppCustomizationDialog(
                     Box(modifier = Modifier.weight(1f)) {
                         if (iconSearchQuery.isEmpty()) {
                             Text(
-                                text = "Szukaj ikony w paczce (np. camera, mail)...",
+                                text = str(R.string.search_icons_in_the_pack_e),
                                 color = LiquidColors.ink(alpha = 0.45f),
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -400,7 +400,7 @@ fun AppCustomizationDialog(
                             .weight(1f)
                     ) {
                         Text(
-                            text = if (pack == null) "Ładowanie paczki ikon..." else "Brak ikon dla „$iconSearchQuery”",
+                            text = if (pack == null) str(R.string.loading_icon_pack) else str(R.string.no_icons_for, iconSearchQuery),
                             color = LiquidColors.ink(alpha = 0.65f),
                             fontSize = 12.sp
                         )
@@ -437,13 +437,13 @@ fun AppCustomizationDialog(
 
             val swipeTargetLabel = remember(swipeUpTarget, allApps) {
                 when {
-                    swipeUpTarget.isNullOrBlank() -> "Brak"
-                    swipeUpTarget == SWIPE_UP_FIRST_SHORTCUT -> "1. skrót aplikacji"
-                    else -> allApps.find { it.packageName == swipeUpTarget }?.label ?: "Aplikacja"
+                    swipeUpTarget.isNullOrBlank() -> str(R.string.none)
+                    swipeUpTarget == SWIPE_UP_FIRST_SHORTCUT -> str(R.string.first_app_shortcut)
+                    else -> allApps.find { it.packageName == swipeUpTarget }?.label ?: str(R.string.app)
                 }
             }
             Text(
-                text = "GEST PRZESUNIĘCIA W GÓRĘ NA IKONIE • $swipeTargetLabel",
+                text = str(R.string.swipe_up_on_the_icon, swipeTargetLabel),
                 color = LiquidColors.ink(alpha = 0.56f),
                 fontSize = 10.sp,
                 letterSpacing = 1.sp,
@@ -470,7 +470,7 @@ fun AppCustomizationDialog(
                         }
                         .padding(vertical = 7.dp)
                 ) {
-                    Text("Brak", color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = if (noneSel) FontWeight.Bold else FontWeight.Normal)
+                    Text(str(R.string.none), color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = if (noneSel) FontWeight.Bold else FontWeight.Normal)
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -485,7 +485,7 @@ fun AppCustomizationDialog(
                         }
                         .padding(vertical = 7.dp)
                 ) {
-                    Text("1. skrót apki", color = LiquidColors.Ink, fontSize = 11.sp, maxLines = 1, fontWeight = if (scSel) FontWeight.Bold else FontWeight.Normal)
+                    Text(str(R.string.first_shortcut), color = LiquidColors.Ink, fontSize = 11.sp, maxLines = 1, fontWeight = if (scSel) FontWeight.Bold else FontWeight.Normal)
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -498,7 +498,7 @@ fun AppCustomizationDialog(
                         .padding(vertical = 7.dp, horizontal = 4.dp)
                 ) {
                     Text(
-                        text = if (appSel) swipeTargetLabel else "Inna apka ▾",
+                        text = if (appSel) swipeTargetLabel else str(R.string.another_app),
                         color = LiquidColors.Ink,
                         fontSize = 11.sp,
                         maxLines = 1,
@@ -528,7 +528,7 @@ fun AppCustomizationDialog(
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         if (swipeAppSearch.isEmpty()) {
-                            Text("Szukaj 2. aplikacji...", color = LiquidColors.ink(alpha = 0.45f), fontSize = 11.sp)
+                            Text(str(R.string.search_for_the_second_app), color = LiquidColors.ink(alpha = 0.45f), fontSize = 11.sp)
                         }
                         BasicTextField(
                             value = swipeAppSearch,
@@ -592,7 +592,7 @@ fun AppCustomizationDialog(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Zapisz zmiany",
+                    text = str(R.string.save_changes),
                     color = LiquidColors.Ink,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold

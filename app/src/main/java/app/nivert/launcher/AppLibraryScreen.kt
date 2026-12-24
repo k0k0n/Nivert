@@ -179,7 +179,7 @@ fun AppLibraryPage(
     val plainHiddenCategory = remember(apps, hiddenAppPackages, hiddenLockedPackages) {
         AppLibraryCategory(
             id = "cat_hidden_plain",
-            title = "Ukryte",
+            title = str(R.string.hidden),
             apps = apps
                 .filter { it.packageName in hiddenAppPackages && it.packageName !in hiddenLockedPackages }
                 .sortedBy { it.label.lowercase() }
@@ -218,7 +218,7 @@ fun AppLibraryPage(
         } else {
             visibleApps.filter {
                 it.label.contains(q, ignoreCase = true) ||
-                    it.category.contains(q, ignoreCase = true)
+                    categoryTitle(it.category).contains(q, ignoreCase = true)
             }
         }
     }
@@ -303,7 +303,7 @@ fun AppLibraryPage(
                         )
                         Spacer(modifier = Modifier.width(9.dp))
                         Text(
-                            text = "Biblioteka aplikacji",
+                            text = str(R.string.app_library),
                             color = LiquidColors.ink(alpha = 0.86f),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
@@ -313,8 +313,8 @@ fun AppLibraryPage(
                     }
 
                     listOf(
-                        Triple("Edytuj Bibliotekę", LiquidIconKind.PENCIL) { onSetEditMode(true) },
-                        Triple("Ustawienia Nivert", LiquidIconKind.SETTINGS) { onOpenSettings() }
+                        Triple(str(R.string.edit_library), LiquidIconKind.PENCIL) { onSetEditMode(true) },
+                        Triple(str(R.string.nivert_settings), LiquidIconKind.SETTINGS) { onOpenSettings() }
                     ).forEach { (label, icon, open) ->
                         Box(
                             contentAlignment = Alignment.Center,
@@ -359,7 +359,7 @@ fun AppLibraryPage(
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "Szukaj w Bibliotece (${apps.size})...",
+                                text = str(R.string.search_the_library, apps.size),
                                 color = LiquidColors.ink(alpha = 0.56f),
                                 fontSize = 14.sp,
                                 maxLines = 1,
@@ -396,7 +396,7 @@ fun AppLibraryPage(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Anuluj",
+                    text = str(R.string.cancel),
                     color = LiquidColors.ink(alpha = 0.90f),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -479,7 +479,7 @@ fun AppLibraryPage(
                         HiddenLibraryFolderCard(
                             hiddenCount = plainHiddenCategory.apps.size,
                             settings = settings,
-                            title = "Ukryte",
+                            title = str(R.string.hidden),
                             icon = LiquidIconKind.EYE_OFF,
                             onClick = { onExpandCategory(plainHiddenCategory) }
                         )
@@ -489,7 +489,7 @@ fun AppLibraryPage(
                     HiddenLibraryFolderCard(
                         hiddenCount = hiddenCount,
                         settings = settings,
-                        title = "Zablokowane",
+                        title = str(R.string.locked),
                         icon = LiquidIconKind.LOCK,
                         onClick = onOpenHiddenFolder
                     )
@@ -578,7 +578,7 @@ private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {
             .height(PAGE_PILL)
     ) {
         Text(
-            text = "Edytuj Bibliotekę",
+            text = str(R.string.edit_library),
             color = LiquidColors.Ink,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -596,7 +596,7 @@ private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {
                 .clickable { onDone() }
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
-            Text(text = "Gotowe", color = LiquidColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = str(R.string.done), color = LiquidColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -628,10 +628,8 @@ private fun LibraryEditList(
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)
         ) {
             SettingsGroup(
-                header = "Kategorie",
-                footer = "Strzałki zmieniają kolejność kart, oko ukrywa kartę. Aplikacje z ukrytej kategorii " +
-                    "nadal są w wyszukiwarce i liście A–Z. Poza edycją przytrzymaj kartę i przesuń ją, a w otwartej " +
-                    "kategorii tak samo ułożysz aplikacje. Przytrzymanie samej ikony otwiera jej menu."
+                header = str(R.string.categories),
+                footer = str(R.string.arrows_change_the_order_of_the)
             ) {
                 categories.forEachIndexed { index, category ->
                     val isHidden = category.id in hiddenCategories
@@ -654,7 +652,7 @@ private fun LibraryEditList(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (isHidden) "Ukryta" else "${category.apps.size} aplikacji",
+                                    text = if (isHidden) str(R.string.hidden_2) else strCount(R.plurals.apps, category.apps.size),
                                     color = SettingsTokens.Secondary,
                                     fontSize = 13.sp
                                 )
@@ -681,7 +679,7 @@ private fun LibraryEditList(
             }
             SettingsGroup {
                 SettingsActionRow(
-                    label = "Przywróć automatyczny układ",
+                    label = str(R.string.restore_automatic_order),
                     onClick = onReset,
                     icon = LiquidIconKind.REFRESH
                 )
@@ -737,7 +735,7 @@ private fun buildAppLibraryCategories(
         result.add(
             AppLibraryCategory(
                 id = "cat_suggestions",
-                title = "Sugestie",
+                title = str(R.string.suggestions),
                 apps = suggestions,
                 isSuggestions = true
             )
@@ -755,7 +753,7 @@ private fun buildAppLibraryCategories(
         result.add(
             AppLibraryCategory(
                 id = "cat_recent",
-                title = "Ostatnio dodane",
+                title = str(R.string.recently_added),
                 apps = recentlyAdded
             )
         )
@@ -783,7 +781,7 @@ private fun buildAppLibraryCategories(
         result.add(
             AppLibraryCategory(
                 id = "cat_$catName",
-                title = catName,
+                title = categoryTitle(catName),
                 apps = catApps
             )
         )
@@ -1056,7 +1054,7 @@ private fun LibraryBigIconSlot(
             )
             // Dotykiem menu otwiera karta (iconDrag); to jest wejście dla czytników ekranu.
             .semantics {
-                onLongClick("Opcje") {
+                onLongClick(str(R.string.options)) {
                     onAppLongPress(app.packageName, iconAnchor.bounds)
                     true
                 }
@@ -1137,7 +1135,7 @@ private fun AppLibraryAlphaRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = app.category,
+                text = categoryTitle(app.category),
                 color = LiquidColors.ink(alpha = 0.56f),
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -1197,7 +1195,7 @@ fun AppLibraryCategoryOverlay(
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
-                        text = if (isHiddenVault) "${category.apps.size} ukrytych • przytrzymaj, aby odkryć" else if (onReorderApps != null) "${category.apps.size} aplikacji • przytrzymaj i przesuń albo puść" else "${category.apps.size} aplikacji • przytrzymaj, aby otworzyć menu",
+                        text = if (isHiddenVault) strCount(R.plurals.hidden_hold, category.apps.size) else if (onReorderApps != null) strCount(R.plurals.apps_drag, category.apps.size) else strCount(R.plurals.apps_menu, category.apps.size),
                         color = LiquidColors.ink(alpha = 0.68f),
                         fontSize = 11.sp,
                         maxLines = 1,
@@ -1216,9 +1214,9 @@ fun AppLibraryCategoryOverlay(
                     ) {
                         Text(
                             text = if (isHiddenVault) {
-                                "Brak zablokowanych aplikacji.\nPrzytrzymaj dowolną ikonę i wybierz „Zablokuj”, aby przenieść ją tutaj."
+                                str(R.string.no_locked_apps_hold_any_icon)
                             } else {
-                                "Brak aplikacji w tej kategorii."
+                                str(R.string.no_apps_in_this_category)
                             },
                             color = LiquidColors.ink(alpha = 0.72f),
                             fontSize = 13.sp,
@@ -1280,7 +1278,7 @@ fun AppLibraryCategoryOverlay(
                                 }
                                 // Wejście do menu dla czytników ekranu.
                                 .semantics {
-                                    onLongClick("Opcje") {
+                                    onLongClick(str(R.string.options)) {
                                         onAppLongPress(id, tileAnchor.bounds)
                                         true
                                     }
@@ -1486,7 +1484,7 @@ fun LibraryCategoryPickerSheet(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Przenieś do kategorii",
+                            text = str(R.string.move_to_category),
                             color = LiquidColors.Ink,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
@@ -1499,16 +1497,16 @@ fun LibraryCategoryPickerSheet(
                     }
                     SettingsGroup {
                         SettingsCheckRow(
-                            label = "Automatyczna",
-                            subtitle = shown.app?.category?.ifBlank { "Inne" }?.let { "Kategoria systemowa: $it" },
+                            label = str(R.string.automatic),
+                            subtitle = shown.app?.category?.let { str(R.string.system_category, categoryTitle(it)) },
                             selected = !shown.hasOverride,
                             onClick = { onPick(shown.packageName, null) }
                         )
                     }
-                    SettingsGroup(header = "Kategorie") {
+                    SettingsGroup(header = str(R.string.categories)) {
                         shown.choices.forEach { category ->
                             SettingsCheckRow(
-                                label = category,
+                                label = categoryTitle(category),
                                 selected = shown.hasOverride && category == shown.currentCategory,
                                 onClick = { onPick(shown.packageName, category) }
                             )

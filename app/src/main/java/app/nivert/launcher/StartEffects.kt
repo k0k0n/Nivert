@@ -169,7 +169,7 @@ internal fun StartStage.KeepDataFresh() {
         SystemMonitorHub.refresh(context)
         UpdateCheckJob.schedule(context)
         OtaHub.finishedUpdate(context)?.let {
-            LiquidToast.show(context, "Nivert zaktualizowany do wersji $it", Toast.LENGTH_LONG)
+            LiquidToast.show(context, str(R.string.nivert_updated_to_version, it), Toast.LENGTH_LONG)
         }
         OtaHub.checkSilentlyIfDue(context)
         while (true) {

@@ -1,10 +1,7 @@
-### Dodano
-- Jedno okno aktualizacji: lista zmian, pobieranie z postępem i instalacja w tym samym miejscu
-- Nowe wersje są sprawdzane co 15 minut, także w tle, i przychodzą jako powiadomienie
+### Added
+- English version. Phones set to any language other than Polish get it automatically
+- Settings → Language: pick a language just for Nivert (Android 13 and newer)
+- Search understands English commands and units too, e.g. “10 miles” or “work mode”
 
-### Zaktualizowano
-- Wyszukiwarka otwiera się i zamyka szybciej, a klawiatura jedzie razem z nią
-- Instalacja bez osobnego ekranu instalatora. Od Androida 12 zwykle bez dodatkowego pytania, a Nivert sam wraca po aktualizacji
-
-### Naprawiono
-- Wstecz najpierw zamyka „Co nowego”, a dopiero potem Ustawienia
+### Updated
+- Dates and times follow the format used on your phone

@@ -118,7 +118,7 @@ internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, Suggest
             settings = settings,
             onCopyCrash = { crashText ->
                 CrashLog.copyToClipboard(context, crashText)
-                LiquidToast.show(context, "Skopiowano raport błędu do schowka", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.error_report_copied_to_clipboard), Toast.LENGTH_SHORT)
             },
             onDismissCrash = {
                 CrashLog.clear(context)
@@ -211,7 +211,7 @@ private fun StartStage.HomeEditBar() {
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         LiquidPillButton(
-            text = "Widżet",
+            text = str(R.string.widget),
             icon = LiquidIconKind.PLUS,
             settings = settings,
             onClick = {
@@ -242,7 +242,7 @@ private fun StartStage.HomeEditBar() {
         )
         Spacer(modifier = Modifier.weight(1f))
         LiquidPillButton(
-            text = "Gotowe",
+            text = str(R.string.done),
             settings = settings,
             bold = true,
             onClick = {
@@ -423,7 +423,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, smartSug
                     }
                 }
                 updateState(state.copy(todayWidgets = defaultTodayWidgets()))
-                LiquidToast.show(context, "Przywrócono domyślny Widok Dzisiaj", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.default_today_page_restored), Toast.LENGTH_SHORT)
             },
             onLaunchApp = { launchTrackedApp(it) },
             onOpenNotificationSettings = {
@@ -495,8 +495,8 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
             onOpenHiddenFolder = {
                 BiometricAuth.authenticate(
                     context = context,
-                    title = "Zablokowane aplikacje",
-                    subtitle = "Potwierdź tożsamość, aby otworzyć folder Zablokowane",
+                    title = str(R.string.locked_apps),
+                    subtitle = str(R.string.confirm_your_identity_to_open_the_2),
                     onSuccess = { showHiddenVault = true }
                 )
             },
@@ -602,7 +602,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 },
                 onMergeIntoWidgetStack = { draggedId, targetId ->
                     updateState(TileGridEngine.mergeIntoWidgetStack(state, draggedId, targetId))
-                    LiquidToast.show(context, "Połączono w stos widżetów", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.combined_into_a_widget_stack), Toast.LENGTH_SHORT)
                 },
                 onEdgeCross = { itemId, direction ->
                     val targetHomePage = (homePage + direction).coerceAtLeast(0)
@@ -622,7 +622,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 onRemoveAppFromHome = { pkg ->
                     val updated = TileGridEngine.removeAppFromHome(state, pkg, appsByPackage)
                     updateState(updated)
-                    LiquidToast.show(context, "Przeniesiono do Biblioteki aplikacji", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.moved_to_the_library), Toast.LENGTH_SHORT)
                 },
                 onEditItemTap = { item ->
                     editingItemId = item.id
@@ -757,10 +757,10 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
                 val fid = slot.dockFolderIdOrNull()
                 if (fid != null) {
                     updateState(TileGridEngine.dissolveDockFolder(state, fid, appsByPackage))
-                    LiquidToast.show(context, "Rozwiązano folder w Docku", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.dock_folder_dissolved), Toast.LENGTH_SHORT)
                 } else {
                     updateState(TileGridEngine.removeAppFromDock(state, slot, appsByPackage))
-                    LiquidToast.show(context, "Przeniesiono z Docka na pulpit", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.moved_from_the_dock_to_the), Toast.LENGTH_SHORT)
                 }
             },
             onAddDockSlot = { showDockPicker = true },
@@ -773,7 +773,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             },
             onDropSlotOnTrash = { slot ->
                 removeWithUndo(
-                    label = if (slot.isDockFolderSlot()) "folder" else appsByPackage[slot]?.label ?: "aplikację",
+                    label = if (slot.isDockFolderSlot()) "folder" else appsByPackage[slot]?.label ?: str(R.string.app_2),
                     appWidgetId = null,
                     updated = TileGridEngine.removeDockSlot(state, slot)
                 )

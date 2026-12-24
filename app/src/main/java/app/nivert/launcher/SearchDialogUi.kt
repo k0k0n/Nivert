@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntAsState
@@ -37,10 +38,12 @@ import kotlinx.coroutines.delay
 
 // Wyszukiwarka Search i pole wyszukiwania LiquidSearchField (wydzielone z AppListScreen.kt).
 
-private enum class SearchFilter(val label: String) {
-    ALL("Wszystkie"),
-    FREQUENT("Częste"),
-    CATEGORIES("Kategorie")
+private enum class SearchFilter(@StringRes private val labelRes: Int) {
+    ALL(R.string.all_2),
+    FREQUENT(R.string.frequent),
+    CATEGORIES(R.string.categories);
+
+    val label: String get() = str(labelRes)
 }
 
 /** Tyle aplikacji stoi nad poleceniami i kontaktami, reszta pod nimi. */
@@ -119,7 +122,7 @@ internal fun SearchDialog(
         } else {
             val q = query.trim()
             apps.mapNotNull { app ->
-                val score = SearchMatcher.scoreMatch(q, app.label, app.category, app.systemLabel)
+                val score = SearchMatcher.scoreMatch(q, app.label, categoryTitle(app.category), app.systemLabel)
                 if (score > 0) app to score else null
             }
                 .sortedWith(
@@ -256,7 +259,7 @@ internal fun SearchDialog(
                     LiquidSearchField(
                         query = query,
                         onQueryChange = { showResults(it) },
-                        placeholder = "Apki, 50 EUR, 150 KM, tryb praca...",
+                        placeholder = str(R.string.apps_50_eur_10_miles_work),
                         onSubmit = {
                             val trimmed = query.trim()
                             if (trimmed.length >= 2) {
@@ -264,10 +267,10 @@ internal fun SearchDialog(
                             }
                             when {
                                 mathResult != null -> {
-                                    ClipboardHelper.copyText(context, "Wynik obliczenia", mathResult)
+                                    ClipboardHelper.copyText(context, str(R.string.calculation_result), mathResult)
                                 }
                                 conversionResult != null -> {
-                                    ClipboardHelper.copyText(context, "Wynik przeliczenia", conversionResult.outputValue)
+                                    ClipboardHelper.copyText(context, str(R.string.conversion_result), conversionResult.outputValue)
                                 }
                                 matchedCommands.isNotEmpty() && flatResults.isEmpty() -> {
                                     val cmd = matchedCommands.first()
@@ -296,7 +299,7 @@ internal fun SearchDialog(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Anuluj",
+                    text = str(R.string.cancel),
                     color = LiquidColors.ink(alpha = 0.85f),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -316,13 +319,13 @@ internal fun SearchDialog(
                         .background(LiquidColors.ink(alpha = 0.16f))
                         .border(1.dp, LiquidColors.inkLine(alpha = 0.50f), RoundedCornerShape(18.dp))
                         .clickable {
-                            ClipboardHelper.copyText(context, "Wynik obliczenia", mathResult)
+                            ClipboardHelper.copyText(context, str(R.string.calculation_result), mathResult)
                         }
                         .padding(horizontal = 14.dp, vertical = 11.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "KALKULATOR • DOTKNIJ, ABY SKOPIOWAĆ",
+                            text = str(R.string.calculator_tap_to_copy),
                             color = LiquidColors.ink(alpha = 0.58f),
                             fontSize = 9.sp,
                             letterSpacing = 1.sp,
@@ -344,7 +347,7 @@ internal fun SearchDialog(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = "Kopiuj",
+                            text = str(R.string.copy),
                             color = LiquidColors.Ink,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
@@ -365,7 +368,7 @@ internal fun SearchDialog(
                         .border(1.dp, LiquidColors.AccentLight.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                         .clickable {
                             recentQueries = SearchHistory.record(context, query)
-                            ClipboardHelper.copyText(context, "Przelicznik", conversionResult.outputValue)
+                            ClipboardHelper.copyText(context, str(R.string.converter), conversionResult.outputValue)
                         }
                         .padding(horizontal = 14.dp, vertical = 11.dp)
                 ) {
@@ -392,7 +395,7 @@ internal fun SearchDialog(
                             .background(LiquidColors.ink(alpha = 0.22f))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Text(text = "Kopiuj", color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = str(R.string.copy), color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -418,14 +421,14 @@ internal fun SearchDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "OSTATNIE WYSZUKIWANIA",
+                        text = str(R.string.recent_searches),
                         color = LiquidColors.ink(alpha = 0.50f),
                         fontSize = 9.5.sp,
                         letterSpacing = 1.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Wyczyść",
+                        text = str(R.string.clear),
                         color = LiquidColors.ink(alpha = 0.62f),
                         fontSize = 10.5.sp,
                         modifier = Modifier.clickable {
@@ -525,7 +528,7 @@ internal fun SearchDialog(
                     if (matchingContacts.isNotEmpty()) {
                         item(key = "contacts_header") {
                             Text(
-                                text = "KONTAKTY (${matchingContacts.size})",
+                                text = str(R.string.contacts, matchingContacts.size),
                                 color = LiquidColors.ink(alpha = 0.55f),
                                 fontSize = 10.sp,
                                 letterSpacing = 1.1.sp,
@@ -545,7 +548,7 @@ internal fun SearchDialog(
                     groupedResults.forEach { (category, catApps) ->
                         item(key = "cat_$category") {
                             Text(
-                                text = "${category.uppercase()} (${catApps.size})",
+                                text = "${categoryTitle(category).uppercase()} (${catApps.size})",
                                 color = LiquidColors.ink(alpha = 0.55f),
                                 fontSize = 10.sp,
                                 letterSpacing = 1.1.sp,
@@ -608,7 +611,7 @@ internal fun SearchDialog(
                         ) {
                             LiquidIcon(LiquidIconKind.GLOBE, size = 17.dp)
                             Text(
-                                text = "Szukaj w Google: \"$cleanQuery\"",
+                                text = str(R.string.search_google, cleanQuery),
                                 color = LiquidColors.Ink,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
@@ -660,7 +663,7 @@ private fun SearchAppRow(
             )
             if (showCategory) {
                 Text(
-                    text = app.category,
+                    text = categoryTitle(app.category),
                     color = LiquidColors.ink(alpha = 0.52f),
                     fontSize = 11.sp,
                     maxLines = 1

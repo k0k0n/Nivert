@@ -1,51 +1,65 @@
 package app.nivert.launcher
 
-enum class GestureAction(val label: String) {
-    SEARCH("Wyszukiwarka"),
-    NOTIFICATIONS("Pasek powiadomień"),
-    APP_LIBRARY("Biblioteka"),
-    TODAY_VIEW("Widok Dzisiaj"),
-    SETTINGS("Ustawienia"),
-    NONE("Wyłączony")
+import androidx.annotation.StringRes
+
+enum class GestureAction(@StringRes private val labelRes: Int) {
+    SEARCH(R.string.search_2),
+    NOTIFICATIONS(R.string.notification_shade),
+    APP_LIBRARY(R.string.library),
+    TODAY_VIEW(R.string.today_page),
+    SETTINGS(R.string.settings),
+    NONE(R.string.off_2);
+
+    val label: String get() = str(labelRes)
 }
 
 /** Wygląd całego launchera. Układ pulpitu, widżety i foldery są wspólne dla wszystkich motywów. */
-enum class ThemeStyle(val label: String) {
-    GLASS("Płynne szkło"),
-    PALETTE("Paleta"),
-    CLASSIC("Klasyczny")
+enum class ThemeStyle(@StringRes private val labelRes: Int) {
+    GLASS(R.string.fluid_glass),
+    PALETTE(R.string.palette),
+    CLASSIC(R.string.classic);
+
+    val label: String get() = str(labelRes)
 }
 
 /** Jasna lub ciemna wersja motywów bez szkła. */
-enum class ThemeMode(val label: String) {
-    SYSTEM("Jak system"),
-    LIGHT("Jasny"),
-    DARK("Ciemny")
+enum class ThemeMode(@StringRes private val labelRes: Int) {
+    SYSTEM(R.string.follow_system),
+    LIGHT(R.string.light),
+    DARK(R.string.dark);
+
+    val label: String get() = str(labelRes)
 }
 
-enum class IconStyle(val label: String) {
-    COLOR("Kolor"),
-    DARK("Ciemny"),
-    GLASS("Szkło"),
-    TINTED("Barwiony")
+enum class IconStyle(@StringRes private val labelRes: Int) {
+    COLOR(R.string.colour),
+    DARK(R.string.dark),
+    GLASS(R.string.glass),
+    TINTED(R.string.tinted);
+
+    val label: String get() = str(labelRes)
 }
 
-enum class IconShapeOption(val label: String) {
-    SQUIRCLE("Płynny"),
-    ROUND("Okrągłe"),
-    ROUNDED("Miękkie"),
-    TEARDROP("Łezka"),
-    SQUARE("Kwadrat")
+enum class IconShapeOption(@StringRes private val labelRes: Int) {
+    SQUIRCLE(R.string.smooth),
+    ROUND(R.string.round),
+    ROUNDED(R.string.soft),
+    TEARDROP(R.string.teardrop),
+    SQUARE(R.string.square);
+
+    val label: String get() = str(labelRes)
 }
 
 enum class Depth3DMode(
-    val label: String,
+    @StringRes private val labelRes: Int,
     val tiltFactor: Float,
     val bevelStrength: Float
 ) {
-    OFF("Wyłączony", 0f, 0f),
-    SUBTLE("Subtelny", 0.55f, 0.65f),
-    STRONG("Mocny", 1.0f, 1.0f)
+    OFF(R.string.off_2, 0f, 0f),
+    SUBTLE(R.string.subtle, 0.55f, 0.65f),
+    STRONG(R.string.strong, 1.0f, 1.0f);
+
+    val label: String get() = str(labelRes)
 }
 
 enum class NativeWidgetSize(
@@ -65,45 +79,48 @@ data class ChecklistItem(
 )
 
 enum class WidgetType(
-    val title: String,
-    val subtitle: String,
+    @StringRes private val titleRes: Int,
+    @StringRes private val subtitleRes: Int,
     val colSpan: Int,
     val rowSpan: Int
 ) {
-    CLOCK_WIDE("Zegar i data", "Szeroki 4×2 • godzina i licznik", 4, 2),
-    CLOCK_ANALOG_SMALL("Zegar analogowy", "Kwadrat 2×2 • tarcza ze wskazówkami", 2, 2),
-    PHOTO_SMALL("Zdjęcia (mała)", "Kwadrat 2×2 • album i ramka", 2, 2),
-    PHOTO_WIDE("Zdjęcia (szeroka)", "Szeroki 4×2 • album i ramka", 4, 2),
-    PHOTO_LARGE("Zdjęcia (duża)", "Duży 4×4 • pełna ramka zdjęć", 4, 4),
-    WEATHER_SMALL("Pogoda (mała)", "Kwadrat 2×2 • temperatura i warunki", 2, 2),
-    WEATHER_WIDE("Pogoda (szeroka)", "Szeroki 4×2 • prognoza na 4 godz.", 4, 2),
-    MUSIC_SMALL("Muzyka (mała)", "Kwadrat 2×2 • okładka i sterowanie", 2, 2),
-    MUSIC_WIDE("Muzyka (szeroka)", "Szeroki 4×2 • odtwarzacz i okładka", 4, 2),
-    CALCULATOR_WIDE("Kalkulator", "Szeroki 4×2 • liczenie na pulpicie", 4, 2),
-    NOTES_SMALL("Checklista (mała)", "Kwadrat 2×2 • szybkie zadania", 2, 2),
-    NOTES_WIDE("Checklista (szeroka)", "Szeroki 4×2 • notatki i zadania", 4, 2),
-    CALENDAR_SMALL("Kalendarz (data)", "Kwadrat 2×2 • dzień i miesiąc", 2, 2),
-    CALENDAR_WIDE("Wydarzenia z Kalendarza", "Szeroki 4×2 • najbliższe spotkania", 4, 2),
-    TIMER_SMALL("Minutnik", "Kwadrat 2×2 • +1m / +5m i pierścień", 2, 2),
-    CONTROLS_SMALL("Szybkie skróty", "Kwadrat 2×2 • latarka, dźwięk, Wi-Fi, BT", 2, 2),
-    BATTERY_SMALL("Bateria", "Kwadrat 2×2 • żywy pierścień", 2, 2),
-    NOTIFICATIONS_WIDE("Powiadomienia", "Szeroki 4×2 • podgląd na żywo", 4, 2),
-    SCREEN_TIME_WIDE("Czas przed ekranem", "Szeroki 4×2 • wykres i kategorie na żywo", 4, 2),
-    LOCATION_COMPASS_WIDE("Lokalizacja i Kompas", "Szeroki 4×2 • pozycja i kompas na żywo", 4, 2),
-    AT_A_GLANCE_SLIM("W skrócie", "Smukły pasek 4×1 • data, pogoda i spotkanie", 4, 1),
-    WEATHER_LARGE("Pogoda szczegółowa", "Duży 4×4 • wykres temp., 5 dni i słońce", 4, 4),
-    CALENDAR_MONTH_LARGE("Kalendarz miesięczny", "Duży 4×4 • pełny miesiąc i wydarzenia", 4, 4),
-    TIMER_WIDE("Minutnik / Stoper / Pomodoro", "Szeroki 4×2 • 3 tryby czasu na pulpicie", 4, 2),
-    BLUETOOTH_BATTERY_WIDE("Bateria urządzeń BT", "Szeroki 4×2 • telefon, słuchawki i zegarek", 4, 2),
-    STEPS_SMALL("Krokomierz (mały)", "Kwadrat 2×2 • pierścień kroków na żywo", 2, 2),
-    STEPS_WIDE("Krokomierz i aktywność", "Szeroki 4×2 • kroki, km, kcal i cel", 4, 2),
-    HABITS_COUNTDOWN_SMALL("Odliczanie / Nawyki (2×2)", "Kwadrat 2×2 • odliczanie do daty i nawyki", 2, 2),
-    HABITS_COUNTDOWN_WIDE("Odliczanie i Nawyki", "Szeroki 4×2 • ważne daty i dzienne nawyki", 4, 2),
-    CURRENCY_SMALL("Kursy NBP (mały)", "Kwadrat 2×2 • EUR, USD, CHF na żywo", 2, 2),
-    CURRENCY_WIDE("Kursy walut NBP", "Szeroki 4×2 • 5 walut i szybki przelicznik", 4, 2),
-    QUICK_CONTACTS_WIDE("Szybkie Kontakty", "Szeroki 4×2 • 4 ulubione osoby (zadzwoń/SMS)", 4, 2),
-    SYSTEM_MONITOR_SMALL("Monitor systemu (mały)", "Kwadrat 2×2 • RAM i pamięć na żywo", 2, 2),
-    SYSTEM_MONITOR_WIDE("Monitor systemu", "Szeroki 4×2 • RAM, pamięć, temp. i sieć", 4, 2);
+    CLOCK_WIDE(R.string.clock_and_date, R.string.wide_4_2_time_and_date, 4, 2),
+    CLOCK_ANALOG_SMALL(R.string.analog_clock, R.string.square_2_2_dial_with_hands, 2, 2),
+    PHOTO_SMALL(R.string.photos_small, R.string.square_2_2_album_and_frame, 2, 2),
+    PHOTO_WIDE(R.string.photos_wide, R.string.wide_4_2_album_and_frame, 4, 2),
+    PHOTO_LARGE(R.string.photos_large, R.string.large_4_4_full_photo_frame, 4, 4),
+    WEATHER_SMALL(R.string.weather_small, R.string.square_2_2_temperature_and_conditions, 2, 2),
+    WEATHER_WIDE(R.string.weather_wide, R.string.wide_4_2_4_hour_forecast, 4, 2),
+    MUSIC_SMALL(R.string.music_small, R.string.square_2_2_cover_and_controls, 2, 2),
+    MUSIC_WIDE(R.string.music_wide, R.string.wide_4_2_player_and_cover, 4, 2),
+    CALCULATOR_WIDE(R.string.calculator_2, R.string.wide_4_2_calculate_on_the, 4, 2),
+    NOTES_SMALL(R.string.checklist_small, R.string.square_2_2_quick_tasks, 2, 2),
+    NOTES_WIDE(R.string.checklist_wide, R.string.wide_4_2_notes_and_tasks, 4, 2),
+    CALENDAR_SMALL(R.string.calendar_date, R.string.square_2_2_day_and_month, 2, 2),
+    CALENDAR_WIDE(R.string.calendar_events, R.string.wide_4_2_upcoming_meetings, 4, 2),
+    TIMER_SMALL(R.string.timer, R.string.square_2_2_1m_5m_and, 2, 2),
+    CONTROLS_SMALL(R.string.quick_toggles, R.string.square_2_2_flashlight_sound_wi, 2, 2),
+    BATTERY_SMALL(R.string.battery, R.string.square_2_2_live_ring, 2, 2),
+    NOTIFICATIONS_WIDE(R.string.notifications_2, R.string.wide_4_2_live_preview, 4, 2),
+    SCREEN_TIME_WIDE(R.string.screen_time, R.string.wide_4_2_live_chart_and, 4, 2),
+    LOCATION_COMPASS_WIDE(R.string.location_and_compass, R.string.wide_4_2_live_position_and, 4, 2),
+    AT_A_GLANCE_SLIM(R.string.day_summary, R.string.slim_4_1_bar_date_weather, 4, 1),
+    WEATHER_LARGE(R.string.detailed_weather, R.string.large_4_4_temp_chart_5, 4, 4),
+    CALENDAR_MONTH_LARGE(R.string.monthly_calendar, R.string.large_4_4_full_month_and, 4, 4),
+    TIMER_WIDE(R.string.timer_stopwatch_pomodoro, R.string.wide_4_2_3_time_modes, 4, 2),
+    BLUETOOTH_BATTERY_WIDE(R.string.bluetooth_device_battery, R.string.wide_4_2_phone_headphones_and, 4, 2),
+    STEPS_SMALL(R.string.step_counter_small, R.string.square_2_2_live_step_ring, 2, 2),
+    STEPS_WIDE(R.string.step_counter_and_activity, R.string.wide_4_2_steps_km_kcal, 4, 2),
+    HABITS_COUNTDOWN_SMALL(R.string.countdown_habits_2_2, R.string.square_2_2_countdown_to_a, 2, 2),
+    HABITS_COUNTDOWN_WIDE(R.string.countdown_and_habits_2, R.string.wide_4_2_important_dates_and, 4, 2),
+    CURRENCY_SMALL(R.string.nbp_rates_small, R.string.square_2_2_live_eur_usd, 2, 2),
+    CURRENCY_WIDE(R.string.nbp_exchange_rates, R.string.wide_4_2_5_currencies_and, 4, 2),
+    QUICK_CONTACTS_WIDE(R.string.quick_contacts_2, R.string.wide_4_2_4_favourite_people, 4, 2),
+    SYSTEM_MONITOR_SMALL(R.string.system_monitor_small, R.string.square_2_2_live_ram_and, 2, 2),
+    SYSTEM_MONITOR_WIDE(R.string.system_monitor, R.string.wide_4_2_ram_storage_temp, 4, 2);
+
+    val title: String get() = str(titleRes)
+    val subtitle: String get() = str(subtitleRes)
 
     fun sameSizeAs(other: WidgetType): Boolean =
         colSpan == other.colSpan && rowSpan == other.rowSpan
@@ -151,8 +168,8 @@ data class TodayWidgetEntry(
     val rowSpan: Int = builtInType?.rowSpan ?: 2
 ) {
     val isNativeAppWidget: Boolean get() = appWidgetId != null
-    val displayTitle: String get() = builtInType?.title ?: appWidgetLabel.ifBlank { "Widżet z aplikacji" }
-    val displaySubtitle: String get() = builtInType?.subtitle ?: "Widżet aplikacji ${colSpan}×${rowSpan}"
+    val displayTitle: String get() = builtInType?.title ?: appWidgetLabel.ifBlank { str(R.string.app_widget) }
+    val displaySubtitle: String get() = builtInType?.subtitle ?: str(R.string.app_widget_3, colSpan, rowSpan)
 }
 
 const val SWIPE_UP_FIRST_SHORTCUT = "__FIRST_SHORTCUT__"

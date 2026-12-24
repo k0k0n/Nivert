@@ -57,8 +57,8 @@ fun AtAGlanceSlimWidget(
         }
     }
     val dateLabel = remember(today) {
-        val pl = Locale.forLanguageTag("pl-PL")
-        today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", pl))
+        val pl = AppText.locale
+        today.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMM"), pl))
             .replaceFirstChar { it.uppercase() }
     }
     val nextEvent = events.firstOrNull()
@@ -100,7 +100,7 @@ fun AtAGlanceSlimWidget(
                 text = when {
                     nextEvent != null -> "${nextEvent.timeLabel} • ${nextEvent.title}"
                     weather != null -> "${weather.cityName} • ${WeatherHub.weatherInfo(weather.weatherCode).second}"
-                    else -> "Dotknij, aby odświeżyć pogodę"
+                    else -> str(R.string.tap_to_refresh_the_weather)
                 },
                 style = TextStyle(
                     color = LiquidColors.ink(alpha = 0.80f),
@@ -168,7 +168,7 @@ fun WeatherLargeWidget(
         if (weather == null) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Text(
-                    text = if (isLoading) "Ładowanie pogody ($cityFallback)..." else "Dotknij, aby odświeżyć pogodę",
+                    text = if (isLoading) str(R.string.loading_weather, cityFallback) else str(R.string.tap_to_refresh_the_weather),
                     color = LiquidColors.weatherInk(alpha = 0.78f),
                     fontSize = 13.sp,
                     modifier = Modifier.clickable(enabled = !isEditMode) { onRefresh() }
@@ -217,7 +217,7 @@ fun WeatherLargeWidget(
                                 .clickable { onRefresh() }
                         ) {
                             LiquidIcon(LiquidIconKind.REFRESH, size = 11.dp, tint = LiquidColors.weatherInk(alpha = 0.68f))
-                            Text("Odśwież", color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 10.sp)
+                            Text(str(R.string.refresh), color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 10.sp)
                         }
                     }
                 }
@@ -289,7 +289,7 @@ fun WeatherLargeWidget(
                         curvePts.forEach { h ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${h.tempC}°", color = LiquidColors.WeatherInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                Text(h.hourLabel.take(2) + "h", color = LiquidColors.weatherInk(alpha = 0.58f), fontSize = 9.sp)
+                                Text(if (':' in h.hourLabel) h.hourLabel.take(2) + "h" else h.hourLabel, color = LiquidColors.weatherInk(alpha = 0.58f), fontSize = 9.sp)
                             }
                         }
                     }
@@ -340,9 +340,9 @@ fun CalendarMonthLargeWidget(
     val context = LocalContext.current
     val today by TodayDateHub.currentDate.collectAsState()
     val ym = remember(today) { YearMonth.from(today) }
-    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val plLocale = remember { AppText.locale }
     val monthTitle = remember(today) {
-        today.format(DateTimeFormatter.ofPattern("LLLL yyyy", plLocale))
+        today.format(DateTimeFormatter.ofPattern(AppText.datePattern("LLLL yyyy"), plLocale))
             .replaceFirstChar { it.uppercase() }
     }
     val firstDowOffset = ym.atDay(1).dayOfWeek.value - 1
@@ -396,7 +396,7 @@ fun CalendarMonthLargeWidget(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = if (hasCalendarAccess) "${events.size} nadch." else "Włącz kalendarz",
+                text = if (hasCalendarAccess) str(R.string.upcoming, events.size) else str(R.string.enable_calendar),
                 color = LiquidColors.AccentLight,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium
@@ -404,7 +404,7 @@ fun CalendarMonthLargeWidget(
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd").forEach { wd ->
+            listOf(str(R.string.mo), str(R.string.tu), str(R.string.we), str(R.string.th), str(R.string.fr), str(R.string.sa), str(R.string.su)).forEach { wd ->
                 Text(
                     text = wd,
                     color = LiquidColors.ink(alpha = 0.78f),
@@ -468,7 +468,7 @@ fun CalendarMonthLargeWidget(
         ) {
             if (events.isEmpty()) {
                 Text(
-                    text = if (hasCalendarAccess) "Brak nadchodzących wydarzeń" else "Dotknij, aby połączyć Kalendarz",
+                    text = if (hasCalendarAccess) str(R.string.no_upcoming_events) else str(R.string.tap_to_connect_your_calendar),
                     color = LiquidColors.ink(alpha = 0.65f),
                     fontSize = 10.5.sp,
                     maxLines = 1
@@ -559,11 +559,11 @@ fun TimerWideWidget(
                 )
                 Text(
                     text = when {
-                        timer.isFinished -> "KONIEC"
-                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> "PRZERWA"
-                        timer.mode == TimerMode.POMODORO -> "PRACA #${timer.pomodoroSessions + 1}"
-                        timer.isRunning -> "⏸ pauza"
-                        else -> "▶ start"
+                        timer.isFinished -> str(R.string.done_2)
+                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> str(R.string.break_title)
+                        timer.mode == TimerMode.POMODORO -> str(R.string.work, timer.pomodoroSessions + 1)
+                        timer.isRunning -> str(R.string.pause)
+                        else -> str(R.string.start)
                     },
                     color = ringAccent.copy(alpha = 0.88f),
                     fontSize = 9.5.sp,
@@ -606,7 +606,7 @@ fun TimerWideWidget(
                     .padding(vertical = 7.dp)
             ) {
                 Text(
-                    text = if (timer.isRunning) "⏸ Pauza" else "▶ Start",
+                    text = if (timer.isRunning) str(R.string.pause_2) else str(R.string.start_2),
                     color = LiquidColors.Ink,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
@@ -624,11 +624,11 @@ fun TimerWideWidget(
                         TimerWideChip("↺", !isEditMode, Modifier.weight(0.75f)) { TimerHub.reset() }
                     }
                     TimerMode.STOPWATCH -> {
-                        TimerWideChip("↺ Wyzeruj stoper", !isEditMode, Modifier.weight(1f)) { TimerHub.reset() }
+                        TimerWideChip(str(R.string.reset_stopwatch), !isEditMode, Modifier.weight(1f)) { TimerHub.reset() }
                     }
                     TimerMode.POMODORO -> {
                         TimerWideChip(
-                            if (timer.pomodoroIsBreak) "→ Praca 25m" else "→ Przerwa 5m",
+                            if (timer.pomodoroIsBreak) str(R.string.work_25m) else str(R.string.break_5m),
                             !isEditMode,
                             Modifier.weight(1.3f)
                         ) { TimerHub.togglePomodoroPhase() }
@@ -679,7 +679,7 @@ private fun TimerModeChips(current: TimerMode, isEditMode: Boolean, drop: GlassD
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(mode.label.length + 3f) // Po równo ucinałoby „Minutnik” i „Stopwatch”.
                     .then(if (drop != null) with(drop) { Modifier.dropItem(index) } else Modifier)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (sel) LiquidColors.ink(alpha = 0.24f) else LiquidColors.ink(alpha = 0.08f))

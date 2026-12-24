@@ -207,7 +207,7 @@ object OtaHub {
             downloadProgress = 0f,
             currentVersionName = curName,
             currentVersionCode = curCode,
-            message = "Anulowano — kliknij, aby sprawdzić ponownie"
+            message = str(R.string.cancelled_tap_to_check_again)
         ) }
     }
 
@@ -289,10 +289,10 @@ object OtaHub {
                 ?: return
             val channel = NotificationChannel(
                 NOTIF_CHANNEL_ID,
-                "Aktualizacje Nivert",
+                str(R.string.nivert_updates),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Powiadomienia o nowych wersjach launchera Nivert"
+                description = str(R.string.notifications_about_new_versions_of_the)
             }
             nm.createNotificationChannel(channel)
 
@@ -308,11 +308,11 @@ object OtaHub {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val titleText = "Nowa wersja Nivert ${release.versionName}"
+            val titleText = str(R.string.new_version_nivert, release.versionName)
             val bodyText = if (readyToInstall) {
-                "Pobrana. Dotknij, aby zainstalować"
+                str(R.string.downloaded_tap_to_install)
             } else {
-                "Dotknij, aby pobrać i zainstalować"
+                str(R.string.tap_to_download_and_install)
             }
 
             val notif = NotificationCompat.Builder(context, NOTIF_CHANNEL_ID)
@@ -369,7 +369,7 @@ object OtaHub {
                 status = OtaStatus.CHECKING,
                 currentVersionName = curName,
                 currentVersionCode = curCode,
-                message = "Sprawdzanie GitHub Releases..."
+                message = str(R.string.checking_github_releases)
             ) }
         }
 
@@ -380,7 +380,7 @@ object OtaHub {
                 }
             }
         } catch (_: TimeoutCancellationException) {
-            Result.failure(Exception("Przekroczono czas połączenia (20s) — spróbuj ponownie"))
+            Result.failure(Exception(str(R.string.connection_timed_out_20s_try_again)))
         } catch (e: CancellationException) {
             if (!silent && _state.value.status == OtaStatus.CHECKING) {
                 _state.update { it.copy(
@@ -411,7 +411,7 @@ object OtaHub {
                             availableRelease = release,
                             downloadProgress = 1f,
                             downloadedApkPath = cachedApk.absolutePath,
-                            message = "Gotowa do instalacji: v${release.versionName} (build ${release.versionCode})"
+                            message = str(R.string.ready_to_install_v_build, release.versionName, release.versionCode)
                         )
                         postSystemUpdateNotification(context, release, readyToInstall = true)
                     } else {
@@ -420,7 +420,7 @@ object OtaHub {
                             currentVersionName = curName,
                             currentVersionCode = curCode,
                             availableRelease = release,
-                            message = "Dostępna nowa wersja: v${release.versionName} (build ${release.versionCode})"
+                            message = str(R.string.new_version_available_v_build, release.versionName, release.versionCode)
                         )
                         if (isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)) {
                             downloadInternal(context)
@@ -434,7 +434,7 @@ object OtaHub {
                         currentVersionName = curName,
                         currentVersionCode = curCode,
                         availableRelease = release,
-                        message = "Masz najnowszą wersję (v$curName, build $curCode)"
+                        message = str(R.string.you_have_the_latest_version_v, curName, curCode)
                     )
                 }
             },
@@ -444,7 +444,7 @@ object OtaHub {
                         status = OtaStatus.ERROR,
                         currentVersionName = curName,
                         currentVersionCode = curCode,
-                        message = err.message ?: "Błąd sprawdzania aktualizacji"
+                        message = err.message ?: str(R.string.could_not_check_for_updates)
                     ) }
                 }
             }
@@ -457,7 +457,7 @@ object OtaHub {
         _state.update { it.copy(
             status = OtaStatus.DOWNLOADING,
             downloadProgress = 0f,
-            message = "Pobieranie ${release.assetName}..."
+            message = str(R.string.downloading, release.assetName)
         ) }
 
         val downloadResult = try {
@@ -465,7 +465,7 @@ object OtaHub {
                 downloadAssetApk(context, release) { progress ->
                     _state.update { it.copy(
                         downloadProgress = progress,
-                        message = "Pobieranie v${release.versionName}... ${(progress * 100).toInt()}%"
+                        message = str(R.string.downloading_v, release.versionName, (progress * 100).toInt())
                     ) }
                 }
             }
@@ -474,7 +474,7 @@ object OtaHub {
                 _state.update { it.copy(
                     status = OtaStatus.UPDATE_AVAILABLE,
                     downloadProgress = 0f,
-                    message = "Pobieranie anulowane"
+                    message = str(R.string.download_cancelled)
                 ) }
             }
             throw e
@@ -492,7 +492,7 @@ object OtaHub {
                     downloadProgress = 1f,
                     downloadedApkPath = apkFile.absolutePath,
                     installNote = "",
-                    message = "Gotowa do instalacji: v${release.versionName}"
+                    message = str(R.string.ready_to_install_v, release.versionName)
                 ) }
                 if (installWhenDownloaded) {
                     withContext(Dispatchers.Main) {
@@ -507,13 +507,13 @@ object OtaHub {
                     _state.update { it.copy(
                         status = OtaStatus.UPDATE_AVAILABLE,
                         downloadProgress = 0f,
-                        message = "Dostępna nowa wersja: v${release.versionName} (dotknij, aby pobrać)"
+                        message = str(R.string.new_version_available_v_tap_to, release.versionName)
                     ) }
                     postSystemUpdateNotification(context, release, readyToInstall = false)
                 } else {
                     _state.update { it.copy(
                         status = OtaStatus.ERROR,
-                        message = err.message ?: "Błąd pobierania APK"
+                        message = err.message ?: str(R.string.could_not_download_the_apk)
                     ) }
                 }
             }
@@ -536,7 +536,7 @@ object OtaHub {
             return
         }
 
-        _state.update { it.copy(status = OtaStatus.INSTALLING, installNote = "", message = "Instalowanie…") }
+        _state.update { it.copy(status = OtaStatus.INSTALLING, installNote = "", message = str(R.string.installing)) }
         installJob?.cancel()
         installJob = otaScope.launch {
             try {
@@ -545,7 +545,7 @@ object OtaHub {
                     .apply()
                 withContext(installThread) { UpdateInstaller.install(appCtx, apkFile) }
                 delay(INSTALL_ANSWER_MS)
-                onInstallStopped("System nie dokończył instalacji")
+                onInstallStopped(str(R.string.the_system_did_not_finish_the))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -557,7 +557,7 @@ object OtaHub {
 
     private fun askForInstallPermission(context: Context) {
         waitsForPermission = true
-        _state.update { it.copy(installNote = "Włącz „Zezwalaj z tego źródła” i wróć tutaj. Instalacja ruszy sama.") }
+        _state.update { it.copy(installNote = str(R.string.turn_on_allow_from_this_source)) }
         try {
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
@@ -576,7 +576,7 @@ object OtaHub {
 
     internal fun onInstallNeedsConfirmation(context: Context, question: Intent?) {
         if (question == null) return onSessionRefused(context)
-        _state.update { it.copy(message = "Potwierdź aktualizację w okienku systemu") }
+        _state.update { it.copy(message = str(R.string.confirm_the_update_in_the_system)) }
         try {
             context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
@@ -595,7 +595,7 @@ object OtaHub {
     /** Niektóre nakładki producentów blokują sesje. Wtedy zostaje zwykły instalator, który sam powie, co mu nie pasuje. */
     internal fun onSessionRefused(context: Context) {
         if (_state.value.status != OtaStatus.INSTALLING) return
-        onInstallStopped("Dokończ w instalatorze systemu")
+        onInstallStopped(str(R.string.finish_in_the_system_installer))
         val apkFile = _state.value.downloadedApkPath?.let(::File) ?: return
         try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
@@ -606,7 +606,7 @@ object OtaHub {
             )
         } catch (e: ActivityNotFoundException) {
             Log.w(LOG_TAG, "brak instalatora", e)
-            LiquidToast.show(context, "Nie można uruchomić instalatora", Toast.LENGTH_LONG)
+            LiquidToast.show(context, str(R.string.could_not_open_the_installer), Toast.LENGTH_LONG)
         }
     }
 
@@ -626,11 +626,11 @@ object OtaHub {
 
             val code = conn.responseCode
             if (code == 403 || code == 429) {
-                return Result.failure(Exception("GitHub chwilowo ogranicza liczbę zapytań. Spróbuj za godzinę."))
+                return Result.failure(Exception(str(R.string.github_is_limiting_requests_for_now)))
             }
-            if (code == 404) return Result.failure(Exception("Nie ma jeszcze żadnego wydania"))
+            if (code == 404) return Result.failure(Exception(str(R.string.there_is_no_release_yet)))
             if (code !in 200..299) {
-                return Result.failure(Exception("GitHub API zwrócił kod $code"))
+                return Result.failure(Exception(str(R.string.github_api_returned_code, code)))
             }
 
             val rawJson = conn.inputStream.bufferedReader().use { it.readText() }
@@ -658,12 +658,12 @@ object OtaHub {
             }
 
             if (assetUrl.isBlank()) {
-                return Result.failure(Exception("Najnowszy Release ($tagName) nie zawiera pliku .apk"))
+                return Result.failure(Exception(str(R.string.the_latest_release_has_no_apk, tagName)))
             }
 
             val parsedCode = OtaReleaseParsing.parseVersionCode(tagName, body)
             val parsedName = OtaReleaseParsing.parseVersionName(tagName, body)
-            val parsedChangelog = parseChangelog("v$parsedName", body)
+            val parsedChangelog = parseChangelog("v$parsedName", OtaReleaseParsing.notesFor(AppText.isPolish, body))
 
             Result.success(
                 OtaReleaseInfo(
@@ -679,7 +679,7 @@ object OtaHub {
                 )
             )
         } catch (e: Exception) {
-            Result.failure(Exception("Błąd połączenia: ${e.message ?: "brak sieci"}"))
+            Result.failure(Exception(str(R.string.connection_error, e.message ?: str(R.string.no_network))))
         } finally {
             conn?.disconnect()
         }
@@ -700,7 +700,7 @@ object OtaHub {
             }
             val code = conn.responseCode
             if (code !in 200..299) {
-                return Result.failure(Exception("Błąd pobierania z GitHub (kod $code)"))
+                return Result.failure(Exception(str(R.string.download_from_github_failed_code, code)))
             }
 
             val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: release.assetSizeBytes
@@ -736,7 +736,7 @@ object OtaHub {
             val expectedSize = release.assetSizeBytes
             if (expectedSize > 0L && partFile.length() != expectedSize) {
                 partFile.delete()
-                return Result.failure(Exception("Pobrany plik APK ma zły rozmiar (${partFile.length()} zamiast $expectedSize B)"))
+                return Result.failure(Exception(str(R.string.the_downloaded_apk_has_the_wrong, partFile.length(), expectedSize)))
             }
             val expectedSha = release.assetSha256
             if (expectedSha != null) {
@@ -744,7 +744,7 @@ object OtaHub {
                 if (!actualSha.equals(expectedSha, ignoreCase = true)) {
                     partFile.delete()
                     Log.w(LOG_TAG, "SHA-256 mismatch: expected=$expectedSha actual=$actualSha")
-                    return Result.failure(Exception("Suma kontrolna APK się nie zgadza — plik odrzucony"))
+                    return Result.failure(Exception(str(R.string.the_apk_checksum_does_not_match)))
                 }
             } else {
                 Log.i(LOG_TAG, "Release ${release.tagName} nie podaje sumy SHA-256 — pomijam weryfikację")
@@ -757,12 +757,12 @@ object OtaHub {
             }
 
             if (!outFile.exists() || outFile.length() < MIN_APK_BYTES) {
-                return Result.failure(Exception("Pobrany plik APK jest niekompletny"))
+                return Result.failure(Exception(str(R.string.the_downloaded_apk_is_incomplete)))
             }
             onProgress(1f)
             Result.success(outFile)
         } catch (e: Exception) {
-            Result.failure(Exception("Błąd pobierania: ${e.message ?: "przerwane połączenie"}"))
+            Result.failure(Exception(str(R.string.download_error, e.message ?: str(R.string.connection_interrupted))))
         } finally {
             conn?.disconnect()
         }

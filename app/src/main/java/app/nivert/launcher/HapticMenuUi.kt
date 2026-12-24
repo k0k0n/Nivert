@@ -38,7 +38,7 @@ data class HapticMenuConfig(
     val primaryActionIcon: LiquidIconKind = LiquidIconKind.SPARKLES,
     val onResizeLabel: String? = null,
     val onMoveToCategoryLabel: String? = null,
-    val editModeLabel: String = "Edytuj ekran główny",
+    val editModeLabel: String = str(R.string.edit_home_screen),
     val onDockToggleLabel: String? = null,
     val onLockToggleLabel: String? = null,
     val onHideToggleLabel: String? = null,
@@ -255,7 +255,7 @@ fun HapticTouchMenuDialog(
             ) {
                 if (notificationPreviews.isNotEmpty()) {
                     Text(
-                        text = "POWIADOMIENIA (${notificationPreviews.size})",
+                        text = str(R.string.notifications, notificationPreviews.size),
                         color = LiquidColors.AccentLight.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         letterSpacing = 1.1.sp,
@@ -265,9 +265,9 @@ fun HapticTouchMenuDialog(
                     notificationPreviews.forEach { notif ->
                         val minsAgo = ((System.currentTimeMillis() - notif.postTime) / 60_000L).coerceAtLeast(0L)
                         val timeLabel = when {
-                            minsAgo < 1L -> "teraz"
-                            minsAgo < 60L -> "${minsAgo} min"
-                            else -> "${minsAgo / 60L} godz."
+                            minsAgo < 1L -> str(R.string.now)
+                            minsAgo < 60L -> str(R.string.min_2, minsAgo)
+                            else -> str(R.string.h, minsAgo / 60L)
                         }
                         Column(
                             modifier = Modifier
@@ -320,7 +320,7 @@ fun HapticTouchMenuDialog(
 
                 if (shortcuts.isNotEmpty()) {
                     Text(
-                        text = "SKRÓTY APLIKACJI",
+                        text = str(R.string.app_shortcuts),
                         color = LiquidColors.ink(alpha = 0.48f),
                         fontSize = 10.sp,
                         letterSpacing = 1.1.sp,
@@ -343,7 +343,7 @@ fun HapticTouchMenuDialog(
 
                 if (onEditItemOptions != null) {
                     HapticMenuRow(
-                        label = if (isWidget) "Edytuj widżet" else "Edytuj folder",
+                        label = if (isWidget) str(R.string.edit_widget) else str(R.string.edit_folder),
                         trailing = LiquidIconKind.PENCIL,
                         onClick = {
                             onDismiss()
@@ -399,7 +399,7 @@ fun HapticTouchMenuDialog(
 
                 if (onOpenSettings != null) {
                     HapticMenuRow(
-                        label = "Ustawienia Nivert",
+                        label = str(R.string.nivert_settings),
                         trailing = LiquidIconKind.SETTINGS,
                         onClick = {
                             onDismiss()
@@ -421,7 +421,7 @@ fun HapticTouchMenuDialog(
 
                 if (onCustomizeApp != null) {
                     HapticMenuRow(
-                        label = "Edytuj nazwę i ikonę",
+                        label = str(R.string.edit_name_and_icon),
                         trailing = LiquidIconKind.PENCIL,
                         onClick = {
                             onDismiss()
@@ -432,7 +432,7 @@ fun HapticTouchMenuDialog(
 
                 if (onOpenDetails != null) {
                     HapticMenuRow(
-                        label = "Informacje o aplikacji",
+                        label = str(R.string.app_info),
                         trailing = LiquidIconKind.INFO,
                         onClick = {
                             onDismiss()

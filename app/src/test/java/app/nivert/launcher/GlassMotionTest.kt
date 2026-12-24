@@ -54,10 +54,4 @@ class GlassMotionTest {
         assertEquals("wiersz listy", 30f, MenuFlowRules.iconIn(Rect(0f, 0f, 400f, 60f)).center.x, 0.001f)
         assertEquals(50f, MenuFlowRules.iconIn(Rect(0f, 0f, 100f, 100f)).center.x, 0.001f)
     }
-
-    @Test
-    fun themeNamesChangeOnlyOnScreen() {
-        assertEquals(listOf("Płynne szkło", "Paleta", "Klasyczny"), ThemeStyle.entries.map { it.label })
-        assertEquals("zapis użytkownika", listOf("GLASS", "PALETTE", "CLASSIC"), ThemeStyle.entries.map { it.name })
-    }
 }

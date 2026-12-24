@@ -111,7 +111,7 @@ fun ScreenTimeWideWidget(
         ) {
             Column {
                 Text(
-                    text = "CZAS PRZED EKRANEM",
+                    text = str(R.string.screen_time_2),
                     color = LiquidColors.ink(alpha = 0.54f),
                     fontSize = 9.sp,
                     letterSpacing = 1.sp,
@@ -137,7 +137,7 @@ fun ScreenTimeWideWidget(
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Dokładny czas →",
+                        text = str(R.string.exact_time),
                         color = LiquidColors.ink(alpha = 0.90f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
@@ -145,7 +145,7 @@ fun ScreenTimeWideWidget(
                 }
             } else {
                 Text(
-                    text = "Dzisiaj",
+                    text = str(R.string.today_3),
                     color = LiquidColors.ink(alpha = 0.65f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -230,7 +230,7 @@ fun ScreenTimeWideWidget(
                                     .background(cat.color)
                             )
                             Text(
-                                text = cat.name,
+                                text = categoryTitle(cat.name),
                                 color = cat.color,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -405,7 +405,7 @@ fun LocationCompassWideWidget(
             ) {
                 LiquidIcon(LiquidIconKind.PIN, size = 12.dp, tint = LiquidColors.Ink)
                 Text(
-                    text = "Otwórz w Mapach",
+                    text = str(R.string.open_in_maps),
                     color = LiquidColors.Ink,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -656,7 +656,7 @@ fun TodayViewPage(
                         ) {
                             LiquidIcon(LiquidIconKind.PLUS, size = 13.dp, tint = LiquidColors.Ink)
                             Text(
-                                text = "Widżet",
+                                text = str(R.string.widget),
                                 color = LiquidColors.Ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -676,7 +676,7 @@ fun TodayViewPage(
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "Reset",
+                                text = str(R.string.reset),
                                 color = LiquidColors.ink(alpha = 0.86f),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -698,7 +698,7 @@ fun TodayViewPage(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "Gotowe",
+                            text = str(R.string.done),
                             color = LiquidColors.Ink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
@@ -730,7 +730,7 @@ fun TodayViewPage(
                     )
                     Spacer(modifier = Modifier.width(9.dp))
                     Text(
-                        text = "Szukaj",
+                        text = str(R.string.search),
                         color = LiquidColors.ink(alpha = 0.86f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium
@@ -781,7 +781,7 @@ fun TodayViewPage(
                 if (lensOn) Spacer(modifier = Modifier.belowHeader(headerPx))
                 if (isEditMode) {
                     Text(
-                        text = "Przewijaj normalnie lub bocznym suwakiem • Przytrzymaj chwilę kartę, aby ją przesunąć",
+                        text = str(R.string.scroll_normally_or_with_the_side),
                         color = LiquidColors.ink(alpha = 0.64f),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(bottom = 10.dp, start = 2.dp)
@@ -821,9 +821,9 @@ fun TodayViewPage(
                     ) {
                         Text(
                             text = if (isEditMode) {
-                                "Stuknij „＋ Widżet” u góry, aby dodać widżety Nivert lub z aplikacji."
+                                str(R.string.tap_widget_at_the_top_to)
                             } else {
-                                "Brak widżetów w Widoku Dzisiaj.\nPrzytrzymaj ekran lub kliknij „Edytuj” poniżej."
+                                str(R.string.no_widgets_on_the_today_page)
                             },
                             color = LiquidColors.ink(alpha = 0.80f),
                             fontSize = 13.sp
@@ -972,7 +972,7 @@ fun TodayViewPage(
                             LiquidIcon(LiquidIconKind.PLUS, size = 14.dp, tint = LiquidColors.Ink)
                         }
                         Text(
-                            text = if (isEditMode) "Dodaj widżet" else "Edytuj",
+                            text = if (isEditMode) str(R.string.add_widget) else str(R.string.edit),
                             color = LiquidColors.Ink,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1221,7 +1221,7 @@ private fun TodayEditableCardSlot(
                         }
                     } else {
                         Modifier.semantics {
-                            onLongClick("Opcje") {
+                            onLongClick(str(R.string.options)) {
                                 openMenu()
                                 true
                             }

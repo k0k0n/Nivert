@@ -50,7 +50,7 @@ internal fun WidgetPickerDialog(
                     .padding(horizontal = 20.dp, vertical = 14.dp)
             ) {
                 Text(
-                    text = "Dodaj widżet",
+                    text = str(R.string.add_widget),
                     color = LiquidColors.Ink,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
@@ -64,7 +64,7 @@ internal fun WidgetPickerDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 4.dp)
             ) {
-                listOf(false to "Nivert (${WidgetType.entries.size})", true to "Z aplikacji").forEach { (isNative, label) ->
+                listOf(false to "Nivert (${WidgetType.entries.size})", true to str(R.string.from_apps)).forEach { (isNative, label) ->
                     val selected = showNativeTab == isNative
                     Box(
                         contentAlignment = Alignment.Center,
@@ -177,10 +177,10 @@ internal fun ItemEditDialog(
     val shape = RoundedCornerShape(26.dp)
     val surface = rememberWindowSurface(settings)
     val title = when {
-        item.isNativeWidget -> item.label.ifBlank { "Widżet z aplikacji" }
-        item.isWidgetStack -> "Stos widżetów (${item.effectiveWidgets.size})"
+        item.isNativeWidget -> item.label.ifBlank { str(R.string.app_widget) }
+        item.isWidgetStack -> str(R.string.widget_stack, item.effectiveWidgets.size)
         item.primaryWidget != null -> item.primaryWidget!!.title
-        else -> item.label.ifBlank { "Folder" }
+        else -> folderTitle(item.label)
     }
 
     WindowFrame(onDismiss, PaddingValues(horizontal = 22.dp, vertical = 20.dp)) {
@@ -201,7 +201,7 @@ internal fun ItemEditDialog(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Strona ${item.page + 1} z $pageCount",
+                text = str(R.string.page_of, item.page + 1, pageCount),
                 color = LiquidColors.ink(alpha = 0.62f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
@@ -213,13 +213,13 @@ internal fun ItemEditDialog(
             ) {
                 if (item.page > 0) {
                     DialogActionTile(
-                        text = "← Strona ${item.page}",
+                        text = str(R.string.page_2, item.page),
                         onClick = { onMoveToPage(item.page - 1) },
                         modifier = Modifier.weight(1f)
                     )
                 }
                 DialogActionTile(
-                    text = "Strona ${item.page + 2} →",
+                    text = str(R.string.page_3, item.page + 2),
                     onClick = { onMoveToPage(item.page + 1) },
                     modifier = Modifier.weight(1f)
                 )
@@ -228,7 +228,7 @@ internal fun ItemEditDialog(
             if (item.isNativeWidget && onResizeNativeWidget != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "ROZMIAR WIDŻETU",
+                    text = str(R.string.widget_size),
                     color = LiquidColors.ink(alpha = 0.55f),
                     fontSize = 10.sp,
                     letterSpacing = 1.sp,
@@ -283,13 +283,13 @@ internal fun ItemEditDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = "Tryb bezramkowy",
+                            text = str(R.string.frameless_mode),
                             color = LiquidColors.Ink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Zdejmuje tło i ramkę — treść unosi się na tapecie",
+                            text = str(R.string.removes_the_background_and_frame_the),
                             color = LiquidColors.ink(alpha = 0.60f),
                             fontSize = 10.sp
                         )
@@ -311,7 +311,7 @@ internal fun ItemEditDialog(
                 if (currentWidgets.size > 1) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "W TYM STOSIE (KARUZELA 3D)",
+                        text = str(R.string.in_this_stack_3d_carousel),
                         color = LiquidColors.ink(alpha = 0.55f),
                         fontSize = 10.sp,
                         letterSpacing = 1.sp,
@@ -332,7 +332,7 @@ internal fun ItemEditDialog(
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = if (idx == 0) "${wType.title} (główny)" else wType.title,
+                                text = if (idx == 0) str(R.string.main, wType.title) else wType.title,
                                 color = LiquidColors.Ink,
                                 fontSize = 13.sp,
                                 maxLines = 1,
@@ -374,7 +374,7 @@ internal fun ItemEditDialog(
                 if (compatibleToAdd.isNotEmpty() && onAddWidgetToStack != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "DODAJ DO STOSU (${primary.colSpan}×${primary.rowSpan})",
+                        text = str(R.string.add_to_stack, primary.colSpan, primary.rowSpan),
                         color = LiquidColors.ink(alpha = 0.55f),
                         fontSize = 10.sp,
                         letterSpacing = 1.sp,
@@ -394,7 +394,7 @@ internal fun ItemEditDialog(
                 if (onSplitWidgetStack != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     DialogActionTile(
-                        text = "Rozdziel stos na osobne widżety",
+                        text = str(R.string.split_stack_into_separate_widgets),
                         onClick = onSplitWidgetStack,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -404,7 +404,7 @@ internal fun ItemEditDialog(
             if (onCreateFolderWithApp != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DialogActionTile(
-                    text = "Utwórz nowy folder",
+                    text = str(R.string.create_new_folder),
                     onClick = onCreateFolderWithApp,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -415,7 +415,7 @@ internal fun ItemEditDialog(
                 existingFolders.take(3).forEach { folder ->
                     Spacer(modifier = Modifier.height(6.dp))
                     DialogActionTile(
-                        text = "Dodaj do: ${folder.label.ifBlank { "Folder" }}",
+                        text = str(R.string.add_to, folderTitle(folder.label)),
                         onClick = { onAddAppToFolder(folder.id) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -425,7 +425,7 @@ internal fun ItemEditDialog(
             if (onOpenFolderEditor != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DialogActionTile(
-                    text = "Otwórz i edytuj folder",
+                    text = str(R.string.open_and_edit_folder),
                     onClick = onOpenFolderEditor,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -434,7 +434,7 @@ internal fun ItemEditDialog(
             if (onDissolveFolder != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DialogActionTile(
-                    text = "Rozwiąż folder (wyjmij apki)",
+                    text = str(R.string.dissolve_folder_take_apps_out),
                     onClick = onDissolveFolder,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -443,7 +443,7 @@ internal fun ItemEditDialog(
             if (onPinToDock != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DialogActionTile(
-                    text = "Przypnij do Docka",
+                    text = str(R.string.pin_to_dock),
                     onClick = onPinToDock,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -452,7 +452,7 @@ internal fun ItemEditDialog(
             if (onRemoveWidget != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DangerActionTile(
-                    text = if (item.isWidgetStack) "Usuń cały stos widżetów" else "Usuń widżet",
+                    text = if (item.isWidgetStack) str(R.string.remove_the_whole_widget_stack) else str(R.string.remove_widget),
                     onClick = onRemoveWidget
                 )
             }
@@ -460,7 +460,7 @@ internal fun ItemEditDialog(
             if (onRemoveAppFromHome != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 DialogActionTile(
-                    text = "Usuń z ekranu głównego",
+                    text = str(R.string.remove_from_home_screen),
                     onClick = onRemoveAppFromHome,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -468,7 +468,7 @@ internal fun ItemEditDialog(
 
             if (onUninstallApp != null) {
                 Spacer(modifier = Modifier.height(10.dp))
-                DangerActionTile(text = "Odinstaluj aplikację", onClick = onUninstallApp)
+                DangerActionTile(text = str(R.string.uninstall_app), onClick = onUninstallApp)
             }
         }
     }
@@ -492,7 +492,7 @@ internal fun DockAppPickerDialog(
                 .padding(18.dp)
         ) {
             Text(
-                text = "Dodaj do Docka",
+                text = str(R.string.add_to_dock),
                 color = LiquidColors.Ink,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -176,9 +176,9 @@ fun MusicSmallWidget(
             Column(modifier = Modifier.weight(1f)) {
                 MarqueeText(
                     text = when {
-                        !hasNotificationAccess -> "Muzyka"
+                        !hasNotificationAccess -> str(R.string.music)
                         media.title.isNotBlank() -> media.title
-                        else -> "Muzyka"
+                        else -> str(R.string.music)
                     },
                     color = LiquidColors.Ink,
                     fontSize = 12.sp,
@@ -186,9 +186,9 @@ fun MusicSmallWidget(
                 )
                 MarqueeText(
                     text = when {
-                        !hasNotificationAccess -> "Włącz dostęp"
+                        !hasNotificationAccess -> str(R.string.allow_access)
                         media.artist.isNotBlank() -> media.artist
-                        else -> "Dotknij, aby otworzyć"
+                        else -> str(R.string.tap_to_open)
                     },
                     color = LiquidColors.ink(alpha = 0.68f),
                     fontSize = 10.sp
@@ -198,7 +198,7 @@ fun MusicSmallWidget(
 
         if (!hasNotificationAccess) {
             Text(
-                text = "Dotknij, aby połączyć z odtwarzaczem →",
+                text = str(R.string.tap_to_connect_to_the_player),
                 color = LiquidColors.ink(alpha = 0.80f),
                 fontSize = 11.sp,
                 maxLines = 2
@@ -278,7 +278,7 @@ fun MusicWideWidget(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (media.isPlaying) "TERAZ GRA" else "ODTWARZACZ",
+                        text = if (media.isPlaying) str(R.string.now_playing) else str(R.string.player),
                         color = LiquidColors.ink(alpha = 0.80f),
                         fontSize = 10.sp,
                         letterSpacing = 1.1.sp,
@@ -291,9 +291,9 @@ fun MusicWideWidget(
                 Spacer(modifier = Modifier.height(2.dp))
                 MarqueeText(
                     text = when {
-                        !hasNotificationAccess -> "Połącz z odtwarzaczem"
+                        !hasNotificationAccess -> str(R.string.connect_to_the_player)
                         media.title.isNotBlank() -> media.title
-                        else -> "Nic nie gra"
+                        else -> str(R.string.nothing_is_playing)
                     },
                     color = LiquidColors.Ink,
                     fontSize = 15.sp,
@@ -301,9 +301,9 @@ fun MusicWideWidget(
                 )
                 MarqueeText(
                     text = when {
-                        !hasNotificationAccess -> "Dotknij, aby włączyć dostęp"
+                        !hasNotificationAccess -> str(R.string.tap_to_allow_access)
                         media.artist.isNotBlank() -> media.artist
-                        else -> "Dotknij okładki, aby uruchomić"
+                        else -> str(R.string.tap_the_cover_to_start)
                     },
                     color = LiquidColors.ink(alpha = 0.72f),
                     fontSize = 12.sp
@@ -471,7 +471,7 @@ fun CalculatorWideWidget(
         ) {
             Column {
                 Text(
-                    text = "KALKULATOR",
+                    text = str(R.string.calculator),
                     color = LiquidColors.ink(alpha = 0.50f),
                     fontSize = 9.sp,
                     letterSpacing = 1.sp,
@@ -526,12 +526,12 @@ fun CalculatorWideWidget(
                         .background(LiquidColors.ink(alpha = 0.16f))
                         .border(0.8.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(10.dp))
                         .clickable(enabled = !isEditMode) {
-                            ClipboardHelper.copyText(context, "Wynik kalkulatora", display)
+                            ClipboardHelper.copyText(context, str(R.string.calculator_result), display)
                         }
                         .padding(vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Kopiuj",
+                        text = str(R.string.copy),
                         color = LiquidColors.Ink,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
@@ -651,7 +651,7 @@ fun NotesChecklistWidget(
                 .then(openEditorModifier)
         ) {
             Text(
-                text = if (isWide) "Notatki i Checklista ($pendingCount)" else "Checklista",
+                text = if (isWide) str(R.string.notes_and_checklist, pendingCount) else str(R.string.checklist),
                 color = LiquidColors.ink(alpha = 0.82f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -681,7 +681,7 @@ fun NotesChecklistWidget(
                     .clickable(enabled = !isEditMode) { onOpenEditor() }
             ) {
                 Text(
-                    text = "Dotknij ＋ aby dodać zadanie lub notatkę",
+                    text = str(R.string.tap_to_add_a_task_or),
                     color = LiquidColors.ink(alpha = 0.62f),
                     fontSize = 11.sp
                 )
@@ -737,7 +737,7 @@ fun NotesChecklistWidget(
                 }
                 if (hiddenCount > 0) {
                     Text(
-                        text = "+$hiddenCount więcej…",
+                        text = str(R.string.more, hiddenCount),
                         color = LiquidColors.ink(alpha = 0.66f),
                         fontSize = 10.sp,
                         maxLines = 1,
@@ -761,10 +761,10 @@ fun CalendarEventsWideWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val plLocale = remember { Locale.forLanguageTag("pl-PL") }
+    val plLocale = remember { AppText.locale }
     val today by TodayDateHub.currentDate.collectAsState()
     val todayLabel = remember(today) {
-        today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", plLocale))
+        today.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMM"), plLocale))
             .replaceFirstChar { it.uppercase(plLocale) }
     }
 
@@ -790,7 +790,7 @@ fun CalendarEventsWideWidget(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Kalendarz • $todayLabel",
+                text = str(R.string.calendar, todayLabel),
                 color = LiquidColors.ink(alpha = 0.82f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -819,7 +819,7 @@ fun CalendarEventsWideWidget(
                     .weight(1f)
             ) {
                 Text(
-                    text = "Dotknij, aby włączyć podgląd wydarzeń z Kalendarza →",
+                    text = str(R.string.tap_to_show_your_calendar_events),
                     color = LiquidColors.ink(alpha = 0.86f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -833,7 +833,7 @@ fun CalendarEventsWideWidget(
                     .weight(1f)
             ) {
                 Text(
-                    text = "Brak zaplanowanych wydarzeń w najbliższych 30 dniach",
+                    text = str(R.string.no_events_planned_in_the_next),
                     color = LiquidColors.ink(alpha = 0.62f),
                     fontSize = 12.sp
                 )
@@ -947,10 +947,10 @@ fun TimerSmallWidget(
                 )
                 Text(
                     text = when {
-                        timer.isFinished -> "KONIEC"
-                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> "przerwa"
-                        timer.isRunning -> "⏸ pauza"
-                        else -> "▶ start"
+                        timer.isFinished -> str(R.string.done_2)
+                        timer.mode == TimerMode.POMODORO && timer.pomodoroIsBreak -> str(R.string.break_label)
+                        timer.isRunning -> str(R.string.pause)
+                        else -> str(R.string.start)
                     },
                     color = ringColor.copy(alpha = 0.80f),
                     fontSize = 9.sp
@@ -966,9 +966,9 @@ fun TimerSmallWidget(
         ) {
             TimerMiniChip(
                 label = when (timer.mode) {
-                    TimerMode.TIMER -> "Min"
-                    TimerMode.STOPWATCH -> "Stop"
-                    TimerMode.POMODORO -> "Pom"
+                    TimerMode.TIMER -> str(R.string.min)
+                    TimerMode.STOPWATCH -> str(R.string.stop)
+                    TimerMode.POMODORO -> str(R.string.pom)
                 },
                 enabled = !isEditMode,
                 modifier = Modifier.weight(1.05f)
@@ -1024,9 +1024,9 @@ fun ControlsSmallWidget(
     }
 
     val (soundIcon, soundLabel, soundActive) = when (ringerMode) {
-        AudioManager.RINGER_MODE_VIBRATE -> Triple(LiquidIconKind.SOUND_VIBRATE, "Wibr.", false)
-        AudioManager.RINGER_MODE_SILENT -> Triple(LiquidIconKind.SOUND_OFF, "Cisza", false)
-        else -> Triple(LiquidIconKind.SOUND_ON, "Dźwięk", true)
+        AudioManager.RINGER_MODE_VIBRATE -> Triple(LiquidIconKind.SOUND_VIBRATE, str(R.string.vibr), false)
+        AudioManager.RINGER_MODE_SILENT -> Triple(LiquidIconKind.SOUND_OFF, str(R.string.silent), false)
+        else -> Triple(LiquidIconKind.SOUND_ON, str(R.string.sound), true)
     }
 
     Column(
@@ -1041,7 +1041,7 @@ fun ControlsSmallWidget(
         ) {
             QuickControlTile(
                 icon = LiquidIconKind.FLASHLIGHT,
-                label = if (isTorchOn) "Wł." else "Latarka",
+                label = if (isTorchOn) str(R.string.on) else str(R.string.torch),
                 active = isTorchOn,
                 enabled = !isEditMode,
                 onClick = { QuickControlsHub.toggleTorch(context) },
@@ -1162,7 +1162,7 @@ fun ChecklistEditorOverlay(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Checklista i Notatki",
+                    text = str(R.string.checklist_and_notes),
                     color = LiquidColors.Ink,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
@@ -1187,7 +1187,7 @@ fun ChecklistEditorOverlay(
                 ) {
                     if (inputText.isEmpty()) {
                         Text(
-                            text = "Dodaj zadanie lub notatkę...",
+                            text = str(R.string.add_a_task_or_note),
                             color = LiquidColors.ink(alpha = 0.54f),
                             fontSize = 14.sp
                         )
@@ -1213,7 +1213,7 @@ fun ChecklistEditorOverlay(
                         .clickable { submitNew() }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Text(text = "Dodaj", color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = str(R.string.add), color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -1221,7 +1221,7 @@ fun ChecklistEditorOverlay(
 
             if (checklist.isEmpty()) {
                 Text(
-                    text = "Lista jest pusta. Wpisz pierwsze zadanie powyżej.",
+                    text = str(R.string.the_list_is_empty_type_your),
                     color = LiquidColors.ink(alpha = 0.80f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(vertical = 18.dp)
@@ -1299,7 +1299,7 @@ fun ChecklistEditorOverlay(
                         .padding(vertical = 9.dp)
                 ) {
                     Text(
-                        text = "Wyczyść ukończone",
+                        text = str(R.string.clear_completed),
                         color = LiquidColors.ink(alpha = 0.90f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium

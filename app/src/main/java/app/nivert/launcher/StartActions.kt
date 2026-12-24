@@ -41,11 +41,11 @@ private fun StartStage.launchPackageDirectly(pkg: String) {
 internal fun StartStage.launchTrackedApp(pkg: String, bypassLock: Boolean = false) {
     val needsLock = !bypassLock && (pkg in state.lockedPackages || pkg in state.hiddenLockedPackages)
     if (needsLock) {
-        val label = appsByPackage[pkg]?.label ?: "Zablokowana aplikacja"
+        val label = appsByPackage[pkg]?.label ?: str(R.string.locked_app)
         BiometricAuth.authenticate(
             context = context,
             title = label,
-            subtitle = "Potwierdź tożsamość, aby otworzyć aplikację",
+            subtitle = str(R.string.confirm_your_identity_to_open_the),
             onSuccess = { launchPackageDirectly(pkg) }
         )
     } else {
@@ -60,7 +60,7 @@ internal fun StartStage.launchShortcutWithLock(pkg: String, shortcut: AppShortcu
         BiometricAuth.authenticate(
             context = context,
             title = label,
-            subtitle = "Potwierdź tożsamość, aby uruchomić skrót",
+            subtitle = str(R.string.confirm_your_identity_to_use_the),
             onSuccess = {
                 launcherViewModel.recordAppLaunch(pkg)
                 recordSmartLaunch(pkg)
@@ -75,53 +75,53 @@ internal fun StartStage.launchShortcutWithLock(pkg: String, shortcut: AppShortcu
 }
 
 internal fun StartStage.handleToggleAppLock(pkg: String) {
-    val label = appsByPackage[pkg]?.label ?: "Aplikacja"
+    val label = appsByPackage[pkg]?.label ?: str(R.string.app)
     val currentlyLocked = pkg in state.lockedPackages
     if (currentlyLocked) {
         BiometricAuth.authenticate(
             context = context,
-            title = "Wyłącz blokadę: $label",
-            subtitle = "Potwierdź tożsamość, aby zdjąć biometrię",
+            title = str(R.string.turn_off_lock, label),
+            subtitle = str(R.string.confirm_your_identity_to_remove_biometrics),
             onSuccess = {
                 launcherViewModel.toggleAppLock(pkg)
-                LiquidToast.show(context, "Zdjęto blokadę biometrii: $label", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.biometric_lock_removed, label), Toast.LENGTH_SHORT)
             }
         )
     } else {
         BiometricAuth.authenticate(
             context = context,
-            title = "Zablokuj: $label",
-            subtitle = "Potwierdź tożsamość, aby wymagać biometrii",
+            title = str(R.string.lock, label),
+            subtitle = str(R.string.confirm_your_identity_to_require_biometrics),
             onSuccess = {
                 launcherViewModel.toggleAppLock(pkg)
-                LiquidToast.show(context, "Włączono blokadę biometrii: $label", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.biometric_lock_turned_on, label), Toast.LENGTH_SHORT)
             }
         )
     }
 }
 
 internal fun StartStage.handleToggleHideAndLock(pkg: String) {
-    val label = appsByPackage[pkg]?.label ?: "Aplikacja"
+    val label = appsByPackage[pkg]?.label ?: str(R.string.app)
     val isHidden = pkg in state.hiddenLockedPackages
     if (isHidden) {
         BiometricAuth.authenticate(
             context = context,
-            title = "Odkryj: $label",
-            subtitle = "Potwierdź tożsamość, aby wyjąć z folderu Zablokowane",
+            title = str(R.string.unhide, label),
+            subtitle = str(R.string.confirm_your_identity_to_take_it),
             onSuccess = {
                 launcherViewModel.unhideApp(pkg)
-                LiquidToast.show(context, "Odkryto aplikację: $label (odblokowana w Bibliotece)", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.app_unhidden_unlocked_in_the_library, label), Toast.LENGTH_SHORT)
             }
         )
     } else {
         BiometricAuth.authenticate(
             context = context,
-            title = "Ukryj: $label",
-            subtitle = "Zniknie z pulpitu i wyszukiwarki — trafi do folderu Zablokowane",
+            title = str(R.string.hide, label),
+            subtitle = str(R.string.it_will_disappear_from_the_home),
             onSuccess = {
                 launcherViewModel.hideAndLockApp(pkg, appsByPackage)
                 expandedLibraryCategory = null
-                LiquidToast.show(context, "Przeniesiono do folderu Zablokowane", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.moved_to_the_locked_folder), Toast.LENGTH_SHORT)
             }
         )
     }
@@ -129,13 +129,13 @@ internal fun StartStage.handleToggleHideAndLock(pkg: String) {
 
 // Ukrycie bez blokady: bez biometrii, aplikację da się znaleźć w karcie „Ukryte” i w Search.
 internal fun StartStage.handleToggleHideOnly(pkg: String) {
-    val label = appsByPackage[pkg]?.label ?: "Aplikacja"
+    val label = appsByPackage[pkg]?.label ?: str(R.string.app)
     if (pkg in state.hiddenAppPackages) {
         launcherViewModel.showApp(pkg)
-        LiquidToast.show(context, "$label wróciła do Biblioteki", Toast.LENGTH_SHORT)
+        LiquidToast.show(context, str(R.string.is_back_in_the_library, label), Toast.LENGTH_SHORT)
     } else {
         launcherViewModel.hideApp(pkg, appsByPackage)
-        LiquidToast.show(context, "Ukryto: $label (karta „Ukryte” w Bibliotece)", Toast.LENGTH_SHORT)
+        LiquidToast.show(context, str(R.string.hidden_hidden_card_in_the_library, label), Toast.LENGTH_SHORT)
     }
     expandedLibraryCategory = null
 }
@@ -157,9 +157,9 @@ internal fun StartStage.uninstallPackage(pkg: String) {
     } catch (_: Exception) {
         try {
             openAppDetails(pkg)
-            LiquidToast.show(context, "Otwarto informacje o aplikacji", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.opened_app_info), Toast.LENGTH_SHORT)
         } catch (_: Exception) {
-            LiquidToast.show(context, "Nie można odinstalować tej aplikacji", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.this_app_cant_be_uninstalled), Toast.LENGTH_SHORT)
         }
     }
 }
@@ -196,7 +196,7 @@ internal fun StartStage.activateFocusProfile(profileId: String, showToast: Boole
         }
     }
     if (showToast) {
-        LiquidToast.show(context, "Tryb pulpitu: ${target.name}", Toast.LENGTH_SHORT)
+        LiquidToast.show(context, str(R.string.home_screen_mode_2, target.title), Toast.LENGTH_SHORT)
     }
 }
 
@@ -232,11 +232,11 @@ internal fun StartStage.maybeRefreshAutoGpsWeather(force: Boolean = false) {
         val dLat = kotlin.math.abs(detected.lat - curNow.settings.weatherLat)
         val dLon = kotlin.math.abs(detected.lon - curNow.settings.weatherLon)
         val cityChanged = detected.name.isNotBlank() &&
-            detected.name != "Moja lokalizacja" &&
+            detected.name != str(R.string.my_location) &&
             !detected.name.equals(curNow.settings.weatherCity, ignoreCase = true)
         if (cityChanged || dLat > 0.02 || dLon > 0.02) {
             val updatedSettings = curNow.settings.copy(
-                weatherCity = if (detected.name != "Moja lokalizacja") detected.name else curNow.settings.weatherCity,
+                weatherCity = if (detected.name != str(R.string.my_location)) detected.name else curNow.settings.weatherCity,
                 weatherLat = detected.lat,
                 weatherLon = detected.lon
             )

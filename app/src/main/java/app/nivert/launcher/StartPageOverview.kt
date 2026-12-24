@@ -55,13 +55,13 @@ internal fun PageOverviewDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Strony ekranu głównego",
+                        text = str(R.string.home_screen_pages),
                         color = LiquidColors.Ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Stuknij miniaturę, aby przejść • Przesuwaj kolejność strzałkami",
+                        text = str(R.string.tap_a_thumbnail_to_go_there),
                         color = LiquidColors.ink(alpha = 0.62f),
                         fontSize = 11.sp
                     )
@@ -142,7 +142,7 @@ internal fun PageOverviewDialog(
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "Nowa strona",
+                                        text = str(R.string.new_page),
                                         color = LiquidColors.Ink,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium
@@ -159,7 +159,7 @@ internal fun PageOverviewDialog(
             Spacer(modifier = Modifier.height(12.dp))
 
             DialogActionTile(
-                text = "Gotowe",
+                text = str(R.string.done),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -237,29 +237,29 @@ private fun PageThumbnailCard(
                                         .border(0.6.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
                                 ) {
                                     val shortBadge = when {
-                                        item.isWidgetStack -> "Stos (${item.effectiveWidgets.size})"
-                                        item.isNativeWidget -> item.label.take(7).ifBlank { "Widżet" }
+                                        item.isWidgetStack -> str(R.string.stack, item.effectiveWidgets.size)
+                                        item.isNativeWidget -> item.label.take(7).ifBlank { str(R.string.widget) }
                                         else -> when (item.primaryWidget) {
-                                            WidgetType.CLOCK_WIDE, WidgetType.CLOCK_ANALOG_SMALL -> "Zegar"
-                                            WidgetType.AT_A_GLANCE_SLIM -> "Pasek"
-                                            WidgetType.WEATHER_SMALL, WidgetType.WEATHER_WIDE, WidgetType.WEATHER_LARGE -> "Pogoda"
-                                            WidgetType.MUSIC_SMALL, WidgetType.MUSIC_WIDE -> "Muzyka"
-                                            WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> "Zdjęcia"
-                                            WidgetType.CALENDAR_SMALL, WidgetType.CALENDAR_WIDE, WidgetType.CALENDAR_MONTH_LARGE -> "Kalend."
-                                            WidgetType.NOTES_SMALL, WidgetType.NOTES_WIDE -> "Lista"
-                                            WidgetType.TIMER_SMALL, WidgetType.TIMER_WIDE -> "Czas"
-                                            WidgetType.CONTROLS_SMALL -> "Skróty"
-                                            WidgetType.BATTERY_SMALL, WidgetType.BLUETOOTH_BATTERY_WIDE -> "Bateria"
-                                            WidgetType.STEPS_SMALL, WidgetType.STEPS_WIDE -> "Kroki"
-                                            WidgetType.HABITS_COUNTDOWN_SMALL, WidgetType.HABITS_COUNTDOWN_WIDE -> "Nawyki"
+                                            WidgetType.CLOCK_WIDE, WidgetType.CLOCK_ANALOG_SMALL -> str(R.string.clock)
+                                            WidgetType.AT_A_GLANCE_SLIM -> str(R.string.bar)
+                                            WidgetType.WEATHER_SMALL, WidgetType.WEATHER_WIDE, WidgetType.WEATHER_LARGE -> str(R.string.weather)
+                                            WidgetType.MUSIC_SMALL, WidgetType.MUSIC_WIDE -> str(R.string.music)
+                                            WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> str(R.string.photos)
+                                            WidgetType.CALENDAR_SMALL, WidgetType.CALENDAR_WIDE, WidgetType.CALENDAR_MONTH_LARGE -> str(R.string.calend)
+                                            WidgetType.NOTES_SMALL, WidgetType.NOTES_WIDE -> str(R.string.list)
+                                            WidgetType.TIMER_SMALL, WidgetType.TIMER_WIDE -> str(R.string.time_2)
+                                            WidgetType.CONTROLS_SMALL -> str(R.string.shortcuts)
+                                            WidgetType.BATTERY_SMALL, WidgetType.BLUETOOTH_BATTERY_WIDE -> str(R.string.battery)
+                                            WidgetType.STEPS_SMALL, WidgetType.STEPS_WIDE -> str(R.string.steps_2)
+                                            WidgetType.HABITS_COUNTDOWN_SMALL, WidgetType.HABITS_COUNTDOWN_WIDE -> str(R.string.habits)
                                             WidgetType.CURRENCY_SMALL, WidgetType.CURRENCY_WIDE -> "NBP"
                                             WidgetType.SYSTEM_MONITOR_SMALL, WidgetType.SYSTEM_MONITOR_WIDE -> "System"
-                                            WidgetType.QUICK_CONTACTS_WIDE -> "Kontakty"
-                                            WidgetType.CALCULATOR_WIDE -> "Kalkul."
-                                            WidgetType.SCREEN_TIME_WIDE -> "Ekran"
-                                            WidgetType.LOCATION_COMPASS_WIDE -> "Kompas"
-                                            WidgetType.NOTIFICATIONS_WIDE -> "Powiad."
-                                            null -> "Widżet"
+                                            WidgetType.QUICK_CONTACTS_WIDE -> str(R.string.contacts_2)
+                                            WidgetType.CALCULATOR_WIDE -> str(R.string.calc)
+                                            WidgetType.SCREEN_TIME_WIDE -> str(R.string.screen)
+                                            WidgetType.LOCATION_COMPASS_WIDE -> str(R.string.compass)
+                                            WidgetType.NOTIFICATIONS_WIDE -> str(R.string.notif_2)
+                                            null -> str(R.string.widget)
                                         }
                                     }
                                     Text(
@@ -308,7 +308,7 @@ private fun PageThumbnailCard(
 
                 if (pageItems.isEmpty()) {
                     Text(
-                        text = "Pusta",
+                        text = str(R.string.empty),
                         color = Color.White.copy(alpha = 0.42f),
                         fontSize = 11.sp,
                         modifier = Modifier.align(Alignment.Center)
@@ -343,7 +343,7 @@ private fun PageThumbnailCard(
                         .background(Color(0xFF28181D).copy(alpha = 0.88f))
                         .border(0.8.dp, LiquidColors.Danger.copy(alpha = 0.78f), CircleShape)
                         .clickable { onDelete() }
-                        .semantics { contentDescription = "Usuń stronę ${pageIndex + 1}" }
+                        .semantics { contentDescription = str(R.string.remove_page_3, pageIndex + 1) }
                 ) {
                     LiquidIcon(
                         kind = LiquidIconKind.CLOSE,
@@ -386,7 +386,7 @@ private fun PageThumbnailCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Wyczyść",
+                    text = str(R.string.clear),
                     color = LiquidColors.ink(alpha = 0.84f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium

@@ -62,8 +62,8 @@ internal fun PaletteSearchBar(
             .background(colors.searchBar)
             .combinedClickable(
                 enabled = enabled,
-                onClickLabel = "Szukaj",
-                onLongClickLabel = "Menu ekranu",
+                onClickLabel = str(R.string.search),
+                onLongClickLabel = str(R.string.screen_menu),
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onOpenScreenMenu(anchor.bounds)
@@ -73,7 +73,7 @@ internal fun PaletteSearchBar(
             .padding(horizontal = 20.dp)
     ) {
         LiquidIcon(kind = LiquidIconKind.SEARCH, size = 20.dp, tint = colors.primary, strokeWidthDp = 2.dp)
-        Text(text = "Szukaj", color = colors.onSurfaceVariant, fontSize = 16.sp)
+        Text(text = str(R.string.search), color = colors.onSurfaceVariant, fontSize = 16.sp)
     }
 }
 

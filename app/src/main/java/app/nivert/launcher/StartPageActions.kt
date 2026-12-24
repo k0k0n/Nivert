@@ -19,7 +19,7 @@ internal fun StartStage.goToHomePage(page: Int) {
     if (shownAs >= 0) {
         scope.launch { pagerState.animateScrollToPage(shownAs + 1) }
     } else {
-        LiquidToast.show(context, "Profil „${activeFocusProfile?.name}” nie pokazuje strony ${page + 1}", Toast.LENGTH_SHORT)
+        LiquidToast.show(context, str(R.string.the_profile_does_not_show_page, activeFocusProfile?.title, page + 1), Toast.LENGTH_SHORT)
     }
 }
 
@@ -39,7 +39,7 @@ internal fun StartStage.deletePageAndSync(targetPage: Int) {
     if (destination in visibleHomePages) goToHomePage(destination)
     LiquidToast.show(
         context,
-        if (wasOnlyPage) "Wyczyszczono stronę 1 (apki → Biblioteka)" else "Usunięto stronę ${safePage + 1} (apki → Biblioteka)",
+        if (wasOnlyPage) str(R.string.page_1_cleared_apps_library) else str(R.string.page_removed_apps_library, safePage + 1),
         Toast.LENGTH_SHORT
     )
 }
@@ -47,13 +47,13 @@ internal fun StartStage.deletePageAndSync(targetPage: Int) {
 internal fun StartStage.clearPageAndSync(targetPage: Int) {
     val safePage = targetPage.coerceIn(0, (state.pageCount - 1).coerceAtLeast(0))
     cleanupNativeWidgetsInItems(launcherViewModel.clearPage(safePage))
-    LiquidToast.show(context, "Wyczyszczono stronę ${safePage + 1} (apki → Biblioteka)", Toast.LENGTH_SHORT)
+    LiquidToast.show(context, str(R.string.page_cleared_apps_library, safePage + 1), Toast.LENGTH_SHORT)
 }
 
 internal fun StartStage.keepOnlyFirstPageAndSync() {
     cleanupNativeWidgetsInItems(launcherViewModel.keepOnlyFirstPage())
     scope.launch { pagerState.animateScrollToPage(1) }
-    LiquidToast.show(context, "Zostawiono tylko 1. stronę (reszta → Biblioteka)", Toast.LENGTH_SHORT)
+    LiquidToast.show(context, str(R.string.only_page_1_left_the_rest), Toast.LENGTH_SHORT)
 }
 
 internal fun StartStage.onHomePressed() {
@@ -96,9 +96,9 @@ internal fun StartStage.applyRestoredBackup(restored: LauncherState, assetsCount
     importPasswordError = null
     scope.launch { pagerState.animateScrollToPage(1) }
     val msg = if (assetsCount > 0) {
-        "Przywrócono układ, profile i $assetsCount grafik z kopii"
+        strCount(R.plurals.restored_pictures, assetsCount)
     } else {
-        "Przywrócono układ i ustawienia z kopii"
+        str(R.string.layout_and_settings_restored_from_backup)
     }
     LiquidToast.show(context, msg, Toast.LENGTH_LONG)
 }
@@ -122,7 +122,7 @@ private fun StartStage.commitNativeWidget(req: PendingNativeWidgetRequest) {
             showWidgetPicker = false
             val placedPage = updated.items.lastOrNull()?.page ?: targetPage
             goToHomePage(placedPage)
-            LiquidToast.show(context, "Dodano widżet: ${req.info.widgetLabel}", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.widget_added, req.info.widgetLabel), Toast.LENGTH_SHORT)
         }
         NativeWidgetDestination.TODAY -> {
             val newEntry = TodayWidgetEntry(
@@ -134,7 +134,7 @@ private fun StartStage.commitNativeWidget(req: PendingNativeWidgetRequest) {
             )
             updateState(state.copy(todayWidgets = state.todayWidgets + newEntry))
             showWidgetPicker = false
-            LiquidToast.show(context, "Dodano do Widoku Dzisiaj: ${req.info.widgetLabel}", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.added_to_the_today_page, req.info.widgetLabel), Toast.LENGTH_SHORT)
         }
     }
 }
@@ -178,7 +178,7 @@ internal fun StartStage.requestAddNativeWidget(
         } catch (_: Exception) {
             pendingNativeWidget = null
             NativeWidgetHostManager.deleteWidgetId(context, widgetId)
-            LiquidToast.show(context, "Nie można podpiąć tego widżetu", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.this_widget_cant_be_attached), Toast.LENGTH_SHORT)
         }
     }
 }

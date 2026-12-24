@@ -62,7 +62,7 @@ import java.time.Duration
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w393dp-h851dp-xhdpi")
+@Config(sdk = [35], qualifiers = "pl-w393dp-h851dp-xhdpi")
 class LauncherScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private lateinit var launcher: ActivityController<MainActivity>
@@ -161,6 +161,19 @@ class LauncherScreenTest {
         pass(500)
         val (app, command, contact) = listOf("Pulpit zdalny", "Ustawienia Nivert", "Jan Pulpitowski").map { place(it).y }
         assertTrue("aplikacja $app, polecenie $command, kontakt $contact", app < command && command < contact)
+    }
+
+    /** Telefon ustawiony na język, którego nie mamy, dostaje angielski. Zapis zostaje ten sam. */
+    @Config(qualifiers = "de-rDE-w393dp-h851dp-xhdpi")
+    @Test fun otherLanguagesGetEnglish() {
+        assertShown("Search", "Checklist", "Teczka")
+        hold("Apka 0")
+        assertShown("Uninstall app", "Pin to dock")
+        home()
+        repeat(2) { swipe(RIGHT, LEFT) }
+        assertShown("App library", "Recently added", "Other")
+        tap("Nivert settings")
+        assertShown("Updates and what's new", "Home screen profiles", "Normal")
     }
 
     @Test fun iconLaunchesApp() {
@@ -423,7 +436,7 @@ class LauncherScreenTest {
         home()
 
         hold("Teczka")
-        assertShown("Folder • 2 aplikacji", "Rozwiąż folder")
+        assertShown("Folder • 2 aplikacje", "Rozwiąż folder")
         tap("Edytuj folder")
         assertShown("Tryb Cover Folder")
         home()

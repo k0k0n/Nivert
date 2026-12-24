@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivity(launchIntent)
             } else {
-                LiquidToast.show(this, "Nie można uruchomić aplikacji", Toast.LENGTH_SHORT)
+                LiquidToast.show(this, str(R.string.could_not_open_the_app), Toast.LENGTH_SHORT)
             }
         } catch (_: Exception) {
             try {
@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
                     startActivity(fallback)
                 }
             } catch (_: Exception) {
-                LiquidToast.show(this, "Błąd uruchamiania aplikacji", Toast.LENGTH_SHORT)
+                LiquidToast.show(this, str(R.string.error_while_opening_the_app), Toast.LENGTH_SHORT)
             }
         }
     }

@@ -848,7 +848,7 @@ fun SettingsConfirmSheet(
                         .settingsGlassSurface(glass, SettingsTokens.GroupShape)
                         .clickable(onClick = onDismiss)
                 ) {
-                    Text(text = "Anuluj", color = SettingsTokens.Accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = str(R.string.cancel), color = SettingsTokens.Accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

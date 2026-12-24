@@ -127,23 +127,23 @@ internal fun TrashDropPill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
-                    .then(if (removed != null) Modifier.clickable(onClickLabel = "Cofnij usunięcie", onClick = onUndo) else Modifier)
+                    .then(if (removed != null) Modifier.clickable(onClickLabel = str(R.string.undo_removal), onClick = onUndo) else Modifier)
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 18.dp)
             ) {
                 if (removed == null) {
                     LiquidIcon(kind = LiquidIconKind.TRASH, size = 18.dp, tint = ink)
-                    Text("Usuń z pulpitu", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(str(R.string.remove_from_home_screen_2), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 } else {
                     Text(
-                        text = "Usunięto: $removed",
+                        text = str(R.string.removed, removed),
                         color = LiquidColors.Ink,
                         fontSize = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 200.dp)
                     )
-                    Text("Cofnij", color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(str(R.string.undo), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -47,13 +47,13 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                     )
                     updateState(state.copy(settings = newSettings))
                     WeatherHub.refreshIfNeeded(newSettings, force = true)
-                    LiquidToast.show(context, "Pogoda ustawiona: ${city.name}", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.weather_set, city.name), Toast.LENGTH_SHORT)
                 } else {
-                    LiquidToast.show(context, "Nie udało się odczytać lokalizacji", Toast.LENGTH_SHORT)
+                    LiquidToast.show(context, str(R.string.could_not_read_your_location), Toast.LENGTH_SHORT)
                 }
             }
         } else {
-            LiquidToast.show(context, "Brak zgody na lokalizację — wpisz miasto ręcznie", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_location_permission_enter_the_city), Toast.LENGTH_SHORT)
         }
     }
 
@@ -62,9 +62,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { granted ->
         hasContactsAccess = granted || ContactsRepository.hasPermission(context)
         if (hasContactsAccess) {
-            LiquidToast.show(context, "Kontakty w wyszukiwarce włączone", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.contacts_in_search_turned_on), Toast.LENGTH_SHORT)
         } else {
-            LiquidToast.show(context, "Brak zgody na kontakty", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_permission_for_contacts), Toast.LENGTH_SHORT)
         }
     }
 
@@ -74,9 +74,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         hasCalendarAccess = granted || CalendarHub.hasPermission(context)
         if (hasCalendarAccess) {
             scope.launch { CalendarHub.refreshEvents(context) }
-            LiquidToast.show(context, "Kalendarz połączony", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.calendar_connected), Toast.LENGTH_SHORT)
         } else {
-            LiquidToast.show(context, "Brak zgody na Kalendarz", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_permission_for_the_calendar), Toast.LENGTH_SHORT)
         }
     }
 
@@ -85,9 +85,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { granted ->
         hasPostNotificationsAccess = granted || OtaHub.hasPostNotificationsPermission(context)
         if (hasPostNotificationsAccess) {
-            LiquidToast.show(context, "Powiadomienia o aktualizacjach OTA włączone", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.update_notifications_turned_on), Toast.LENGTH_SHORT)
         } else {
-            LiquidToast.show(context, "Włącz powiadomienia Nivert w ustawieniach Androida", Toast.LENGTH_LONG)
+            LiquidToast.show(context, str(R.string.turn_on_nivert_notifications_in_android), Toast.LENGTH_LONG)
         }
     }
 
@@ -96,9 +96,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { granted ->
         if (granted || BluetoothBatteryHub.hasPermission(context)) {
             BluetoothBatteryHub.refresh(context)
-            LiquidToast.show(context, "Bateria urządzeń Bluetooth włączona", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.bluetooth_device_battery_turned_on), Toast.LENGTH_SHORT)
         } else {
-            LiquidToast.show(context, "Brak zgody na odczyt urządzeń Bluetooth", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_permission_to_read_bluetooth_devices), Toast.LENGTH_SHORT)
         }
     }
 
@@ -107,9 +107,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { granted ->
         if (granted || StepCounterHub.hasPermission(context)) {
             StepCounterHub.start(context)
-            LiquidToast.show(context, "Krokomierz włączony", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.step_counter_turned_on), Toast.LENGTH_SHORT)
         } else {
-            LiquidToast.show(context, "Brak zgody na czujnik aktywności fizycznej", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.no_permission_for_the_activity_sensor), Toast.LENGTH_SHORT)
         }
     }
 
@@ -135,9 +135,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                 }
             }
             val msg = when {
-                ok && pwd.isNotBlank() -> "Zapisano zaszyfrowaną kopię AES-256 (.nivertbackup)"
-                ok -> "Zapisano pełną kopię (.nivertbackup)"
-                else -> "Nie udało się zapisać kopii zapasowej"
+                ok && pwd.isNotBlank() -> str(R.string.encrypted_aes_256_backup_saved_nivertbackup)
+                ok -> str(R.string.full_backup_saved_nivertbackup)
+                else -> str(R.string.could_not_save_the_backup)
             }
             LiquidToast.show(context, msg, Toast.LENGTH_LONG)
         }
@@ -160,7 +160,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                 }
             }
             if (rawBytes == null || rawBytes.isEmpty()) {
-                LiquidToast.show(context, "Nie można odczytać pliku kopii (uszkodzony albo większy niż 64 MB)", Toast.LENGTH_LONG)
+                LiquidToast.show(context, str(R.string.could_not_read_the_backup_file), Toast.LENGTH_LONG)
                 return@launch
             }
             val res = withContext(Dispatchers.IO) {
@@ -174,7 +174,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                 }
                 BackupImportResult.WrongPassword,
                 BackupImportResult.InvalidFile -> {
-                    LiquidToast.show(context, "Nieprawidłowy plik kopii zapasowej Nivert", Toast.LENGTH_LONG)
+                    LiquidToast.show(context, str(R.string.not_a_valid_nivert_backup_file), Toast.LENGTH_LONG)
                 }
             }
         }
@@ -188,9 +188,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         if (uri == null) return@rememberLauncherForActivityResult
         launcherViewModel.configureAutoBackupFolder(uri, enableImmediately = enableAfter) { updated ->
             val msg = if (updated.enabled) {
-                "Automatyczna kopia (co 7 dni) → ${updated.folderDisplayName}"
+                str(R.string.automatic_backup_every_7_days, updated.folderDisplayName)
             } else {
-                "Wybrano folder kopii: ${updated.folderDisplayName}"
+                str(R.string.backup_folder_selected, updated.folderDisplayName)
             }
             LiquidToast.show(context, msg, Toast.LENGTH_LONG)
         }
@@ -216,9 +216,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                     put(targetPkg, updatedCust)
                 }
                 updateState(curState.copy(appCustomizations = newMap))
-                LiquidToast.show(context, "Ustawiono własną ikonę z galerii", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.custom_icon_from_gallery_set), Toast.LENGTH_SHORT)
             } else {
-                LiquidToast.show(context, "Nie udało się wczytać wybranego obrazu", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.could_not_load_the_selected_picture), Toast.LENGTH_SHORT)
             }
         }
     }
@@ -232,7 +232,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
             val done = WallpaperCopy.set(context, uri, screen.width(), screen.height())
             LiquidToast.show(
                 context,
-                if (done) "Ustawiono tapetę" else "Nie udało się ustawić tej tapety",
+                if (done) str(R.string.wallpaper_set) else str(R.string.could_not_set_this_wallpaper),
                 Toast.LENGTH_SHORT
             )
         }
@@ -249,11 +249,11 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                 updateState(cur.copy(settings = cur.settings.copy(photoWidgetFiles = merged)))
                 LiquidToast.show(
                     context,
-                    "Dodano ${savedNames.size} zdjęć do widżetu Ramka Zdjęć",
+                    strCount(R.plurals.photos_added, savedNames.size),
                     Toast.LENGTH_SHORT
                 )
             } else {
-                LiquidToast.show(context, "Nie udało się wczytać zdjęć", Toast.LENGTH_SHORT)
+                LiquidToast.show(context, str(R.string.could_not_load_the_photos), Toast.LENGTH_SHORT)
             }
         }
     }
@@ -267,7 +267,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         } else {
             pendingNativeWidget = null
             NativeWidgetHostManager.deleteWidgetId(context, req.appWidgetId)
-            LiquidToast.show(context, "Anulowano dodawanie widżetu", Toast.LENGTH_SHORT)
+            LiquidToast.show(context, str(R.string.adding_the_widget_was_cancelled), Toast.LENGTH_SHORT)
         }
     }
 

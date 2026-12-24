@@ -349,7 +349,7 @@ fun NativeAppWidgetCard(
                     .padding(14.dp)
             ) {
                 Text(
-                    text = "${fallbackLabel.ifBlank { "Widżet" }}\n(niedostępny — usuń w edycji)",
+                    text = str(R.string.unavailable_remove_it_in_edit_mode, fallbackLabel.ifBlank { str(R.string.widget) }),
                     color = LiquidColors.ink(alpha = 0.72f),
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -425,7 +425,7 @@ fun NativeAppWidgetCard(
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = fallbackLabel.ifBlank { "Widżet" },
+                        text = fallbackLabel.ifBlank { str(R.string.widget) },
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
@@ -470,7 +470,7 @@ fun InstalledAppWidgetsListPanel(
         LiquidSearchField(
             query = query,
             onQueryChange = { query = it },
-            placeholder = "Szukaj widżetu z aplikacji (${providers.size})...",
+            placeholder = str(R.string.search_app_widgets, providers.size),
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
         )
 
@@ -534,7 +534,7 @@ fun InstalledAppWidgetsListPanel(
                     .padding(24.dp)
             ) {
                 Text(
-                    text = "Brak pasujących widżetów z aplikacji.",
+                    text = str(R.string.no_matching_app_widgets),
                     color = LiquidColors.ink(alpha = 0.68f),
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center

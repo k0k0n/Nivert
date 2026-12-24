@@ -14,6 +14,20 @@ data class ReleaseChangelog(
  * Czysty Kotlin bez Androida — testowane w OtaReleaseParsingTest.
  */
 object OtaReleaseParsing {
+    /** Opis wydania ma najpierw polską listę zmian, a pod tym nagłówkiem angielską. */
+    private const val ENGLISH_HEADER = "## English"
+
+    /** Część opisu w języku aplikacji. Starsze wydania mają tylko polską i wtedy zostaje polska. */
+    fun notesFor(polish: Boolean, body: String): String {
+        val lines = body.lines()
+        val split = lines.indexOfFirst { it.trim() == ENGLISH_HEADER }
+        return when {
+            split < 0 -> body
+            polish -> lines.take(split).joinToString("\n")
+            else -> lines.drop(split + 1).joinToString("\n")
+        }
+    }
+
     fun parseChangelog(versionLabel: String, body: String): ReleaseChangelog {
         val added = mutableListOf<String>()
         val updated = mutableListOf<String>()

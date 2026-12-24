@@ -233,7 +233,7 @@ fun BackupPasswordDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = if (isExport) "Pełna kopia (.nivertbackup)" else "Odszyfruj kopię zapasową",
+                    text = if (isExport) str(R.string.full_backup_nivertbackup) else str(R.string.decrypt_backup),
                     color = LiquidColors.Ink,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
@@ -244,9 +244,9 @@ fun BackupPasswordDialog(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (isExport) {
-                    "Spakuje układ, Dock, profile, własne ikony i zdjęcia z Ramki. Wpisz hasło, aby zaszyfrować plik (AES-256), lub zostaw puste dla kopii bez hasła."
+                    str(R.string.packs_your_layout_dock_profiles_custom)
                 } else {
-                    "Ten plik .nivertbackup jest zaszyfrowany AES-256. Wpisz hasło użyte podczas eksportu."
+                    str(R.string.this_nivertbackup_file_is_encrypted_with)
                 },
                 color = LiquidColors.ink(alpha = 0.68f),
                 fontSize = 12.sp
@@ -265,7 +265,7 @@ fun BackupPasswordDialog(
                 Box(modifier = Modifier.weight(1f)) {
                     if (password.isEmpty()) {
                         Text(
-                            text = if (isExport) "Hasło AES-256 (opcjonalne)..." else "Wpisz hasło...",
+                            text = if (isExport) str(R.string.aes_256_password_optional) else str(R.string.enter_password),
                             color = LiquidColors.ink(alpha = 0.45f),
                             fontSize = 13.sp
                         )
@@ -320,9 +320,9 @@ fun BackupPasswordDialog(
             ) {
                 Text(
                     text = when {
-                        isExport && password.isBlank() -> "Zapisz bez hasła (.nivertbackup)"
-                        isExport -> "Zaszyfruj AES-256 i zapisz"
-                        else -> "Odszyfruj i przywróć"
+                        isExport && password.isBlank() -> str(R.string.save_without_password_nivertbackup)
+                        isExport -> str(R.string.encrypt_with_aes_256_and_save)
+                        else -> str(R.string.decrypt_and_restore)
                     },
                     color = LiquidColors.Ink,
                     fontSize = 14.sp,

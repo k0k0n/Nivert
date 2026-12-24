@@ -16,7 +16,7 @@ class LiquidLensTest {
         assertFalse("oszczędzanie baterii", glass.wantsLens(powerSaving = true, sdk = 34))
         assertFalse(glass.copy(liquidLensEnabled = false).wantsLens(powerSaving = false, sdk = 34))
         ThemeStyle.entries.filter { it != ThemeStyle.GLASS }.forEach {
-            assertFalse(it.label, glass.copy(themeStyle = it).wantsLens(powerSaving = false, sdk = 34))
+            assertFalse(it.name, glass.copy(themeStyle = it).wantsLens(powerSaving = false, sdk = 34))
         }
     }
 
