@@ -8,7 +8,7 @@ Nivert nie ma konta, reklam ani narzędzi śledzących. Autor nie prowadzi serwe
 | `api.open-meteo.com` | pogoda | współrzędne wybranego miasta albo przybliżona lokalizacja |
 | `geocoding-api.open-meteo.com` | szukanie miasta | wpisana nazwa |
 | `api.nbp.pl` | kursy walut | samo pytanie o tabelę kursów |
-| `github.com`, `api.github.com` | aktualizacje | samo pytanie o najnowsze wydanie i pobranie pliku |
+| `github.com`, `api.github.com` | aktualizacje, co ok. 15 minut także w tle | samo pytanie o najnowsze wydanie i pobranie pliku |
 
 Każdy z tych serwisów widzi też adres IP, jak przy zwykłym otwarciu strony.
 „Szukaj w Google” i mapy otwierają się w przeglądarce lub innej aplikacji dopiero po dotknięciu i przekazują jej wpisany tekst.

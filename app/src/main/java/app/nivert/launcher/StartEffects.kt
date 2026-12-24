@@ -167,6 +167,7 @@ internal fun StartStage.KeepDataFresh() {
         QuickControlsHub.init(context)
         BluetoothBatteryHub.refresh(context)
         SystemMonitorHub.refresh(context)
+        UpdateCheckJob.schedule(context)
         OtaHub.finishedUpdate(context)?.let {
             LiquidToast.show(context, "Nivert zaktualizowany do wersji $it", Toast.LENGTH_LONG)
         }

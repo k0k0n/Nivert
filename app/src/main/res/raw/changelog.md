@@ -1,5 +1,6 @@
 ### Dodano
 - Jedno okno aktualizacji: lista zmian, pobieranie z postępem i instalacja w tym samym miejscu
+- Nowe wersje są sprawdzane co 15 minut, także w tle, i przychodzą jako powiadomienie
 
 ### Zaktualizowano
 - Wyszukiwarka otwiera się i zamyka szybciej, a klawiatura jedzie razem z nią

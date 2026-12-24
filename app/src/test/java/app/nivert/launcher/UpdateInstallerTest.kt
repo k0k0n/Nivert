@@ -1,10 +1,11 @@
 package app.nivert.launcher
 
 import android.app.Application
+import android.app.job.JobScheduler
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 /** Instalacja aktualizacji od przycisku do odpowiedzi systemu. */
@@ -27,6 +29,8 @@ class UpdateInstallerTest {
     private val release = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 200_000L)
 
     @Before fun start() {
+        // Zapis w tle ścigał się z testem.
+        OtaHub.installThread = Dispatchers.Unconfined
         val apk = File(context.cacheDir, "ota").apply { mkdirs() }.resolve("Nivert-update.apk")
         apk.writeBytes(ByteArray(200_000) { 7 })
         shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
@@ -36,15 +40,7 @@ class UpdateInstallerTest {
     @After fun clean() {
         OtaHub.onInstallStopped("koniec testu")
         OtaHub.show(OtaUiState())
-    }
-
-    private fun waitFor(what: String, done: () -> Boolean) {
-        repeat(200) {
-            shadowOf(Looper.getMainLooper()).idle()
-            if (done()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("nie doczekał się: $what")
+        OtaHub.installThread = Dispatchers.IO
     }
 
     private fun answer(status: Int, question: Intent? = null) = UpdateInstallReceiver().onReceive(
@@ -54,8 +50,8 @@ class UpdateInstallerTest {
 
     private fun install() {
         OtaHub.installDownloadedApk(context)
-        waitFor("sesja") { installer.mySessions.size == 1 }
-        assertEquals(OtaStatus.INSTALLING, OtaHub.state.value.status)
+        assertEquals(ShadowLog.getLogsForTag("OtaHub").toString(), OtaStatus.INSTALLING, OtaHub.state.value.status)
+        assertEquals(1, installer.mySessions.size)
     }
 
     @Test fun sessionUpdatesNivertItself() {
@@ -89,7 +85,20 @@ class UpdateInstallerTest {
         assertEquals("bez zgody nic nie rusza", OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
         shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
         OtaHub.continueAfterPermission(context)
-        waitFor("sesja") { installer.mySessions.size == 1 }
+        assertEquals(1, installer.mySessions.size)
+    }
+
+    @Test fun checksEveryQuarterAndOnlyOnce() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        repeat(2) { UpdateCheckJob.schedule(context) }
+        assertEquals(15 * 60_000L, scheduler.allPendingJobs.single().intervalMillis)
+    }
+
+    @Test fun recentCheckEndsTheJobAtOnce() {
+        context.getSharedPreferences("nivert_ota_prefs", 0).edit().putLong("ota_last_check_ms", System.currentTimeMillis()).commit()
+        var done = 0
+        OtaHub.checkSilentlyIfDue(context) { done++ }
+        assertEquals(1, done)
     }
 
     @Test fun oldNotificationDoesNotAskAgainAfterUpdate() {

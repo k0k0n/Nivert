@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -98,7 +99,8 @@ object OtaHub {
     /** Publiczne repo z wydaniami. Odczyt bez konta, więc GitHub liczy zapytania na adres sieci (60 na godzinę). */
     private const val REPO = "k0k0n/nivert"
     const val PROJECT_PAGE = "https://github.com/$REPO"
-    private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+    /** Częściej się nie da: to najkrótszy odstęp zadań w tle, a GitHub liczy zapytania. */
+    const val CHECK_INTERVAL_MS = 15L * 60L * 1000L
     private const val NOTIF_CHANNEL_ID = "nivert_ota_updates_v2"
     private const val NOTIF_ID = 2301
     const val EXTRA_RUN_UPDATE = "extra_run_update"
@@ -114,6 +116,9 @@ object OtaHub {
     private var installWhenDownloaded = false
     private var waitsForPermission = false
     private var installJob: Job? = null
+
+    @VisibleForTesting
+    internal var installThread: CoroutineDispatcher = Dispatchers.IO
 
     private val _state = MutableStateFlow(OtaUiState())
     val state: StateFlow<OtaUiState> = _state.asStateFlow()
@@ -303,11 +308,11 @@ object OtaHub {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val titleText = "Aktualizacja gotowa"
+            val titleText = "Nowa wersja Nivert ${release.versionName}"
             val bodyText = if (readyToInstall) {
-                "Dotknij, aby zainstalować v${release.versionName}"
+                "Pobrana. Dotknij, aby zainstalować"
             } else {
-                "Dotknij, aby pobrać i zainstalować v${release.versionName}"
+                "Dotknij, aby pobrać i zainstalować"
             }
 
             val notif = NotificationCompat.Builder(context, NOTIF_CHANNEL_ID)
@@ -326,14 +331,16 @@ object OtaHub {
         }
     }
 
-    fun checkSilentlyIfDue(context: Context) {
+    fun checkSilentlyIfDue(context: Context, minAgeMs: Long = CHECK_INTERVAL_MS, onDone: () -> Unit = {}) {
         val appCtx = context.applicationContext
         refreshInstalledVersion(appCtx)
-        if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return
+        if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return onDone()
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
-        if (System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) return
+        // Zegar cofnięty ręcznie nie może wstrzymać sprawdzania.
+        if (System.currentTimeMillis() - lastCheck in 0 until minAgeMs) return onDone()
         startCheckForUpdate(appCtx, silent = true)
+        activeJob?.invokeOnCompletion { onDone() } ?: onDone()
     }
 
     fun startCheckForUpdate(context: Context, silent: Boolean = false) {
@@ -536,7 +543,7 @@ object OtaHub {
                 appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putLong(KEY_UPDATING_FROM, getInstalledVersion(appCtx).second)
                     .apply()
-                withContext(Dispatchers.IO) { UpdateInstaller.install(appCtx, apkFile) }
+                withContext(installThread) { UpdateInstaller.install(appCtx, apkFile) }
                 delay(INSTALL_ANSWER_MS)
                 onInstallStopped("System nie dokończył instalacji")
             } catch (e: CancellationException) {
