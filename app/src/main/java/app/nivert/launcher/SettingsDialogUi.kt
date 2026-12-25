@@ -1086,7 +1086,7 @@ private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDial
             label = str(R.string.refracted_wallpaper_in_glass),
             subtitle = str(R.string.full_glass_in_widgets_the_dock),
             checked = settings.wallpaperLensEnabled,
-            onCheckedChange = { actions.onUpdateSettings(settings.copy(wallpaperLensEnabled = it).let { new -> if (it) new.withGlassClarity(0f) else new }) }
+            onCheckedChange = { actions.onUpdateSettings(settings.withWallpaperInGlass(it)) }
         )
         if (settings.wallpaperLensEnabled) {
             SettingsNavRow(

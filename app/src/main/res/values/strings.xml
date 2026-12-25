@@ -984,6 +984,11 @@
     <string name="set_deadline">Set a deadline</string>
     <string name="delete_task">Delete task</string>
     <string name="in_an_hour">In an hour</string>
+    <string name="glass_tip_what">Choose a wallpaper photo and your widgets and dock turn into drops of water that magnify it and bend it at the edges.</string>
+    <string name="glass_tip_how">It replaces your current wallpaper and stays only on your phone. Later: Settings → Theme.</string>
+    <string name="not_now">Not now</string>
+    <string name="choose_photo">Choose a photo</string>
+    <string name="setting_wallpaper">Setting…</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d task</item>
         <item quantity="other">%1$d tasks</item>

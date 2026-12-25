@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
@@ -546,6 +547,35 @@ class LauncherScreenTest {
         pass(500)
         assertTrue("odhaczone w powiadomieniu", model.state.value.checklist.single().isDone)
         assertTrue(TaskReminders.done.value.isEmpty())
+    }
+
+    /** Podpowiedź o szkle: sama się pokazuje świeżej instalacji, a po zamknięciu nie wraca nawet po restarcie. */
+    @Test fun newUserIsToldAboutGlassWallpaperOnce() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        pass(3_000)
+        assertHidden("Wybierz zdjęcie") // Zapisany pulpit to nie nowa osoba.
+        GlassTip.load(context, isNew = true)
+        pass(3_500)
+        assertShown("Tapeta w szkle", "Wybierz zdjęcie", "Nie teraz")
+        tap("Nie teraz")
+        pass(3_500)
+        assertHidden("Wybierz zdjęcie")
+        GlassTip.load(context, isNew = false)
+        assertFalse("wróciła po zamknięciu", GlassTip.waits.value)
+
+        GlassTip.load(context, isNew = true)
+        pass(3_500)
+        assertShown("Wybierz zdjęcie")
+        // Wybrane zdjęcie staje się tapetą, włącza szkło i zamyka kartę.
+        val photo = java.io.File(context.cacheDir, "zdjecie.png")
+        photo.outputStream().use { Bitmap.createBitmap(300, 500, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        model.putWallpaperInGlass(Uri.fromFile(photo), 200, 400)
+        repeat(50) { if (model.isSettingWallpaper.value) { Thread.sleep(20); pass(100) } }
+        pass(1_000)
+        assertTrue("szkło włączone", model.state.value.settings.wallpaperLensEnabled)
+        assertEquals("szkło całkiem przezroczyste", 0f, model.state.value.settings.glassClarity, 0.001f)
+        assertHidden("Wybierz zdjęcie")
+        assertFalse(GlassTip.waits.value)
     }
 
     @Test fun homeMenusOpenTheirWindows() {

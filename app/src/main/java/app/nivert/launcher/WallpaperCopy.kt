@@ -68,12 +68,15 @@ internal object WallpaperCopy {
 
     fun idOf(name: String): Int? = name.removeSuffix(".jpg").toIntOrNull()
 
+    fun canSet(context: Context): Boolean =
+        WallpaperManager.getInstance(context).let { it.isWallpaperSupported && it.isSetWallpaperAllowed }
+
     /** Ustawia tapetę i kopię. Zwraca false, gdy telefon na to nie pozwolił albo zdjęcia nie da się odczytać. */
     suspend fun set(context: Context, uri: Uri, width: Int, height: Int): Boolean = withContext(Dispatchers.IO) {
         lock.withLock {
             try {
                 val manager = WallpaperManager.getInstance(context)
-                if (!manager.isWallpaperSupported || !manager.isSetWallpaperAllowed || width <= 0 || height <= 0) return@withLock false
+                if (!canSet(context) || width <= 0 || height <= 0) return@withLock false
                 val full = decode(context, uri, width, height)
                 val returned = manager.setBitmap(full, null, true, WallpaperManager.FLAG_SYSTEM)
                 val id = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned

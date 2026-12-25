@@ -63,6 +63,7 @@ fun StartScreen(
         DropEmptyPages()
         KeepDataFresh()
         RemindAboutTasks()
+        OfferGlassWallpaper()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)
         HandleBack()
@@ -116,6 +117,7 @@ fun StartScreen(
                 )
 
                 // Późniejsze okno leży wyżej.
+                GlassTipWindow()
                 LibraryCategoryWindow()
                 WidgetCardWindow()
                 SettingsWindow()

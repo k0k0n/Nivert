@@ -112,6 +112,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             } else {
                 val (loaded, hasPreMig, abStatus) = withContext(Dispatchers.IO) {
                     val res = TileStorage.loadStateSafe(appContext)
+                    GlassTip.load(appContext, isNew = res == LoadStateResult.Missing)
                     Triple(
                         res,
                         TileStorage.hasPreMigrationBackup(appContext),
@@ -184,6 +185,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             hasLoadedInitialState = true
             scheduleSave()
             _isLoading.value = false
+        }
+    }
+
+    private val _isSettingWallpaper = mutableStateOf(false)
+    val isSettingWallpaper: State<Boolean> get() = _isSettingWallpaper
+
+    /** Zdjęcie na tapetę i od razu pod szkło. Nowa tapeta potrafi odtworzyć cały ekran, więc praca nie może od niego zależeć. */
+    fun putWallpaperInGlass(uri: Uri, width: Int, height: Int) {
+        if (_isSettingWallpaper.value) return
+        _isSettingWallpaper.value = true
+        viewModelScope.launch {
+            val done = WallpaperCopy.set(appContext, uri, width, height)
+            _isSettingWallpaper.value = false
+            if (done && !_state.value.settings.wallpaperLensEnabled) updateSettings { it.withWallpaperInGlass(true) }
+            LiquidToast.show(appContext, str(if (done) R.string.wallpaper_set else R.string.could_not_set_this_wallpaper), Toast.LENGTH_SHORT)
         }
     }
 

@@ -232,15 +232,8 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@rememberLauncherForActivityResult
-        scope.launch {
-            val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-            val done = WallpaperCopy.set(context, uri, screen.width(), screen.height())
-            LiquidToast.show(
-                context,
-                if (done) str(R.string.wallpaper_set) else str(R.string.could_not_set_this_wallpaper),
-                Toast.LENGTH_SHORT
-            )
-        }
+        val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height())
     }
     val widgetPhotos = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()

@@ -48,6 +48,7 @@ internal sealed interface StartOverlay {
     data class EditItem(val itemId: String) : StartOverlay
     /** Karta wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
     data class Card(val kind: CardKind, val from: Rect?) : StartOverlay
+    data object GlassTip : StartOverlay
 }
 
 /**
@@ -75,6 +76,7 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     is StartOverlay.LibraryCategory -> 17
     is StartOverlay.Folder -> 18
     is StartOverlay.EditItem -> 19
+    StartOverlay.GlassTip -> 20
 }
 
 /**

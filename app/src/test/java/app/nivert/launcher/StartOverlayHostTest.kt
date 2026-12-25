@@ -28,7 +28,8 @@ class StartOverlayHostTest {
         StartOverlay.LibraryCategory(AppLibraryCategory("c", "Gry", emptyList())),
         StartOverlay.Folder("f1"),
         StartOverlay.EditItem("i1"),
-        StartOverlay.Card(CardKind.WEATHER, null)
+        StartOverlay.Card(CardKind.WEATHER, null),
+        StartOverlay.GlassTip
     ).onEach { coverAllKinds(it) }
 
     private fun coverAllKinds(o: StartOverlay): Unit = when (o) {
@@ -40,7 +41,7 @@ class StartOverlayHostTest {
         StartOverlay.Update,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
-        is StartOverlay.EditItem, is StartOverlay.Card -> Unit
+        is StartOverlay.EditItem, is StartOverlay.Card, StartOverlay.GlassTip -> Unit
     }
 
     @Test

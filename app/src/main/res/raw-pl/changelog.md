@@ -4,6 +4,7 @@
 - Kroki: wykres z ostatnich 7 dni, średnia, dystans i zmiana celu na miejscu
 - Zadania: termin i przypomnienie. W powiadomieniu od razu odhaczysz zadanie albo odłożysz je o godzinę
 - Pusta strona pulpitu znika sama, gdy zdejmiesz z niej ostatnią rzecz. Pierwsza strona zostaje zawsze
+- Pierwsze uruchomienie: podpowiedź z żywym pokazem „Tapety w szkle”. Wybierasz zdjęcie i efekt działa od razu
 ### Zaktualizowano
 - Zadania same układają się według terminu, a zrobione schodzą na koniec
 - Wysoki widżet zadań i wydarzeń pokazuje więcej pozycji zamiast pustego miejsca

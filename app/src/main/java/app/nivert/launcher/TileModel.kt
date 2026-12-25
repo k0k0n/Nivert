@@ -337,6 +337,11 @@ data class LauncherSettings(
             glassFrost = 0.06f + c * 0.36f
         )
     }
+
+    /** Zdjęcie widać najlepiej przez całkiem przezroczyste szkło. */
+    fun withWallpaperInGlass(on: Boolean): LauncherSettings =
+        copy(wallpaperLensEnabled = on).let { if (on) it.withGlassClarity(0f) else it }
+
     fun applyPreset(preset: AppearancePreset): LauncherSettings = copy(
         iconStyle = preset.iconStyle,
         tintHue = preset.tintHue,

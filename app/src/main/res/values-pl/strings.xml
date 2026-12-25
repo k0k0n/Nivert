@@ -983,6 +983,11 @@
     <string name="set_deadline">Ustaw termin</string>
     <string name="delete_task">Usuń zadanie</string>
     <string name="in_an_hour">Za godzinę</string>
+    <string name="glass_tip_what">Wybierz zdjęcie na tapetę, a widżety i dock staną się jak krople wody: powiększą to, co pod nimi, i wygną obraz na brzegach.</string>
+    <string name="glass_tip_how">Zastąpi ono obecną tapetę i zostanie tylko w telefonie. Później: Ustawienia → Motyw.</string>
+    <string name="not_now">Nie teraz</string>
+    <string name="choose_photo">Wybierz zdjęcie</string>
+    <string name="setting_wallpaper">Ustawiam…</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d zadanie</item>
         <item quantity="few">%1$d zadania</item>
