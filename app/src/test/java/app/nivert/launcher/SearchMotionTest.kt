@@ -63,6 +63,35 @@ class SearchMotionTest {
         assertEquals(0f, SearchMotion.keyboard(0f, 100f, 900f), 0f)
     }
 
+    /** Ile klawiatury zostało, gdy karta dojechała, i po ilu sekundach dojeżdża ona sama. */
+    private fun keyboardAfterCard(from: Float, height: Float = 0f, pulledDown: Float = 0f): Pair<Float, Float> {
+        var card = State(from, 0f)
+        var shown = SearchMotion.keyboard(from, pulledDown, height)
+        while (!SearchMotion.arrived(card, 0f)) {
+            card = SearchMotion.step(card, 0f, frame)
+            shown = SearchMotion.follow(shown, SearchMotion.keyboard(card.progress, pulledDown, height), frame)
+        }
+        val left = shown
+        var wait = 0f
+        while (!SearchMotion.keyboardArrived(shown, 0f)) {
+            shown = SearchMotion.follow(shown, 0f, frame)
+            wait += frame
+        }
+        return left to wait
+    }
+
+    @Test
+    fun letGoHalfwayTheKeyboardStillNeedsAMoment() {
+        // Z nagrania: schowana razem z końcem karty klawiatura wyskakiwała cała i chowała się drugi raz.
+        for (from in listOf(0.3f, 0.5f, 0.8f, 1f)) {
+            val (left, wait) = keyboardAfterCard(from)
+            assertTrue("z $from zostało $left, a miało być za kartą", !SearchMotion.keyboardArrived(left, 0f))
+            assertTrue("z $from karta czeka $wait s", wait in frame..0.1f)
+        }
+        // Zsunięta palcem do końca jest na dole przed kartą i nie ma na co czekać.
+        assertEquals(0f, keyboardAfterCard(1f, height = 900f, pulledDown = 900f).second, 0f)
+    }
+
     @Test
     fun pageFlingIsLimitedBothWays() {
         assertEquals(6300f, PageMotion.fling(15000f, 6300f), 0f)

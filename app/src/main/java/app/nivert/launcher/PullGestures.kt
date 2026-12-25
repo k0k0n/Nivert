@@ -38,6 +38,7 @@ import androidx.compose.ui.MotionDurationScale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sign
@@ -153,6 +154,13 @@ internal object SearchMotion {
     fun keyboard(card: Float, pulledDown: Float, height: Float): Float =
         if (height <= 0f) card else card * (1f - (pulledDown / height).coerceIn(0f, 1f))
 
+    /** Klawiatura goni kartę: gdzie będzie po [dt] sekundach. */
+    fun follow(shown: Float, card: Float, dt: Float): Float =
+        shown + (card - shown) * (1f - exp(-minOf(dt, MAX_STEP) / 0.025f))
+
+    /** Klawiatura dojechała na miejsce i można ją oddać systemowi. */
+    fun keyboardArrived(shown: Float, target: Float): Boolean = abs(target - shown) < 0.01f
+
     /** Chowana karta kończy przy ostatnim procencie: jest już za krawędzią, a dopóki trwa ruch, zbiera dotyk. */
     fun arrived(state: State, goal: Float): Boolean =
         if (goal <= 0f) state.progress < 0.012f && state.speed <= 0f
@@ -201,6 +209,9 @@ private const val TAG = "Nivert/Gesty"
 
 /** Tyle czekamy na oddanie klawiatury przy zamykaniu, zanim schowa ją system. */
 private const val HANDOVER_MS = 80L
+
+/** Najdłużej tyle karta czeka na klawiaturę, która dojeżdża za nią. Zwykle to kilka klatek. */
+private const val KEYBOARD_END_MS = 300L
 
 /** Duże okna wjeżdżają i zjeżdżają same ([SwipeDownToDismissContainer]); tu tylko czekamy, aż skończą. */
 internal val sheetEnter: EnterTransition = EnterTransition.None
@@ -290,7 +301,8 @@ internal class SearchPull(private val scope: CoroutineScope, private val view: V
         fading = true
     }
 
-    private val closing: Boolean get() = goal == 0f && progress > 0f
+    /** Także gdy karta już zjechała, a klawiatura jeszcze dojeżdża. */
+    private val closing: Boolean get() = goal == 0f && inTree
 
     fun settle(open: Boolean) {
         ending?.cancel()
@@ -312,6 +324,9 @@ internal class SearchPull(private val scope: CoroutineScope, private val view: V
         moveTo(if (open) 1f else 0f)
         ending = scope.launch {
             motion?.join()
+            // Klawiatura jest krok za kartą. Schowanie jej teraz przerwałoby ten ruch, a system zacząłby
+            // własny od pełnej wysokości: znikała, wyskakiwała cała i chowała się drugi raz.
+            if (following) withTimeoutOrNull(KEYBOARD_END_MS) { while (keyboard?.active == true) withFrameNanos { } }
             pulling = false
             if (!open) {
                 keptSpace = 0
@@ -513,10 +528,10 @@ private class KeyboardPull(
         var last = withFrameNanos { it }
         while (!ready.isFinished && !ready.isCancelled) {
             val now = withFrameNanos { it }
-            shown += (card() - shown) * (1f - exp(-minOf((now - last) / 1e9f, SearchMotion.MAX_STEP) / 0.025f))
+            shown = SearchMotion.follow(shown, card(), (now - last) / 1e9f)
             last = now
             if (!ready.isReady || ready.isFinished || ready.isCancelled) continue
-            if (released && abs(target - shown) < 0.01f) {
+            if (released && SearchMotion.keyboardArrived(shown, target)) {
                 ready.finish(target > 0.5f)
                 return
             }
