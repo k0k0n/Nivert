@@ -10,11 +10,15 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Tylko zdjęcia, bez filmów. */
+internal val ONLY_PHOTOS = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
 /** Okna systemu, które oddają wynik: zgody, wybór plików i podpinanie widżetów. */
 internal class StartLaunchers(
@@ -29,7 +33,7 @@ internal class StartLaunchers(
     val backupFolder: ActivityResultLauncher<Uri?>,
     val iconPhoto: ActivityResultLauncher<String>,
     val wallpaper: ActivityResultLauncher<String>,
-    val widgetPhotos: ActivityResultLauncher<String>,
+    val widgetPhotos: ActivityResultLauncher<PickVisualMediaRequest>,
     val photoFolder: ActivityResultLauncher<Uri?>,
     val bindWidget: ActivityResultLauncher<Intent>
 )
@@ -236,8 +240,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
         val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height())
     }
+    // Systemowy wybór zdjęć pokazuje też albumy z chmury, jeśli telefon ma ją podłączoną, a nie prosi o żadną zgodę.
     val widgetPhotos = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {

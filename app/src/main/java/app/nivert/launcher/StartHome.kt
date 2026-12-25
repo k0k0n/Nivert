@@ -845,7 +845,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             photoAutoRotate = settings.photoWidgetAutoRotate,
             photoSeconds = settings.photoWidgetSeconds,
             onPickPhotoWidgetImages = {
-                launchers.widgetPhotos.launch("image/*")
+                launchers.widgetPhotos.launch(ONLY_PHOTOS)
             },
             stepGoal = state.stepGoal,
             habits = state.habits,

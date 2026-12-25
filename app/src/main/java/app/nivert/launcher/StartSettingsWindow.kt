@@ -152,7 +152,7 @@ internal fun StartStage.SettingsWindow() {
                     LiquidToast.show(context, str(R.string.preset_removed), Toast.LENGTH_SHORT)
                 },
                 onPickPhotoWidgetImages = {
-                    launchers.widgetPhotos.launch("image/*")
+                    launchers.widgetPhotos.launch(ONLY_PHOTOS)
                 },
                 onPickGlassWallpaper = { launchers.wallpaper.launch("image/*") },
                 onPickPhotoFolder = { launchers.photoFolder.launch(PhotoFolder.CAMERA) },
