@@ -324,10 +324,14 @@ data class LauncherSettings(
     /** Szkło pokazuje i wygina kopię tapety wybranej w Nivert (Android 13+). Domyślnie wyłączone, bo najpierw trzeba wybrać zdjęcie. */
     val wallpaperLensEnabled: Boolean = false,
     val classicBlurEnabled: Boolean = true,
+    /** Przy oszczędzaniu baterii wyłącza szkło z tapetą i ozdobne ruchy. Domyślnie nie, bo nagła zmiana wyglądu to dla ludzi awaria. */
+    val lightOnBatterySaver: Boolean = false,
     /** Krycie kart, docka i folderów na pulpicie w motywach bez szkła. */
     val cardOpacity: Float = DEFAULT_CARD_OPACITY,
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
+    fun isLight(powerSaving: Boolean): Boolean = powerSaving && lightOnBatterySaver
+
     val glassClarity: Float
         get() = ((glassDarkness - 0.04f) / 0.52f).coerceIn(0f, 1f)
 

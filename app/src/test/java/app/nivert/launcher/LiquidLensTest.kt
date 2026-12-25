@@ -13,7 +13,10 @@ class LiquidLensTest {
     fun lensOnlyInItsThemeAndFromAndroid13() {
         assertTrue(glass.wantsLens(powerSaving = false, sdk = 33))
         assertFalse("starszy Android nie ma shaderów", glass.wantsLens(powerSaving = false, sdk = 32))
-        assertFalse("oszczędzanie baterii", glass.wantsLens(powerSaving = true, sdk = 34))
+        assertTrue("oszczędzanie baterii samo nie zmienia wyglądu", glass.wantsLens(powerSaving = true, sdk = 34))
+        val light = glass.copy(lightOnBatterySaver = true)
+        assertFalse("ale można tak ustawić", light.wantsLens(powerSaving = true, sdk = 34))
+        assertTrue(light.wantsLens(powerSaving = false, sdk = 34))
         assertFalse(glass.copy(liquidLensEnabled = false).wantsLens(powerSaving = false, sdk = 34))
         ThemeStyle.entries.filter { it != ThemeStyle.GLASS }.forEach {
             assertFalse(it.name, glass.copy(themeStyle = it).wantsLens(powerSaving = false, sdk = 34))

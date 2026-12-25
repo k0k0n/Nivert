@@ -84,7 +84,10 @@ internal fun rememberEqualizerClock(): State<Float> {
     return clock
 }
 
-/** Systemowe oszczędzanie baterii: wtedy znikają ruchy, które są tylko ozdobą. */
+/** Lżejszy wygląd przy oszczędzaniu baterii ([LauncherSettings.lightOnBatterySaver]): znikają ruchy, które są tylko ozdobą. */
+internal val LocalLightLook = staticCompositionLocalOf { false }
+
+/** Systemowe oszczędzanie baterii. */
 @Composable
 internal fun rememberPowerSaveMode(): State<Boolean> {
     val context = LocalContext.current.applicationContext

@@ -75,10 +75,11 @@ fun StartScreen(
             LocalOverlayMotion provides overlayMotion,
             LocalMarqueeRound provides rememberMarqueeRound(returnFromAppTrigger),
             LocalLiquidLens provides scenery.lens,
+            LocalLightLook provides scenery.isLight,
             LocalWallpaperRims provides scenery.rims.takeIf { scenery.rimPen != null },
             LocalWindowPanes provides scenery.panes.takeIf { scenery.lens },
             LocalMarqueeActive provides (
-                settings.marqueeTextEnabled && !scenery.powerSaving && !isEditMode && !isTodayEditMode && !anyOverlayOpen
+                settings.marqueeTextEnabled && !scenery.isLight && !isEditMode && !isTodayEditMode && !anyOverlayOpen
             )
         ) {
             Box(

@@ -82,6 +82,7 @@ class LauncherStateCodecTest {
             liquidIslandEnabled = false,
             liquidIslandMessages = false,
             marqueeTextEnabled = false,
+            lightOnBatterySaver = true,
             wallpaperLensEnabled = true,
             themeStyle = ThemeStyle.PALETTE,
             themeIconsEnabled = false,
@@ -181,9 +182,10 @@ class LauncherStateCodecTest {
         assertEquals(GestureAction.SEARCH, s.swipeDownAction)
         assertEquals(listOf(false, false, false, false), listOf(s.classicBlurEnabled, s.searchAutoLaunch, s.paletteFromWallpaper, s.themeIconsEnabled))
         assertEquals(22f, s.paletteCardRadius, 0f)
+        assertFalse("stara kopia nie zna tego przełącznika", s.lightOnBatterySaver)
         // Reszta jest taka sama jak w nowym zapisie tego samego stanu.
         val now = sampleRichState().let {
-            it.copy(settings = it.settings.copy(themeStyle = ThemeStyle.CLASSIC, swipeUpAction = GestureAction.NONE))
+            it.copy(settings = it.settings.copy(themeStyle = ThemeStyle.CLASSIC, swipeUpAction = GestureAction.NONE, lightOnBatterySaver = false))
         }
         val again = LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(now, includeNativeWidgetIds = false, includeCustomFiles = false))
         assertEquals(again, restored)

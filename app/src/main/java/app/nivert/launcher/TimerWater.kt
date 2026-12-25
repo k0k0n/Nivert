@@ -47,7 +47,7 @@ internal fun Modifier.timerInWater(corner: Dp, active: Boolean): Modifier {
     var level by remember { mutableFloatStateOf(TimerHub.level()) }
     val owner = LocalLifecycleOwner.current
     val seen = LocalPageSeen.current
-    val saving by rememberPowerSaveMode()
+    val saving = LocalLightLook.current
     // Przy odliczaniu stan zmienia się co sekundę, a poziom i tak czyta czas sam.
     val still = if (timer.isRunning) null else timer
     LaunchedEffect(still, active, saving, owner, seen) {

@@ -347,7 +347,7 @@
     <string name="diagnostics">Diagnostics</string>
     <string name="ota_github_version_update_download_install">ota github version update download install what\'s new changes report bug source code licence license privacy</string>
     <string name="theme_fluid_glass_lens_refracted_wallpaper">theme fluid glass lens refracted wallpaper in glass photo palette classic colors colours matte blur opacity light dark card transparency dock follow system mode wallpaper colors rounded corners style whole launcher</string>
-    <string name="preset_glass_clarity_transparency_prism_refr">preset glass clarity transparency prism refraction wallpaper adaptation navigation bar full screen animation motion scrolling long text marquee</string>
+    <string name="preset_glass_clarity_transparency_prism_refr">preset glass clarity transparency prism refraction wallpaper adaptation navigation bar full screen animation motion scrolling long text marquee battery saver</string>
     <string name="icons_icon_pack_style_color_colour">icons icon pack style color colour dark tinted shape size 3d effect gyroscope bevel hue</string>
     <string name="grid_columns_layout_labels_captions">grid columns layout labels captions</string>
     <string name="pages_home_screen_remove_clear_sort">pages home screen remove clear sort alphabetically folders gaps tidy</string>
@@ -411,7 +411,9 @@
     <string name="wallpaper_in_glass">Wallpaper in glass</string>
     <string name="nivert_sets_the_chosen_photo_as">Nivert sets the chosen photo as your home screen wallpaper and keeps a copy only on your phone. The photo is cropped to the centre. With “Follow system”, a darker photo gives white labels during the day too. If you change the wallpaper outside Nivert, the glass goes back to its usual look.</string>
     <string name="refracted_wallpaper_in_glass">Refracted wallpaper in glass</string>
-    <string name="glass_off_battery_saver">Battery saver is on, so the glass is off. It comes back when you turn battery saver off</string>
+    <string name="glass_off_battery_saver">Battery saver is on and “Lighter on battery saver” in Appearance turns the glass off</string>
+    <string name="lighter_on_battery_saver">Lighter on battery saver</string>
+    <string name="lighter_on_battery_saver_what">Turns off wallpaper glass, the 3D effect and moving water while battery saver is on</string>
     <string name="full_glass_in_widgets_the_dock">Full glass in widgets, the dock, windows and “Glass” icons: the wallpaper is magnified in the middle and bent at the edge</string>
     <string name="wallpaper_photo">Wallpaper photo</string>
     <string name="change">Change</string>

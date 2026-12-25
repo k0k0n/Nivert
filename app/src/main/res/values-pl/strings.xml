@@ -346,7 +346,7 @@
     <string name="diagnostics">Diagnostyka</string>
     <string name="ota_github_version_update_download_install">ota github wersja aktualizacja pobierz zainstaluj co nowego zmiany zgłoś błąd kod źródłowy licencja prywatność</string>
     <string name="theme_fluid_glass_lens_refracted_wallpaper">motyw płynne szkło soczewka załamana tapeta w szkle zdjęcie kropla paleta klasyczny barwy mat rozmycie krycie jasny ciemny przezroczystość kart docka jak system systemowy tryb kolory z tapety zaokrąglenie styl całego launchera</string>
-    <string name="preset_glass_clarity_transparency_prism_refr">preset szkło wyrazistość przezroczystość pryzmat refrakcja tapeta adaptacja pasek nawigacji pełny ekran animacja ruch przewijanie długi tekst</string>
+    <string name="preset_glass_clarity_transparency_prism_refr">preset szkło wyrazistość przezroczystość pryzmat refrakcja tapeta adaptacja pasek nawigacji pełny ekran animacja ruch przewijanie długi tekst oszczędzanie baterii</string>
     <string name="icons_icon_pack_style_color_colour">ikony paczka icon pack styl kolor ciemny barwione kształt rozmiar efekt 3d żyroskop wypukłość odcień</string>
     <string name="grid_columns_layout_labels_captions">siatka kolumny układ etykiety podpisy</string>
     <string name="pages_home_screen_remove_clear_sort">strony pulpit usuń wyczyść sortuj alfabetycznie foldery luki porządek</string>
@@ -410,7 +410,9 @@
     <string name="wallpaper_in_glass">Tapeta w szkle</string>
     <string name="nivert_sets_the_chosen_photo_as">Nivert ustawi wybrane zdjęcie jako tapetę pulpitu, a jego kopię zostawi tylko w telefonie. Zdjęcie jest przycinane do środka. Przy wyglądzie „Jak system” ciemniejsze zdjęcie daje białe napisy także w dzień. Gdy zmienisz tapetę poza Nivert, szkło wróci do zwykłego wyglądu.</string>
     <string name="refracted_wallpaper_in_glass">Tapeta załamana w szkle</string>
-    <string name="glass_off_battery_saver">Włączone jest oszczędzanie baterii, więc szkło jest wyłączone. Wróci, gdy je wyłączysz</string>
+    <string name="glass_off_battery_saver">Trwa oszczędzanie baterii, a „Lżejszy przy oszczędzaniu baterii” w Wyglądzie wyłącza wtedy szkło</string>
+    <string name="lighter_on_battery_saver">Lżejszy przy oszczędzaniu baterii</string>
+    <string name="lighter_on_battery_saver_what">Wyłącza wtedy szkło z tapetą, efekt 3D i ruch wody</string>
     <string name="full_glass_in_widgets_the_dock">Pełne szkło w widżetach, docku, oknach i ikonach „Szkło”: tapeta powiększona w środku i wygięta na brzegu</string>
     <string name="wallpaper_photo">Zdjęcie tapety</string>
     <string name="change">Zmień</string>

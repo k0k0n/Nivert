@@ -142,7 +142,7 @@ private const val FRAME_NS = 15_000_000L
 private fun rememberWaterMotion(place: () -> Float, flow: Float, held: Boolean, active: Boolean): WaterMotion {
     val motion = remember { WaterMotion() }
     val owner = LocalLifecycleOwner.current
-    val saving by rememberPowerSaveMode()
+    val saving = LocalLightLook.current
     val latest by rememberUpdatedState(place)
     val seen = LocalPageSeen.current
     LaunchedEffect(flow, held, active, saving, owner, seen) {

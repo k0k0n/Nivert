@@ -60,7 +60,7 @@ internal fun rememberMusicPlace(media: MediaPlaybackData, active: Boolean): Musi
     val place = remember { MusicPlace() }
     val owner = LocalLifecycleOwner.current
     val seen = LocalPageSeen.current
-    val saving by rememberPowerSaveMode()
+    val saving = LocalLightLook.current
     fun now(): Float {
         if (media.durationMs <= 0L) return 0f
         val passed = if (media.isPlaying) ((SystemClock.elapsedRealtime() - media.positionUpdateElapsedMs) * media.speed).toLong().coerceAtLeast(0L) else 0L

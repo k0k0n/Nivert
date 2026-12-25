@@ -59,7 +59,7 @@ internal val PAGE_HEADER = 6.dp + PAGE_PILL + 14.dp
 internal fun lensSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 internal fun LauncherSettings.wantsLens(powerSaving: Boolean, sdk: Int = Build.VERSION.SDK_INT): Boolean =
-    themeStyle == ThemeStyle.GLASS && liquidLensEnabled && !powerSaving && sdk >= Build.VERSION_CODES.TIRAMISU
+    themeStyle == ThemeStyle.GLASS && liquidLensEnabled && !isLight(powerSaving) && sdk >= Build.VERSION_CODES.TIRAMISU
 
 /**
  * Sprawdzane raz, zanim lista schowa się pod paskiem: gdy telefon odrzuci shader, cały układ zostaje przy

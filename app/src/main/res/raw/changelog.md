@@ -1,10 +1,5 @@
 ### Added
-- Photo frame: point to a folder on your phone, such as Camera, and Nivert shows random photos from it. New ones join on their own. It sees only that folder, not your whole gallery
-- Remove single photos: tap one in Settings → Photos
+- Settings → Appearance → “Lighter on battery saver”: if you would rather save power, Nivert turns off wallpaper glass, the 3D effect and moving water while it is on
 
 ### Updated
-- App suggestions are gone from the Today page. You still have them in the library
-
-### Fixed
-- No more 12 photo limit in the album. Add as many as you like; new ones no longer push out the oldest
-- Portrait photos from the camera are no longer turned sideways
+- Glass, the 3D effect and water now keep working on battery saver. They used to disappear without a word

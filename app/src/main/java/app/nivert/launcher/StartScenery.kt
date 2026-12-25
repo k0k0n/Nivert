@@ -37,7 +37,8 @@ internal val WallpaperGlassPalette.blursBehindWindows: Boolean get() = tonal == 
 internal class StartScenery(
     val palette: WallpaperGlassPalette,
     val photoTone: PhotoTone?,
-    val powerSaving: Boolean,
+    /** Trwa oszczędzanie baterii, a użytkownik chce wtedy lżejszego wyglądu. */
+    val isLight: Boolean,
     /** Działa soczewka szkła, a nie sama przezroczystość. */
     val lens: Boolean,
     val tilt: State<TiltState>,
@@ -58,8 +59,9 @@ internal class StartScenery(
 @Composable
 internal fun StartStage.rememberStartScenery(): StartScenery {
     val powerSaving by rememberPowerSaveMode()
+    val isLight = settings.isLight(powerSaving)
     val tiltState = rememberDepthTiltState(
-        enabled = settings.depth3DMode != Depth3DMode.OFF && !powerSaving && !isEditMode && !isTodayEditMode && !anyOverlayOpen,
+        enabled = settings.depth3DMode != Depth3DMode.OFF && !isLight && !isEditMode && !isTodayEditMode && !anyOverlayOpen,
         // Przy rozwiniętej wyspie efekt 3D stoi: pulpit jest rozmyty, a każdy ruch telefonu liczyłby go od nowa.
         isPausedProvider = { pagerState.isScrollInProgress || islandExpanded.value }
     )
@@ -175,7 +177,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     return StartScenery(
         palette = glassPalette,
         photoTone = photoTone,
-        powerSaving = powerSaving,
+        isLight = isLight,
         lens = homeLens,
         tilt = tiltState,
         rims = wallpaperRims,
