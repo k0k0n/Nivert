@@ -51,27 +51,27 @@ internal object Waves {
     fun height(x: Float, time: Float, far: Float): Float {
         var at = x
         var a = 1f
-        var k = 0.046f
-        var w = 1.35f
+        var k = 0.030f
+        var w = 1.15f
         var way = 1f
         var sum = 0f
         var all = 0f
         for (i in 0 until 4) {
-            val turn = at * k * way + time * w + far * (1.3f + 0.9f * i) + 2.1f * i
+            val turn = at * k * way + time * w + far * (1.1f + 0.8f * i) + 2.1f * i
             val e = exp(sin(turn) - 1f)
             sum += a * e
             all += a
             at -= e * cos(turn) * way * a * 4f
-            a *= 0.42f
-            k *= 1.75f
-            w *= 1.32f
+            a *= 0.36f
+            k *= 1.9f
+            w *= 1.35f
             way = -way
         }
         return sum / all - 0.466f
     }
 
     /** Wysokość fal w dp: [swell] od spokojnej wody (0) do grającej muzyki (1). */
-    fun tall(swell: Float): Float = 3f + 40f * swell
+    fun tall(swell: Float): Float = 2.5f + 36f * swell
 
     /** Poziom wody od góry karty. Przy zerze na dnie coś jeszcze zostaje, chyba że szklanka ma się opróżnić ([dry]). */
     fun level(fraction: Float, cardHeight: Float, dry: Boolean = false): Float {
@@ -208,21 +208,21 @@ private fun rememberWaterPen(photo: Bitmap?): WaterPen? {
 private fun DrawScope.flatWater(path: Path, level: Float, motion: WaterMotion, color: Color, body: Float) {
     val tall = Waves.tall(motion.swell)
     val wide = size.width / density
-    fun wave(far: Float, up: Float) {
+    fun wave(far: Float, up: Float, high: Float) {
         path.reset()
         path.moveTo(0f, size.height)
         var x = 0f
         while (true) {
-            path.lineTo(x * density, (level - up - tall * Waves.height(x, motion.time, far)) * density)
+            path.lineTo(x * density, (level - up - high * Waves.height(x * (1f - 0.08f * far) + 9f * far, motion.time, far)) * density)
             if (x >= wide) break
             x = (x + 3f).coerceAtMost(wide)
         }
         path.lineTo(size.width, size.height)
         path.close()
     }
-    wave(1f, 7f)
+    wave(1f, 7f + 0.10f * tall, tall * 0.62f)
     drawPath(path, color.copy(alpha = body * 0.55f))
-    wave(0f, 0f)
+    wave(0f, 0f, tall)
     drawPath(path, Brush.verticalGradient(listOf(color.copy(alpha = body * 0.75f), color.copy(alpha = body)), startY = level * density, endY = size.height))
 }
 
@@ -312,26 +312,37 @@ uniform float light;
 float2 waves(float x, float t, float far) {
     float at = x;
     float a = 1.0;
-    float k = 0.046;
-    float w = 1.35;
+    float k = 0.030;
+    float w = 1.15;
     float way = 1.0;
     float h = 0.0;
     float s = 0.0;
     float all = 0.0;
     for (int i = 0; i < 4; i++) {
-        float turn = at * k * way + t * w + far * (1.3 + 0.9 * float(i)) + 2.1 * float(i);
+        float turn = at * k * way + t * w + far * (1.1 + 0.8 * float(i)) + 2.1 * float(i);
         float e = exp(sin(turn) - 1.0);
         float slope = e * cos(turn) * way;
         h += a * e;
         s += a * k * slope;
         all += a;
         at -= slope * a * 4.0;
-        a *= 0.42;
-        k *= 1.75;
-        w *= 1.32;
+        a *= 0.36;
+        k *= 1.9;
+        w *= 1.35;
         way = -way;
     }
     return float2(h / all - 0.466, s / all);
+}
+
+// Miękkie plamy bez krawędzi i bez powtórzeń, od 0 do 1.
+float soft(float2 u) {
+    float v = sin(u.x + 1.3 * sin(u.y * 0.7)) + sin(u.y * 1.3 + 1.1 * sin(u.x * 0.8 + 2.0)) + sin((u.x + u.y) * 0.73 + 1.7);
+    return 0.5 + v / 6.0;
+}
+
+float3 paper(float2 look) {
+    float2 c = card.xy + origin;
+    return float3(photo.eval((c + (look - c) * magnify - mid.xy) * zoom + mid.zw).rgb);
 }
 
 half4 main(float2 p) {
@@ -339,49 +350,71 @@ half4 main(float2 p) {
     if (d >= 0.0) return half4(0.0);
     float2 q = p / dp;
     float wide = 2.0 * card.z / dp;
+    float side = min(q.x, wide - q.x);
     // Woda lekko wspina się po szkle.
-    float climb = 2.2 * (exp(-q.x / 3.5) + exp(-(wide - q.x) / 3.5));
-    float front = level - tall * waves(q.x, time, 0.0).x - climb;
-    float back = level - 8.0 - 0.80 * tall * waves(q.x, time, 1.0).x - climb;
+    float climb = 2.4 * exp(-side / 4.0);
+    float2 near = waves(q.x, time, 0.0);
+    float front = level - tall * near.x - climb;
+    // Im wyższe fale, tym bardziej widać taflę z góry.
+    float back = level - 7.0 - 0.10 * tall - 0.62 * tall * waves(q.x * 0.92 + 9.0, time, 1.0).x - climb;
     float top = min(front, back);
     if (q.y < top - 1.0) return half4(0.0);
+    float calm = clamp(tall / 16.0, 0.0, 1.0);
     float3 bright = mix(tint, float3(1.0), 0.55);
-    float4 ink;
-    if (q.y < front) {
-        // Tafla widziana trochę z góry: od dalszego brzegu szklanki do bliższego.
-        float far = clamp((front - q.y) / max(front - back, 0.5), 0.0, 1.0);
-        float s = waves(q.x * (1.0 + 0.10 * far), time, far).y * tall;
-        float shine = smoothstep(-0.15, 0.75, s);
-        float line = exp(-(q.y - top) * (q.y - top) / 0.7);
-        float a = 0.40 + 0.30 * shine + 0.35 * line;
-        ink = float4(mix(mix(tint, bright, 0.35 + 0.65 * shine), float3(1.0), 0.55 * max(line, shine * shine)), 1.0) * min(a, 0.95);
-    } else {
-        float deep = q.y - front;
-        float down = smoothstep(0.0, 170.0, deep);
-        // Tapeta pod wodą faluje razem z nią, najmocniej tuż pod taflą.
-        float2 bend = float2(waves(q.x + deep * 0.45, time * 0.8, 2.0).y, waves(q.x * 0.6 - deep * 0.9, time * 0.7, 3.3).y) * (6.0 + 0.5 * tall) * 1.7;
-        bend.y += 7.0 * exp(-deep / 5.0);
-        float2 look = p + origin + bend * dp;
-        float2 c = card.xy + origin;
-        float3 through = float3(photo.eval((c + (look - c) * magnify - mid.xy) * zoom + mid.zw).rgb);
-        // Siatka światła, jaką słońce rzuca przez fale.
-        float2 u = float2(q.x, deep * 1.25) / 17.0;
-        u += 0.55 * float2(sin(u.y * 1.7 + time * 0.55), sin(u.x * 1.4 - time * 0.45));
-        u += 0.35 * float2(sin(u.y * 2.9 - time * 0.40), sin(u.x * 3.1 + time * 0.50));
-        float net = 1.0 - min(abs(sin(u.x)), abs(sin(u.y * 0.9 + 0.6 * u.x)));
-        net = pow(net, 7.0) * exp(-deep / 95.0) * smoothstep(1.0, 9.0, deep) * (0.35 + 0.65 * clamp(tall / 25.0, 0.0, 1.0));
-        float line = exp(-deep * deep / 1.4);
-        float under = 0.20 * exp(-(deep - 2.0) * (deep - 2.0) / 7.0) * (1.0 - line);
-        float thick = mix(0.40, 0.62, down);
-        // Woda zabiera ze światła wszystko poza swoim kolorem, więc tapeta pod nią zostaje wyraźna.
-        float3 soaked = through * mix(float3(0.55) + 0.55 * tint, float3(0.45) + 0.55 * tint, light);
-        float3 wet = mix(soaked, tint, thick);
-        wet += (bright - wet) * (0.42 * net);
-        wet *= 1.10 - 0.30 * down;
-        wet = mix(wet * (1.0 - under), mix(bright, float3(1.0), 0.6), 0.85 * line);
-        float a = max(thick, 0.85 * line);
-        ink = mix(float4(mix(tint, bright, max(0.45 * net, line)) * a, a), float4(clamp(wet, float3(0.0), float3(1.0)), 1.0), seen);
+    float body = clamp((q.y - front) * dp + 0.5, 0.0, 1.0);
+    float4 above = float4(0.0);
+    float4 below = float4(0.0);
+    if (body < 1.0) {
+        // Tafla: im dalej od oka, tym bardziej odbija to, co nad nią, a bliżej widać przez nią kolor wody.
+        float far = clamp((front - q.y) / max(front - back, 1.0), 0.0, 1.0);
+        float2 r = float2(q.x, far * 26.0);
+        float dent = (soft(float2(r.x * 0.13 + time * 0.7, r.y * 0.50 - time * 0.5)) + 0.6 * soft(float2(r.x * 0.31 - time * 0.9, r.y * 0.9 + time * 0.6)) - 0.8) * calm;
+        float s = mix(near.y, waves(q.x * 0.92 + 9.0, time, 1.0).y, far) * tall + dent * 0.75;
+        float3 mirror = paper(p + origin - float2(s * 9.0, 1.4 * (q.y - top) + 18.0) * dp);
+        mirror = mix(mirror, float3(1.0), 0.22 + 0.10 * light);
+        float glare = 0.28 + 0.52 * far * far;
+        float3 deepTint = tint * mix(0.80, 1.0, light);
+        float3 c = mix(mix(deepTint, bright, 0.22), mix(bright, mirror, seen), glare);
+        // Słońce stoi z lewej u góry, więc łapią je tylko zbocza pochylone w jego stronę.
+        float sun = smoothstep(0.05, 0.80, s);
+        c = mix(c, float3(1.0), 0.80 * sun * sun);
+        c *= 1.0 - 0.22 * exp(-(front - q.y) / 1.6);
+        float a = mix(0.80, 0.55, far) + 0.2 * sun;
+        above = float4(clamp(c, float3(0.0), float3(1.0)), 1.0) * min(a, 0.96) * smoothstep(0.0, 1.4, q.y - top + 0.35);
     }
-    return half4(ink) * half(clamp((q.y - top) * dp + 0.5, 0.0, 1.0) * clamp(-d, 0.0, 1.0));
+    if (body > 0.0) {
+        float deep = max(q.y - front, 0.0);
+        float down = 1.0 - exp(-deep / 90.0);
+        // Tapeta pod wodą kołysze się szeroko i spokojnie. Tuż pod taflą wygina ją sama fala.
+        float2 bend = float2(
+            soft(float2(q.x * 0.050 + time * 0.35, deep * 0.060 - time * 0.42)) - 0.5,
+            soft(float2(q.x * 0.043 - time * 0.30 + 4.0, deep * 0.055 + time * 0.36)) - 0.5) * (7.0 + 0.55 * tall);
+        bend.x -= near.y * tall * 16.0 * exp(-deep / 20.0);
+        bend.y += 9.0 * exp(-deep / 7.0);
+        float3 through = paper(p + origin + bend * dp);
+        // Światło wchodzi przez fale i rozchodzi się w głąb szerokimi, miękkimi smugami.
+        float lean = q.x - deep * 0.42;
+        float beam = soft(float2(lean * 0.055 + time * 0.22, time * 0.31 + deep * 0.006)) * soft(float2(lean * 0.115 - time * 0.27, 3.0 + time * 0.2));
+        beam = smoothstep(0.08, 0.78, beam) * exp(-deep / 58.0) * smoothstep(0.0, 16.0, deep);
+        // Grzbiet fali skupia światło pod sobą, a dolina je rozprasza.
+        float focus = clamp(0.5 + 1.5 * waves(q.x - deep * 0.30, time, 0.0).x, 0.0, 1.0) * exp(-deep / 34.0);
+        float glow = exp(-deep / 30.0);
+        float thick = mix(0.34, 0.66, down);
+        // Woda zabiera ze światła wszystko poza swoim kolorem, więc tapeta pod nią zostaje wyraźna.
+        float3 soaked = through * mix(float3(0.52) + 0.58 * tint, float3(0.45) + 0.55 * tint, light);
+        float3 wet = mix(soaked, tint, thick);
+        wet *= mix(1.12, mix(0.52, 0.80, light), down);
+        float shine = 0.17 * glow + 0.30 * focus * (0.3 + 0.7 * calm) + 0.24 * beam * (0.4 + 0.6 * calm);
+        wet += (bright - wet) * shine;
+        // Przy ściankach szklanki warstwa wody jest grubsza.
+        wet *= 1.0 - 0.14 * exp(-side / 9.0);
+        // Pod samą taflą wąski cień, a na niej odblask, ale tylko na zboczach zwróconych do słońca.
+        wet *= 1.0 - 0.20 * exp(-(deep - 3.2) * (deep - 3.2) / 6.0);
+        float glint = smoothstep(-0.10, 0.50, near.y * tall) * exp(-deep * deep / 1.7);
+        wet = mix(wet, mix(bright, float3(1.0), 0.7), 0.14 * exp(-deep / 1.3) + 0.70 * glint);
+        float a = max(thick, 0.8 * glint);
+        below = mix(float4(mix(tint * mix(1.0, 0.8, down), bright, max(shine, glint)) * a, a), float4(clamp(wet, float3(0.0), float3(1.0)), 1.0), seen);
+    }
+    return half4(mix(above, below, body)) * half(clamp((q.y - top) * dp + 0.5, 0.0, 1.0) * clamp(-d, 0.0, 1.0));
 }
 """
