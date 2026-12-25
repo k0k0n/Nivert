@@ -1,5 +1,2 @@
-### Dodano
-- Ustawienia → Wygląd → „Lżejszy przy oszczędzaniu baterii”: jeśli wolisz oszczędzać, Nivert wyłączy wtedy szkło z tapetą, efekt 3D i ruch wody
-
 ### Zaktualizowano
-- Szkło, efekt 3D i woda działają teraz także przy oszczędzaniu baterii. Wcześniej znikały bez słowa wyjaśnienia
+- Ramka zdjęć: „Mój album” otwiera systemowy wybór zdjęć zamiast plików. Znajdziesz w nim też albumy z chmury, jeśli telefon ma ją podłączoną. Wybrane zdjęcia zapisują się w telefonie, więc ramka działa bez internetu
