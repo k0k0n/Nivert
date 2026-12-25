@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -396,6 +397,20 @@ data class CalendarEventItem(
     val endMs: Long = startMs
 )
 
+/** Wydarzenie z kalendarza telefonu, razem z dniami, na których leży. */
+internal data class CalendarEntry(
+    val eventId: Long,
+    val title: String,
+    val place: String,
+    val startMs: Long,
+    val endMs: Long,
+    val isAllDay: Boolean,
+    /** Kolor z aplikacji kalendarza. */
+    val color: Int,
+    val firstDay: LocalDate,
+    val lastDay: LocalDate
+)
+
 internal object CalendarDays {
     /**
      * Dni wydarzenia: pierwszy i ostatni. Całodniowe są zapisane w czasie UTC, więc liczone czasem telefonu
@@ -406,6 +421,31 @@ internal object CalendarDays {
         val first = Instant.ofEpochMilli(beginMs).atZone(used).toLocalDate()
         val last = Instant.ofEpochMilli(maxOf(beginMs, endMs - 1L)).atZone(used).toLocalDate()
         return first to last
+    }
+
+    /** Wydarzenia kolejnych dni od [first] do [last]. Kilkudniowe jest w każdym ze swoich dni, a całodniowe są na początku. */
+    fun byDay(entries: List<CalendarEntry>, first: LocalDate, last: LocalDate): Map<LocalDate, List<CalendarEntry>> {
+        val days = mutableMapOf<LocalDate, MutableList<CalendarEntry>>()
+        for (e in entries) {
+            var day = maxOf(e.firstDay, first)
+            while (day <= minOf(e.lastDay, last)) {
+                days.getOrPut(day) { mutableListOf() }.add(e)
+                day = day.plusDays(1)
+            }
+        }
+        return days.mapValues { (_, list) -> list.sortedWith(compareByDescending<CalendarEntry> { it.isAllDay }.thenBy { it.startMs }) }
+    }
+
+    /** Godziny wydarzenia widziane z danego dnia, bo może zaczynać się dzień wcześniej albo trwać dłużej. */
+    fun hours(e: CalendarEntry, day: LocalDate, zone: ZoneId): String {
+        fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime().let { clockText(it.hour * 60 + it.minute) }
+        return when {
+            e.isAllDay || e.firstDay < day && e.lastDay > day -> str(R.string.all_day)
+            e.firstDay < day -> str(R.string.until_time, at(e.endMs))
+            e.lastDay > day -> str(R.string.from_time, at(e.startMs))
+            e.endMs <= e.startMs -> at(e.startMs)
+            else -> "${at(e.startMs)}–${at(e.endMs)}"
+        }
     }
 }
 
@@ -438,22 +478,8 @@ object CalendarHub {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val nowMs = System.currentTimeMillis()
-        // Dzień zapasu z obu stron: całodniowe wydarzenia zaczynają się o północy UTC, a nie tutejszej.
         val monthStart = today.withDayOfMonth(1)
-        val fromMs = monthStart.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val endMs = maxOf(monthStart.plusMonths(1), today.plusDays(31)).plusDays(1)
-            .atStartOfDay(zone).toInstant().toEpochMilli()
-        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
-        ContentUris.appendId(uriBuilder, fromMs)
-        ContentUris.appendId(uriBuilder, endMs)
-
-        val projection = arrayOf(
-            CalendarContract.Instances.EVENT_ID,
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.END,
-            CalendarContract.Instances.ALL_DAY
-        )
+        val monthEnd = monthStart.plusMonths(1).minusDays(1)
 
         val tomorrow = today.plusDays(1)
         val plLocale = AppText.locale
@@ -461,88 +487,124 @@ object CalendarHub {
         val dayFmt = DateTimeFormatter.ofPattern("EEE " + AppText.timePattern(), plLocale)
         val dayShortFmt = DateTimeFormatter.ofPattern(AppText.datePattern("EEE d.MM"), plLocale)
 
+        val entries = read(context, monthStart, maxOf(monthEnd, today.plusDays(30)), zone)
         val list = mutableListOf<CalendarEventItem>()
         val todays = mutableListOf<CalendarEventItem>()
-        val days = mutableSetOf<LocalDate>()
+        for (e in entries) {
+            val over = if (e.isAllDay) e.lastDay < today else e.endMs <= nowMs
+            val touchesToday = today in e.firstDay..e.lastDay
+            if (!touchesToday && (over || list.size >= 20)) continue
+
+            val startDate = e.firstDay
+            val startZdt = Instant.ofEpochMilli(e.startMs).atZone(zone)
+            val isToday = startDate <= today
+            val label = when {
+                startDate < today && !e.isAllDay && e.lastDay == today ->
+                    str(R.string.until_time, Instant.ofEpochMilli(e.endMs).atZone(zone).format(timeFmt))
+                startDate < today -> str(R.string.all_day)
+                e.isAllDay && isToday -> str(R.string.all_day)
+                e.isAllDay && startDate == tomorrow -> str(R.string.tomorrow)
+                e.isAllDay -> startDate.format(dayShortFmt)
+                isToday -> startZdt.format(timeFmt)
+                startDate == tomorrow -> str(R.string.tomorrow_2, startZdt.format(timeFmt))
+                else -> startZdt.format(dayFmt)
+            }
+
+            val item = CalendarEventItem(
+                id = e.eventId * 31L + e.startMs,
+                title = e.title,
+                timeLabel = label,
+                isToday = isToday,
+                isAllDay = e.isAllDay,
+                startMs = e.startMs,
+                endMs = e.endMs
+            )
+            if (touchesToday) todays.add(item)
+            if (!over && list.size < 20) list.add(item)
+        }
+
+        _events.value = list
+        _todayEvents.value = todays
+        _eventDays.value = CalendarDays.byDay(entries, monthStart, monthEnd).keys
+    }
+
+    /** Wydarzenia każdego dnia od [first] do [last]. Dni bez wydarzeń nie ma w mapie. */
+    internal suspend fun between(context: Context, first: LocalDate, last: LocalDate): Map<LocalDate, List<CalendarEntry>> = withContext(Dispatchers.IO) {
+        if (hasPermission(context)) CalendarDays.byDay(read(context, first, last, ZoneId.systemDefault()), first, last) else emptyMap()
+    }
+
+    private fun read(context: Context, first: LocalDate, last: LocalDate, zone: ZoneId): List<CalendarEntry> {
+        // Dzień zapasu z obu stron: całodniowe wydarzenia zaczynają się o północy UTC, a nie tutejszej.
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(uri, first.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+        ContentUris.appendId(uri, last.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli())
+        val found = mutableListOf<CalendarEntry>()
         try {
             context.contentResolver.query(
-                uriBuilder.build(),
-                projection,
+                uri.build(),
+                arrayOf(
+                    CalendarContract.Instances.EVENT_ID,
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.END,
+                    CalendarContract.Instances.ALL_DAY,
+                    CalendarContract.Instances.EVENT_LOCATION,
+                    CalendarContract.Instances.DISPLAY_COLOR
+                ),
                 // Kalendarze odznaczone w aplikacji kalendarza mają być ukryte także tutaj.
                 "${CalendarContract.Instances.VISIBLE} = 1",
                 null,
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
-                val idIdx = cursor.getColumnIndex(CalendarContract.Instances.EVENT_ID)
-                val titleIdx = cursor.getColumnIndex(CalendarContract.Instances.TITLE)
-                val beginIdx = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
-                val endIdx = cursor.getColumnIndex(CalendarContract.Instances.END)
-                val allDayIdx = cursor.getColumnIndex(CalendarContract.Instances.ALL_DAY)
-
                 while (cursor.moveToNext()) {
-                    val eventId = if (idIdx >= 0) cursor.getLong(idIdx) else list.size.toLong()
-                    val title = if (titleIdx >= 0) cursor.getString(titleIdx).orEmpty().trim() else ""
-                    val begin = if (beginIdx >= 0) cursor.getLong(beginIdx) else 0L
-                    val end = if (endIdx >= 0) cursor.getLong(endIdx) else begin
-                    val allDay = if (allDayIdx >= 0) cursor.getInt(allDayIdx) == 1 else false
-
+                    val title = cursor.getString(1).orEmpty().trim()
                     if (title.isEmpty()) continue
-                    val (startDate, lastDate) = CalendarDays.span(begin, end, allDay, zone)
-                    var day = startDate
-                    while (day <= lastDate && day < monthStart.plusMonths(1)) {
-                        if (day >= monthStart) days.add(day)
-                        day = day.plusDays(1)
-                    }
-                    val over = if (allDay) lastDate < today else end <= nowMs
-                    val touchesToday = today in startDate..lastDate
-                    if (!touchesToday && (over || list.size >= 20)) continue
-
-                    val startZdt = Instant.ofEpochMilli(begin).atZone(zone)
-                    val isToday = startDate <= today
-                    val label = when {
-                        startDate < today && !allDay && lastDate == today ->
-                            str(R.string.until_time, Instant.ofEpochMilli(end).atZone(zone).format(timeFmt))
-                        startDate < today -> str(R.string.all_day)
-                        allDay && isToday -> str(R.string.all_day)
-                        allDay && startDate == tomorrow -> str(R.string.tomorrow)
-                        allDay -> startDate.format(dayShortFmt)
-                        isToday -> startZdt.format(timeFmt)
-                        startDate == tomorrow -> str(R.string.tomorrow_2, startZdt.format(timeFmt))
-                        else -> startZdt.format(dayFmt)
-                    }
-
-                    val item = CalendarEventItem(
-                        id = eventId * 31L + begin,
-                        title = title,
-                        timeLabel = label,
-                        isToday = isToday,
-                        isAllDay = allDay,
-                        startMs = begin,
-                        endMs = end
+                    val begin = cursor.getLong(2)
+                    val end = if (cursor.isNull(3)) begin else cursor.getLong(3)
+                    val allDay = cursor.getInt(4) == 1
+                    val (firstDay, lastDay) = CalendarDays.span(begin, end, allDay, zone)
+                    found.add(
+                        CalendarEntry(cursor.getLong(0), title, cursor.getString(5).orEmpty().trim(), begin, end, allDay, cursor.getInt(6), firstDay, lastDay)
                     )
-                    if (touchesToday) todays.add(item)
-                    if (!over && list.size < 20) list.add(item)
                 }
             }
         } catch (e: Exception) {
             Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
         }
-
-        _events.value = list
-        _todayEvents.value = todays
-        _eventDays.value = days
+        return found
     }
 
-    fun openCalendarApp(context: Context) {
+    internal fun openDay(context: Context, day: LocalDate) = open(
+        context,
+        Intent(
+            Intent.ACTION_VIEW,
+            ContentUris.withAppendedId(Uri.parse("content://com.android.calendar/time"), day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        )
+    )
+
+    internal fun openEvent(context: Context, event: CalendarEntry) = open(
+        context,
+        Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.startMs)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMs)
+    )
+
+    /** Nowe wydarzenie w aplikacji kalendarza, z wpisanym dniem. Dzisiaj zaczyna się o najbliższej pełnej godzinie. */
+    internal fun addEvent(context: Context, day: LocalDate) {
+        val now = LocalDateTime.now()
+        val start = day.atTime(if (day == now.toLocalDate()) minOf(now.hour + 1, 23) else 9, 0)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        open(
+            context,
+            Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 3_600_000L)
+        )
+    }
+
+    private fun open(context: Context, intent: Intent) {
         try {
-            val uri = ContentUris.withAppendedId(
-                Uri.parse("content://com.android.calendar/time"),
-                System.currentTimeMillis()
-            )
-            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
             LiquidToast.show(context, str(R.string.could_not_open_calendar), Toast.LENGTH_SHORT)
         }

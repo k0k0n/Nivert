@@ -75,7 +75,8 @@ enum class NativeWidgetSize(
 data class ChecklistItem(
     val id: String,
     val text: String,
-    val isDone: Boolean = false
+    val isDone: Boolean = false,
+    val due: TaskDue? = null
 )
 
 enum class WidgetType(

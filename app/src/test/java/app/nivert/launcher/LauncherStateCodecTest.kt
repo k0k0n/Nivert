@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class LauncherStateCodecTest {
 
@@ -186,6 +187,18 @@ class LauncherStateCodecTest {
         }
         val again = LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(now, includeNativeWidgetIds = false, includeCustomFiles = false))
         assertEquals(again, restored)
+    }
+
+    @Test
+    fun deadlinesSurviveAndBrokenOnesOnlyLoseTheDate() {
+        val list = listOf(
+            ChecklistItem("a", "Książki", due = TaskDue(LocalDate.of(2026, 12, 29), 18 * 60)),
+            ChecklistItem("b", "Paczka", due = TaskDue(LocalDate.of(2026, 12, 30)))
+        )
+        val saved = LauncherStateCodec.encode(LauncherState(emptyList(), emptyList(), 1, checklist = list), includeNativeWidgetIds = true, includeCustomFiles = true)
+        assertEquals(list, LauncherStateCodec.decodeOrNull(saved)!!.checklist)
+        val broken = saved.replace("2026-12-29", "kiedyś").replace("\"dueMinute\":1080", "\"dueMinute\":9000")
+        assertEquals(list.map { if (it.id == "a") it.copy(due = null) else it }, LauncherStateCodec.decodeOrNull(broken)!!.checklist)
     }
 
     @Test

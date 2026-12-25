@@ -332,8 +332,7 @@ internal fun DayArcWideWidget(
     checklist: List<ChecklistItem>,
     isEditMode: Boolean,
     onRequestPermission: () -> Unit,
-    onOpenWeather: () -> Unit,
-    onOpenChecklist: () -> Unit,
+    onOpenCard: (CardKind) -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -384,7 +383,7 @@ internal fun DayArcWideWidget(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = !isEditMode,
-                        onClick = { if (hasCalendarAccess) CalendarHub.openCalendarApp(context) else onRequestPermission() },
+                        onClick = { if (hasCalendarAccess) onOpenCard(CardKind.CALENDAR) else onRequestPermission() },
                         onLongClick = { latestLong() }
                     )
             ) {
@@ -406,7 +405,7 @@ internal fun DayArcWideWidget(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = !isEditMode,
-                        onClick = onOpenWeather,
+                        onClick = { onOpenCard(CardKind.WEATHER) },
                         onLongClick = { latestLong() }
                     )
                 ) {
@@ -453,7 +452,7 @@ internal fun DayArcWideWidget(
                 )
         )
 
-        val left = checklist.filter { !it.isDone }
+        val left = remember(checklist) { TaskRules.sorted(checklist).filter { !it.isDone } }
         if (left.isNotEmpty()) {
             Text(
                 text = strCount(R.plurals.tasks_left, left.size) + " • " + left.first().text,
@@ -465,7 +464,7 @@ internal fun DayArcWideWidget(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = 8.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !isEditMode) { onOpenChecklist() }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !isEditMode) { onOpenCard(CardKind.TASKS) }
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }

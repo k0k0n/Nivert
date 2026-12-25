@@ -52,7 +52,7 @@ internal class StartScenery(
     val islandBlur: State<Float>,
     val depthScale: State<Float>,
     val rimEditing: State<Float>,
-    val underWeather: State<Float>
+    val underCard: State<Float>
 )
 
 @Composable
@@ -164,13 +164,13 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         animationSpec = tween(220),
         label = "rimEditing"
     )
-    // Karta pogody jest przezroczysta i niemal pełna, więc rozmyte widżety i dock świeciłyby plamami wokół niej.
+    // Otwarta karta widżetu jest przezroczysta i niemal pełna, więc rozmyte widżety i dock świeciłyby plamami wokół niej.
     // Pulpit znika w jej tempie i wraca, zanim karta schowa się w swój widżet.
-    val weatherOpen = overlays.get(StartOverlay.Weather::class) != null
-    val underWeather = animateFloatAsState(
-        targetValue = if (weatherOpen) 1f else 0f,
-        animationSpec = tween(if (weatherOpen) WEATHER_GROW_MS else WEATHER_SHRINK_MS),
-        label = "underWeather"
+    val cardOpen = overlays.get(StartOverlay.Card::class) != null
+    val underCard = animateFloatAsState(
+        targetValue = if (cardOpen) 1f else 0f,
+        animationSpec = tween(if (cardOpen) CARD_GROW_MS else CARD_SHRINK_MS),
+        label = "underCard"
     )
     return StartScenery(
         palette = glassPalette,
@@ -187,13 +187,13 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         islandBlur = islandBlurAnim.asState(),
         depthScale = homeDepthScaleState,
         rimEditing = rimEditing,
-        underWeather = underWeather
+        underCard = underCard
     )
 }
 
 /** Ile widać pulpitu pod kartą pogody. Ściągana palcem oddaje go razem z ruchem. */
 private fun homeShown(stage: StartStage, scenery: StartScenery): Float =
-    1f - scenery.underWeather.value * (1f - stage.overlayMotion.homeRelease)
+    1f - scenery.underCard.value * (1f - stage.overlayMotion.homeRelease)
 
 /** Szkła nad pulpitem. Czytane przy rysowaniu: ich miejsce i siła zmieniają się w każdej klatce otwierania. */
 private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<HomeGlass> {

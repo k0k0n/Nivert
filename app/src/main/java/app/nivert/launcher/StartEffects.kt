@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -65,9 +66,9 @@ internal fun StartStage.KeepPagesInOrder() {
     }
 }
 
-/** Przycisk domu, wejście na pulpit i aktualizacja uruchomiona z powiadomienia. */
+/** Przycisk domu, wejście na pulpit oraz aktualizacja i zadania otwarte z powiadomienia. */
 @Composable
-internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdateTrigger: Int) {
+internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdateTrigger: Int, openTasksTrigger: Int) {
     LaunchedEffect(Unit) {
         // Bez collectLatest: wyjście w połowie ruchu cofa postęp, a ten sam ruch po prostu leci dalej.
         snapshotFlow { homeEntrance.round }.collect { homeEntrance.play() }
@@ -96,6 +97,33 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
             showUpdate = true
             OtaHub.runAvailableUpdate(context)
         }
+    }
+    LaunchedEffect(openTasksTrigger) {
+        if (openTasksTrigger > 0) {
+            snapshotFlow { isLoading }.first { !it }
+            overlays.closeAll()
+            overlays.open(StartOverlay.Card(CardKind.TASKS, from = null))
+        }
+    }
+}
+
+/** Budziki zadań zgodne z listą, a zadania odhaczone w powiadomieniu odhaczone też na niej. */
+@Composable
+internal fun StartStage.RemindAboutTasks() {
+    // Także po powrocie na pulpit: mogła się zmienić strefa czasowa albo zegar telefonu.
+    var visit by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        visit++
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(state.checklist, isLoading, visit) {
+        if (!isLoading) TaskReminders.sync(context, state.checklist)
+    }
+    val done by TaskReminders.done.collectAsState()
+    LaunchedEffect(done, isLoading) {
+        if (isLoading || done.isEmpty()) return@LaunchedEffect
+        launcherViewModel.finishTasks(done)
+        TaskReminders.forgetDone(context, done)
     }
 }
 

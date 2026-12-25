@@ -38,17 +38,21 @@ internal object TimerAlarm {
             .putBoolean("break", state.pomodoroIsBreak)
             .putInt("sessions", state.pomodoroSessions)
             .apply()
+        wakeAt(context, AlarmManager.ELAPSED_REALTIME_WAKEUP, endElapsedMs, pending(context))
+    }
+
+    /** Co do sekundy, jeśli system na to pozwala, a jak nie, to najbliżej, jak się da. */
+    fun wakeAt(context: Context, clock: Int, atMs: Long, pending: PendingIntent) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val pending = pending(context)
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endElapsedMs, pending)
+                alarms.setExactAndAllowWhileIdle(clock, atMs, pending)
             } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endElapsedMs, pending)
+                alarms.setAndAllowWhileIdle(clock, atMs, pending)
             }
         } catch (e: SecurityException) {
             Log.w("Nivert/Timer", "System nie przyjął dokładnego alarmu", e)
-            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endElapsedMs, pending)
+            alarms.setAndAllowWhileIdle(clock, atMs, pending)
         }
     }
 
@@ -74,13 +78,13 @@ internal object TimerAlarm {
 
     fun secondsLeft(endMs: Long, nowMs: Long): Int = ((endMs - nowMs + 999L) / 1000L).toInt().coerceAtLeast(0)
 
-    /** Bez zgody na powiadomienia minutnik ma tylko wibrację, więc pytamy przy pierwszym starcie. */
+    /** Bez zgody na powiadomienia minutnik ma tylko wibrację, a przypomnienie nie przyjdzie, więc pytamy przy pierwszym użyciu. */
     fun askToNotify(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || canNotify(context)) return
         (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_ID)
     }
 
-    private fun canNotify(context: Context): Boolean =
+    fun canNotify(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED

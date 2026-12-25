@@ -309,42 +309,6 @@ internal fun StartStage.DockPickerWindow() {
 }
 
 @Composable
-internal fun StartStage.ChecklistWindow() {
-    AnimatedVisibility(
-        visible = showChecklistEditor,
-        enter = sheetEnter,
-        exit = sheetExit
-    ) {
-        SwipeDownToDismissContainer(
-            isVisible = showChecklistEditor,
-            onDismiss = { showChecklistEditor = false }
-        ) {
-        ChecklistEditorOverlay(
-            checklist = state.checklist,
-            settings = settings,
-            onDismiss = { showChecklistEditor = false },
-            onAddItem = { text ->
-                val newItem = ChecklistItem(id = UUID.randomUUID().toString(), text = text)
-                updateState(state.copy(checklist = listOf(newItem) + state.checklist))
-            },
-            onToggleItem = { itemId ->
-                val toggled = state.checklist.map { entry ->
-                    if (entry.id == itemId) entry.copy(isDone = !entry.isDone) else entry
-                }
-                updateState(state.copy(checklist = toggled))
-            },
-            onDeleteItem = { itemId ->
-                updateState(state.copy(checklist = state.checklist.filterNot { it.id == itemId }))
-            },
-            onClearCompleted = {
-                updateState(state.copy(checklist = state.checklist.filterNot { it.isDone }))
-            }
-        )
-        }
-    }
-}
-
-@Composable
 internal fun StartStage.HabitsAndContactsWindows() {
     StartScreenProWidgetOverlays(
         showHabitsEditor = showHabitsEditor,

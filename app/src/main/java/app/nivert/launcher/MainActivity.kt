@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
     private val homePressTrigger = mutableIntStateOf(0)
     private val returnFromAppTrigger = mutableIntStateOf(0)
     private val runUpdateTrigger = mutableIntStateOf(0)
+    private val openTasksTrigger = mutableIntStateOf(0)
     private val windowFocusTrigger = mutableIntStateOf(0)
     private val homeEntrance = HomeEntrance()
     private var leftToExternalApp: Boolean = false
@@ -35,12 +36,15 @@ class MainActivity : ComponentActivity() {
         if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
         }
+        // Odtworzona aktywność ma dalej tę samą intencję, a karta była już otwarta.
+        if (savedInstanceState == null && TaskReminders.asksForTasks(intent)) openTasksTrigger.intValue += 1
 
         setContent {
             StartScreen(
                 homePressTrigger = homePressTrigger,
                 returnFromAppTrigger = returnFromAppTrigger,
                 runUpdateTrigger = runUpdateTrigger.intValue,
+                openTasksTrigger = openTasksTrigger.intValue,
                 windowFocusTrigger = windowFocusTrigger,
                 homeEntrance = homeEntrance,
                 launcherViewModel = launcherViewModel,
@@ -103,6 +107,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
+        } else if (TaskReminders.asksForTasks(intent)) {
+            openTasksTrigger.intValue += 1
         } else {
             homePressTrigger.intValue += 1
         }

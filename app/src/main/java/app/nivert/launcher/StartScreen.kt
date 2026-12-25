@@ -24,6 +24,7 @@ fun StartScreen(
     homePressTrigger: IntState = remember { mutableIntStateOf(0) },
     returnFromAppTrigger: IntState = remember { mutableIntStateOf(0) },
     runUpdateTrigger: Int = 0,
+    openTasksTrigger: Int = 0,
     windowFocusTrigger: IntState = remember { mutableIntStateOf(0) },
     homeEntrance: HomeEntrance = remember { HomeEntrance() },
     launcherViewModel: LauncherViewModel = viewModel(),
@@ -56,11 +57,12 @@ fun StartScreen(
         )
 
         KeepPagesInOrder()
-        AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger)
+        AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger, openTasksTrigger)
         PrepareSearch()
         ForgetRemovalInTime()
         DropEmptyPages()
         KeepDataFresh()
+        RemindAboutTasks()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)
         HandleBack()
@@ -115,14 +117,13 @@ fun StartScreen(
 
                 // Późniejsze okno leży wyżej.
                 LibraryCategoryWindow()
-                WeatherWindow()
+                WidgetCardWindow()
                 SettingsWindow()
                 FolderWindow()
                 SearchWindow()
                 WidgetPickerWindow()
                 WidgetCreatorWindow()
                 ItemEditWindow()
-                ChecklistWindow()
                 DockPickerWindow()
                 PageOverviewWindow()
                 HiddenVaultWindow()

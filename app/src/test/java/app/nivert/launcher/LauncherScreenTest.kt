@@ -40,6 +40,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,6 +60,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowToast
 import java.time.Duration
+import java.time.LocalDate
 
 /**
  * Cały launcher na zwykłej JVM: prawdziwa aktywność, aplikacje podane przez system i układ wczytany z zapisu.
@@ -514,6 +516,36 @@ class LauncherScreenTest {
         assertShown("Aktualizacje i co nowego", "Tryby pulpitu")
         home()
         assertShown("Apka 0")
+    }
+
+    /** Zadanie dopisane w otwartej karcie dostaje termin, a powiadomienie o nim otwiera tę samą kartę. */
+    @Test fun taskGetsItsDeadlineInTheOpenedCard() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        tap("Checklista")
+        rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Oddać książki")
+        pass(300)
+        tap("Dodaj")
+        assertShown("Bez terminu", "Dziś", "Jutro", "Inny dzień")
+        assertHidden("PRZYPOMNIENIE")
+        tap("Jutro")
+        tap("18:00")
+        assertEquals(TaskDue(LocalDate.now().plusDays(1), 18 * 60), model.state.value.checklist.single().due)
+        tap("Inny dzień")
+        assertShown("Wybierz datę")
+        back()
+        assertHidden("Wybierz datę")
+        assertShown("Checklista i Notatki")
+        back()
+        assertHidden("Checklista i Notatki")
+        assertShown("Oddać książki")
+
+        launcher.newIntent(Intent(context, MainActivity::class.java).putExtra("extra_open_tasks", true))
+        pass(1_000)
+        assertShown("Checklista i Notatki")
+        TaskReminders.receive(context, Intent(TaskReminders.ACTION_DONE).putExtra("extra_task", model.state.value.checklist.single().id))
+        pass(500)
+        assertTrue("odhaczone w powiadomieniu", model.state.value.checklist.single().isDone)
+        assertTrue(TaskReminders.done.value.isEmpty())
     }
 
     @Test fun homeMenusOpenTheirWindows() {

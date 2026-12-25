@@ -203,10 +203,10 @@ private fun WidgetCreatorDialog(
                             GlassSegments(sizes.map { "${it.first}×${it.second}" }, sizeAt, onSelect = { sizeAt = it })
                         }
                         Header(str(R.string.blocks_header), first = sizes.size <= 1)
-                        Chips {
+                        ChipRow {
                             for (kind in BlockKind.entries) {
                                 val on = kind in own
-                                Chip(kind.title, on, dim = on && kind !in fitting) {
+                                CardChip(kind.title, on, dim = on && kind !in fitting) {
                                     haptics.toggle(!on)
                                     own = if (on) own.without(kind) else own.with(kind)
                                     editing.chosen = kind.takeIf { !on }
@@ -214,17 +214,17 @@ private fun WidgetCreatorDialog(
                             }
                         }
                         Header(str(R.string.water_header))
-                        Chips {
-                            Chip(str(R.string.none), own.water == null) { own = own.copy(water = null) }
-                            for (water in WaterOf.entries) Chip(water.title, own.water == water) {
+                        ChipRow {
+                            CardChip(str(R.string.none), own.water == null) { own = own.copy(water = null) }
+                            for (water in WaterOf.entries) CardChip(water.title, own.water == water) {
                                 haptics.toggle(true)
                                 own = own.copy(water = water)
                             }
                         }
                         if (isNew) {
                             Header(str(R.string.sets_header))
-                            Chips {
-                                for (set in BlockSet.entries) Chip(set.title, own == set.widget) {
+                            ChipRow {
+                                for (set in BlockSet.entries) CardChip(set.title, own == set.widget) {
                                     haptics.toggle(true)
                                     editing.chosen = null
                                     own = set.widget
@@ -351,13 +351,13 @@ private fun Header(text: String, first: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(content: @Composable () -> Unit) {
+internal fun ChipRow(content: @Composable () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) { content() }
 }
 
 /** [dim] = klocek jest wybrany, ale na karcie zabrakło dla niego miejsca. */
 @Composable
-private fun Chip(text: String, on: Boolean, dim: Boolean = false, onClick: () -> Unit) {
+internal fun CardChip(text: String, on: Boolean, dim: Boolean = false, onClick: () -> Unit) {
     Text(
         text = text,
         color = LiquidColors.ink(alpha = if (dim) 0.55f else if (on) 1f else 0.82f),

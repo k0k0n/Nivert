@@ -41,6 +41,8 @@ internal data class GlassWeather(val rain: Float = 0f, val snow: Float = 0f, val
     companion object {
         val Dry = GlassWeather()
 
+        fun now(w: WeatherData?): GlassWeather = if (w == null) Dry else of(w.weatherCode, w.tempC, w.isDay)
+
         fun of(code: Int, tempC: Double, isDay: Boolean): GlassWeather = GlassWeather(
             rain = when (code) {
                 51, 56 -> 0.30f

@@ -836,7 +836,6 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             onToggleChecklistItem = { itemId ->
                 launcherViewModel.toggleChecklistItem(itemId)
             },
-            onOpenChecklistEditor = { showChecklistEditor = true },
             photoFiles = settings.photoWidgetFiles,
             photoAutoRotate = settings.photoWidgetAutoRotate,
             onPickPhotoWidgetImages = {
@@ -866,7 +865,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
                 launcherViewModel.decrementHabit(habitId)
             },
             onOpenHabitsEditor = { showHabitsEditor = true },
-            onOpenWeather = { overlays.open(StartOverlay.Weather(it)) },
+            onOpenCard = { kind, from -> overlays.open(StartOverlay.Card(kind, from)) },
             onOpenQuickContactsEditor = { showQuickContactsEditor = true },
             onOpenSearchFromWidget = { showSearch = true },
             onRefreshSystemMonitor = {

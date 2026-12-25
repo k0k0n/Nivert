@@ -14,25 +14,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +43,6 @@ data class WidgetExtras(
     val onRequestCalendarPermission: () -> Unit = {},
     val onRefreshCalendar: () -> Unit = {},
     val onToggleChecklistItem: (String) -> Unit = {},
-    val onOpenChecklistEditor: () -> Unit = {},
     val photoFiles: List<String> = emptyList(),
     val photoAutoRotate: Boolean = true,
     val onPickPhotoWidgetImages: () -> Unit = {},
@@ -66,8 +59,8 @@ data class WidgetExtras(
     val onOpenQuickContactsEditor: () -> Unit = {},
     val onOpenSearchFromWidget: () -> Unit = {},
     val onRefreshSystemMonitor: () -> Unit = {},
-    /** Dotknięty widżet pogody rośnie w kartę. [Rect] to jego miejsce na ekranie. */
-    val onOpenWeather: (Rect?) -> Unit = {}
+    /** Dotknięty widżet rośnie w kartę. [Rect] to jego miejsce na ekranie. */
+    val onOpenCard: (CardKind, Rect?) -> Unit = { _, _ -> }
 )
 
 object DesktopCalculatorState {
@@ -611,6 +604,15 @@ private fun CalcMiniKey(
     }
 }
 
+private val WIDGET_ROW_GAP = 5.dp
+
+/** Ile wierszy listy mieści się w widżecie. Wysoki pokazuje ich więcej, zamiast zostawiać puste miejsce. */
+@Composable
+private fun BoxWithConstraintsScope.widgetRows(): Int {
+    val row = with(LocalDensity.current) { 16.sp.toDp() } + 10.dp
+    return ((maxHeight + WIDGET_ROW_GAP) / (row + WIDGET_ROW_GAP)).toInt().coerceAtLeast(1)
+}
+
 @Composable
 fun NotesChecklistWidget(
     checklist: List<ChecklistItem>,
@@ -620,10 +622,8 @@ fun NotesChecklistWidget(
     onOpenEditor: () -> Unit
 ) {
     val pendingCount = checklist.count { !it.isDone }
-    // Gdy pozycji jest więcej, niż się mieści, ostatnią linię zajmuje „+N więcej”, żeby nic nie znikało bez śladu.
-    val fits = (3 * LocalWidgetRoom.current).toInt()
-    val maxVisible = if (checklist.size > fits) fits - 1 else fits
-    val hiddenCount = (checklist.size - maxVisible).coerceAtLeast(0)
+    val shown = rememberTaskOrder(checklist)
+    val now = rememberMinute().toLocalDateTime()
     // Cały nagłówek i wolne miejsce pod listą otwierają edytor — wcześniej działał tylko ＋ 22 dp,
     // a reszta widżetu połykała dotyk (kontener ma pusty onClick).
     val openEditorModifier = Modifier.clickable(
@@ -681,63 +681,59 @@ fun NotesChecklistWidget(
                 )
             }
         } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .then(openEditorModifier)
                     .padding(top = 4.dp)
             ) {
-                checklist.take(maxVisible).forEach { item ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(LiquidColors.ink(alpha = if (item.isDone) 0.05f else 0.11f))
-                            .clickable(enabled = !isEditMode) { onToggleItem(item.id) }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                // Gdy pozycji jest więcej, niż się mieści, ostatnią linię zajmuje „+N więcej”, żeby nic nie znikało bez śladu.
+                val fits = widgetRows()
+                val maxVisible = if (checklist.size > fits) fits - 1 else fits
+                val hiddenCount = (checklist.size - maxVisible).coerceAtLeast(0)
+                Column(verticalArrangement = Arrangement.spacedBy(WIDGET_ROW_GAP)) {
+                    shown.take(maxVisible).forEach { item ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier
-                                .size(15.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (item.isDone) LiquidColors.ink(alpha = 0.85f)
-                                    else Color.Transparent
-                                )
-                                .border(1.dp, LiquidColors.inkLine(alpha = 0.72f), CircleShape)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(LiquidColors.ink(alpha = if (item.isDone) 0.05f else 0.11f))
+                                .clickable(enabled = !isEditMode) { onToggleItem(item.id) }
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            if (item.isDone) {
-                                LiquidIcon(
-                                    kind = LiquidIconKind.CHECK,
-                                    size = 10.dp,
-                                    tint = LiquidColors.adapt(Color(0xFF141822), Color.White),
-                                    strokeWidthDp = 2.1.dp
-                                )
-                            }
+                            val due = item.due.takeIf { !item.isDone }
+                            val isLate = due?.isLate(now) == true
+                            TaskCheck(item.isDone, size = 15, isLate = isLate)
+                            MarqueeText(
+                                text = item.text,
+                                color = LiquidColors.ink(alpha = if (item.isDone) 0.48f else 0.94f),
+                                fontSize = 11.sp,
+                                textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                                modifier = Modifier.weight(1f)
+                            )
+                            // W małym widżecie data zabrałaby miejsce nazwie, więc zostaje sama godzina.
+                            if (due != null && (isWide || due.day == now.toLocalDate() && due.minute != null)) Text(
+                                text = TaskRules.shortWords(due, now.toLocalDate()),
+                                color = if (isLate) LiquidColors.Danger else LiquidColors.ink(alpha = 0.72f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
-                        MarqueeText(
-                            text = item.text,
-                            color = LiquidColors.ink(alpha = if (item.isDone) 0.48f else 0.94f),
-                            fontSize = 11.sp,
-                            textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
-                            modifier = Modifier.weight(1f)
+                    }
+                    if (hiddenCount > 0) {
+                        Text(
+                            text = str(R.string.more, hiddenCount),
+                            color = LiquidColors.ink(alpha = 0.66f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp, top = 2.dp)
                         )
                     }
-                }
-                if (hiddenCount > 0) {
-                    Text(
-                        text = str(R.string.more, hiddenCount),
-                        color = LiquidColors.ink(alpha = 0.66f),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 8.dp, top = 2.dp)
-                    )
                 }
             }
         }
@@ -752,9 +748,9 @@ fun CalendarEventsWideWidget(
     isEditMode: Boolean,
     onRequestPermission: () -> Unit,
     onRefresh: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val plLocale = remember { AppText.locale }
     val today by TodayDateHub.currentDate.collectAsState()
     val todayLabel = remember(today) {
@@ -768,13 +764,7 @@ fun CalendarEventsWideWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = {
-                    if (!hasCalendarAccess) {
-                        onRequestPermission()
-                    } else {
-                        CalendarHub.openCalendarApp(context)
-                    }
-                },
+                onClick = if (hasCalendarAccess) onOpen else onRequestPermission,
                 onLongClick = onLongClick
             )
     ) {
@@ -833,46 +823,48 @@ fun CalendarEventsWideWidget(
                 )
             }
         } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(top = 6.dp)
             ) {
-                events.take((3 * LocalWidgetRoom.current).toInt()).forEach { ev ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(LiquidColors.ink(alpha = if (ev.isToday) 0.14f else 0.08f))
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) {
-                        Box(
+                val fits = widgetRows()
+                Column(verticalArrangement = Arrangement.spacedBy(WIDGET_ROW_GAP)) {
+                    events.take(fits).forEach { ev ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .size(width = 3.dp, height = 16.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    if (ev.isToday) LiquidColors.Ink
-                                    else LiquidColors.ink(alpha = 0.45f)
-                                )
-                        )
-                        MarqueeText(
-                            text = ev.title,
-                            color = LiquidColors.Ink,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = ev.timeLabel,
-                            color = LiquidColors.ink(alpha = 0.72f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(LiquidColors.ink(alpha = if (ev.isToday) 0.14f else 0.08f))
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 3.dp, height = 16.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(
+                                        if (ev.isToday) LiquidColors.Ink
+                                        else LiquidColors.ink(alpha = 0.45f)
+                                    )
+                            )
+                            MarqueeText(
+                                text = ev.title,
+                                color = LiquidColors.Ink,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = ev.timeLabel,
+                                color = LiquidColors.ink(alpha = 0.72f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -1079,189 +1071,6 @@ private fun QuickControlTile(
             maxLines = 1,
             textAlign = TextAlign.Center
         )
-    }
-}
-
-@Composable
-fun ChecklistEditorOverlay(
-    checklist: List<ChecklistItem>,
-    settings: LauncherSettings,
-    onDismiss: () -> Unit,
-    onAddItem: (String) -> Unit,
-    onToggleItem: (String) -> Unit,
-    onDeleteItem: (String) -> Unit,
-    onClearCompleted: () -> Unit
-) {
-    var inputText by remember { mutableStateOf("") }
-    val surface = rememberWindowSurface(settings)
-
-    fun submitNew() {
-        val cleaned = inputText.trim()
-        if (cleaned.isNotEmpty()) {
-            onAddItem(cleaned)
-            inputText = ""
-        }
-    }
-
-    WindowFrame(onDismiss, PaddingValues(horizontal = 18.dp, vertical = 18.dp), aboveKeyboard = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowGlass(28.dp, settings, surface)
-                .keepsTaps()
-                .padding(18.dp)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = str(R.string.checklist_and_notes),
-                    color = LiquidColors.Ink,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                CloseCircle(onDismiss)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(LiquidColors.ink(alpha = 0.14f))
-                        .border(1.dp, GlassStyle.rimBrush, RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    if (inputText.isEmpty()) {
-                        Text(
-                            text = str(R.string.add_a_task_or_note),
-                            color = LiquidColors.ink(alpha = 0.54f),
-                            fontSize = 14.sp
-                        )
-                    }
-                    BasicTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = LiquidColors.Ink, fontSize = 14.sp),
-                        cursorBrush = SolidColor(LiquidColors.Ink),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submitNew() }),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(LiquidColors.ink(alpha = 0.24f))
-                        .border(0.9.dp, LiquidColors.inkLine(alpha = 0.55f), RoundedCornerShape(50))
-                        .clickable { submitNew() }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Text(text = str(R.string.add), color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (checklist.isEmpty()) {
-                Text(
-                    text = str(R.string.the_list_is_empty_type_your),
-                    color = LiquidColors.ink(alpha = 0.80f),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(vertical = 18.dp)
-                )
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 310.dp)
-                ) {
-                    items(checklist, key = { it.id }) { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(LiquidColors.ink(alpha = if (item.isDone) 0.06f else 0.12f))
-                                .clickable { onToggleItem(item.id) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (item.isDone) LiquidColors.Ink
-                                        else Color.Transparent
-                                    )
-                                    .border(1.2.dp, LiquidColors.inkLine(alpha = 0.78f), CircleShape)
-                            ) {
-                                if (item.isDone) {
-                                    LiquidIcon(
-                                        kind = LiquidIconKind.CHECK,
-                                        size = 12.dp,
-                                        tint = LiquidColors.adapt(Color(0xFF141822), Color.White),
-                                        strokeWidthDp = 2.2.dp
-                                    )
-                                }
-                            }
-                            Text(
-                                text = item.text,
-                                color = LiquidColors.ink(alpha = if (item.isDone) 0.50f else 0.96f),
-                                fontSize = 14.sp,
-                                textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
-                                modifier = Modifier.weight(1f)
-                            )
-                            LiquidIcon(
-                                kind = LiquidIconKind.CLOSE,
-                                size = 15.dp,
-                                tint = LiquidColors.Danger,
-                                strokeWidthDp = 2.dp,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable { onDeleteItem(item.id) }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (checklist.any { it.isDone }) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(LiquidColors.ink(alpha = 0.12f))
-                        .border(0.8.dp, LiquidColors.inkLine(alpha = 0.34f), RoundedCornerShape(14.dp))
-                        .clickable { onClearCompleted() }
-                        .padding(vertical = 9.dp)
-                ) {
-                    Text(
-                        text = str(R.string.clear_completed),
-                        color = LiquidColors.ink(alpha = 0.90f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
     }
 }
 

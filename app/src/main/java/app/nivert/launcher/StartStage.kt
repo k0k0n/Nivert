@@ -67,7 +67,6 @@ internal class StartStage(
     var widgetCreator by overlays.slot(StartOverlay.WidgetCreator::class, { it.target }, { StartOverlay.WidgetCreator(it) })
     var widgetPickerDestination by mutableStateOf(NativeWidgetDestination.HOME)
     var showDockPicker by overlays.flag(StartOverlay.DockPicker)
-    var showChecklistEditor by overlays.flag(StartOverlay.ChecklistEditor)
     var editingItemId by overlays.slot(StartOverlay.EditItem::class, { it.itemId }, { StartOverlay.EditItem(it) })
     var openFolderId by overlays.slot(StartOverlay.Folder::class, { it.folderId }, { StartOverlay.Folder(it) })
     var openFolderInEditMode by mutableStateOf(false)

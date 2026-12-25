@@ -38,7 +38,6 @@ internal sealed interface StartOverlay {
     data object WidgetPicker : StartOverlay
     data class WidgetCreator(val target: CreatorTarget) : StartOverlay
     data object DockPicker : StartOverlay
-    data object ChecklistEditor : StartOverlay
     data class WhatsNew(val changelog: ReleaseChangelog) : StartOverlay
     data object Update : StartOverlay
     data class CustomizeApp(val packageName: String) : StartOverlay
@@ -47,8 +46,8 @@ internal sealed interface StartOverlay {
     data class LibraryCategory(val category: AppLibraryCategory) : StartOverlay
     data class Folder(val folderId: String) : StartOverlay
     data class EditItem(val itemId: String) : StartOverlay
-    /** Pogoda wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
-    data class Weather(val from: Rect?) : StartOverlay
+    /** Karta wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
+    data class Card(val kind: CardKind, val from: Rect?) : StartOverlay
 }
 
 /**
@@ -69,14 +68,13 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     is StartOverlay.WidgetCreator -> 10
     StartOverlay.WidgetPicker -> 11
     StartOverlay.DockPicker -> 12
-    StartOverlay.ChecklistEditor -> 13
+    is StartOverlay.Card -> 13
     is StartOverlay.CustomizeApp -> 14
     StartOverlay.HiddenVault -> 15
     StartOverlay.PageOverview -> 16
     is StartOverlay.LibraryCategory -> 17
     is StartOverlay.Folder -> 18
     is StartOverlay.EditItem -> 19
-    is StartOverlay.Weather -> 20
 }
 
 /**

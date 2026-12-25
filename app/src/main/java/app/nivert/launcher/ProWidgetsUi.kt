@@ -180,7 +180,7 @@ fun StepsActivityWidget(
     isWide: Boolean,
     isEditMode: Boolean,
     onRequestActivityPermission: () -> Unit,
-    onOpenGoalEditor: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val safeGoal = goal.coerceAtLeast(1000)
@@ -199,7 +199,7 @@ fun StepsActivityWidget(
                         indication = null,
                         onClick = {
                             if (!snapshot.hasPermission) onRequestActivityPermission()
-                            else onOpenGoalEditor()
+                            else onOpen()
                         },
                         onLongClick = onLongClick
                     )

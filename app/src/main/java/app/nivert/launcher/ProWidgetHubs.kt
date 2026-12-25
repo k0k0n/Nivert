@@ -148,9 +148,14 @@ object StepCounterHub {
     private const val KEY_BASELINE = "baseline_total_v2"
     private const val KEY_LAST_TOTAL = "last_total_v2"
     private const val KEY_LAST_TODAY = "last_today_steps"
+    private const val KEY_HISTORY = "history"
 
     private val _snapshot = MutableStateFlow(StepCounterSnapshot())
     val snapshot: StateFlow<StepCounterSnapshot> = _snapshot.asStateFlow()
+
+    private val _history = MutableStateFlow<Map<LocalDate, Int>>(emptyMap())
+    /** Kroki z minionych dni. Dzisiejsze są w [snapshot]. */
+    val history: StateFlow<Map<LocalDate, Int>> = _history.asStateFlow()
 
     private const val BACKGROUND_LATENCY_US = 10 * 60 * 1_000_000
     private var registeredLive = false
@@ -180,6 +185,8 @@ object StepCounterHub {
             hasSensor = stepSensor != null,
             hasPermission = perm
         )
+        if (_history.value.isEmpty()) _history.value = StepHistory.read(prefs.getString(KEY_HISTORY, null))
+        keepFinishedDay(prefs, readStoredState(prefs), todayIso)
 
         if (sm == null || stepSensor == null || !perm) return
         // W tle kroki zbiera sam czujnik i oddaje je paczką, zamiast budzić launcher przy każdym kroku.
@@ -190,11 +197,13 @@ object StepCounterHub {
             override fun onSensorChanged(event: SensorEvent) {
                 val totalSinceBoot = event.values.firstOrNull()?.toLong() ?: return
                 val p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val previous = readStoredState(p)
                 val next = StepCounterMath.next(
-                    previous = readStoredState(p),
+                    previous = previous,
                     today = LocalDate.now().toString(),
                     totalSinceBoot = totalSinceBoot
                 )
+                keepFinishedDay(p, previous, next.day)
                 p.edit()
                     .putString(KEY_DAY, next.day)
                     .putLong(KEY_BASELINE, next.baseline)
@@ -224,6 +233,15 @@ object StepCounterHub {
         } catch (e: Exception) {
             Log.w("Nivert/ProHubs", "Nieoczekiwany błąd operacji", e)
         }
+    }
+
+    /** Pierwszy odczyt nowego dnia zeruje licznik, więc wynik poprzedniego trafia wcześniej do historii. */
+    private fun keepFinishedDay(p: android.content.SharedPreferences, last: StepCounterState?, today: String) {
+        if (last == null || last.day == today) return
+        val day = runCatching { LocalDate.parse(last.day) }.getOrNull() ?: return
+        if (_history.value[day] == last.stepsToday) return
+        _history.value = StepHistory.with(_history.value, day, last.stepsToday)
+        p.edit().putString(KEY_HISTORY, StepHistory.write(_history.value)).apply()
     }
 
     private fun readStoredState(p: android.content.SharedPreferences): StepCounterState? {

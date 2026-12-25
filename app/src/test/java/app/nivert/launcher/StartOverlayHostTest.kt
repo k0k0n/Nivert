@@ -20,7 +20,6 @@ class StartOverlayHostTest {
         StartOverlay.WidgetPicker,
         StartOverlay.WidgetCreator(CreatorTarget.New(NativeWidgetDestination.HOME)),
         StartOverlay.DockPicker,
-        StartOverlay.ChecklistEditor,
         StartOverlay.WhatsNew(ReleaseChangelog("v1")),
         StartOverlay.Update,
         StartOverlay.CustomizeApp("pkg.b"),
@@ -29,7 +28,7 @@ class StartOverlayHostTest {
         StartOverlay.LibraryCategory(AppLibraryCategory("c", "Gry", emptyList())),
         StartOverlay.Folder("f1"),
         StartOverlay.EditItem("i1"),
-        StartOverlay.Weather(null)
+        StartOverlay.Card(CardKind.WEATHER, null)
     ).onEach { coverAllKinds(it) }
 
     private fun coverAllKinds(o: StartOverlay): Unit = when (o) {
@@ -37,11 +36,11 @@ class StartOverlayHostTest {
         StartOverlay.HabitsEditor, StartOverlay.QuickContactsEditor, StartOverlay.ExportBackup,
         is StartOverlay.ImportBackupPassword, StartOverlay.Settings, StartOverlay.WidgetPicker,
         is StartOverlay.WidgetCreator,
-        StartOverlay.DockPicker, StartOverlay.ChecklistEditor, is StartOverlay.WhatsNew,
+        StartOverlay.DockPicker, is StartOverlay.WhatsNew,
         StartOverlay.Update,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
-        is StartOverlay.EditItem, is StartOverlay.Weather -> Unit
+        is StartOverlay.EditItem, is StartOverlay.Card -> Unit
     }
 
     @Test

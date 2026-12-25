@@ -222,6 +222,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         updateState(TileGridEngine.restoreAllHiddenAppsToHome(_state.value, appsByPackage))
     }
 
+    fun finishTasks(ids: Set<String>) {
+        val cur = _state.value
+        updateState(cur.copy(checklist = cur.checklist.map { if (it.id in ids) it.copy(isDone = true) else it }))
+    }
+
     fun toggleChecklistItem(itemId: String) {
         val cur = _state.value
         val toggled = cur.checklist.map { entry ->

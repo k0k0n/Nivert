@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -324,7 +325,7 @@ object LauncherStateCodec {
             ),
             usageCounts = usageCounts.filterValues { it > 0 },
             checklist = checklist.map { c ->
-                ChecklistItemDto(id = c.id, text = c.text, isDone = c.isDone)
+                ChecklistItemDto(id = c.id, text = c.text, isDone = c.isDone, dueDay = c.due?.day?.toString(), dueMinute = c.due?.minute)
             },
             hiddenFromHome = hiddenFromHomePackages.toList(),
             lockedPackages = lockedPackages.toList(),
@@ -401,7 +402,9 @@ object LauncherStateCodec {
             else ChecklistItem(
                 id = c.id.ifBlank { UUID.randomUUID().toString() },
                 text = txt,
-                isDone = c.isDone
+                isDone = c.isDone,
+                due = c.dueDay?.let { day -> runCatching { LocalDate.parse(day) }.getOrNull() }
+                    ?.let { TaskDue(it, c.dueMinute?.takeIf { minute -> minute in 0 until DAY_MINUTES }) }
             )
         }
 
@@ -683,7 +686,9 @@ private data class QuickContactDto(
 private data class ChecklistItemDto(
     val id: String = "",
     val text: String = "",
-    val isDone: Boolean = false
+    val isDone: Boolean = false,
+    val dueDay: String? = null,
+    val dueMinute: Int? = null
 )
 
 @Serializable

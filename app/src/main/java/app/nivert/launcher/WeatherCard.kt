@@ -1,22 +1,13 @@
 package app.nivert.launcher
 
-import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,24 +16,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,220 +33,62 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Otwarty widżet: karta wyrasta z miejsca, w którym stoi widżet, i tam wraca.
-
-internal const val WEATHER_GROW_MS = 380
-internal const val WEATHER_SHRINK_MS = 280
-private val CARD_CORNER = 34.dp
-
-/** Gdzie jest rosnąca karta przy postępie [p]. Bez widżetu rośnie lekko w miejscu. */
-internal fun growingRect(from: Rect?, full: Rect, p: Float): Rect {
-    val start = from ?: Rect(
-        full.left + full.width * 0.05f, full.top + full.height * 0.05f,
-        full.right - full.width * 0.05f, full.bottom - full.height * 0.05f
-    )
-    return lerp(start, full, p)
-}
-
+/** Pogoda w otwartej karcie. [onSky] mówi szkłu, co ma na nim leżeć. */
 @Composable
-internal fun StartStage.WeatherWindow() {
-    val overlay = overlays.get(StartOverlay.Weather::class)
-    var from by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(overlay) {
-        if (overlay != null) {
-            from = overlay.from
-            WeatherHub.refreshIfNeeded(settings)
-        }
-    }
-    val close = { overlays.close(StartOverlay.Weather::class) }
-    AnimatedVisibility(
-        visible = overlay != null,
-        enter = EnterTransition.None,
-        exit = fadeOut(tween(60, delayMillis = WEATHER_SHRINK_MS - 60))
-    ) {
-        val grow = remember { Animatable(0f) }
-        LaunchedEffect(overlay != null) {
-            if (overlay != null) grow.animateTo(1f, tween(WEATHER_GROW_MS, easing = FastOutSlowInEasing))
-            else grow.animateTo(0f, tween(WEATHER_SHRINK_MS, easing = FastOutSlowInEasing))
-        }
-        SwipeDownToDismissContainer(
-            isVisible = overlay != null,
-            small = true,
-            returnsToStart = true,
-            scrimAlpha = { grow.value },
-            onDismiss = close
-        ) {
-            WeatherCard(settings, from = overlay?.from ?: from, grow = { grow.value }, onClose = close, onRefresh = {
-                scope.launch { WeatherHub.refreshIfNeeded(settings, force = true) }
-            }, onOpenApp = {
-                close()
-                WeatherAppLauncher.openWeatherApp(context, cityTitle(settings.weatherCity))
-            })
-        }
-    }
-}
-
-/** Przycina treść do tej części karty, która już urosła. */
-private class GrowingShape(val height: Float, val corner: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(0f, 0f, size.width, height, CornerRadius(corner)))
-}
-
-@Composable
-private fun WeatherCard(settings: LauncherSettings, from: Rect?, grow: () -> Float, onClose: () -> Unit, onRefresh: () -> Unit, onOpenApp: () -> Unit) {
+internal fun ColumnScope.WeatherCard(settings: LauncherSettings, onSky: (GlassWeather) -> Unit, onClose: () -> Unit, onRefresh: () -> Unit, onOpenApp: () -> Unit) {
     val weather by WeatherHub.weather.collectAsStateWithLifecycle()
     val loading by WeatherHub.isLoading.collectAsStateWithLifecycle()
     var day by remember { mutableIntStateOf(0) }
     var picked by remember { mutableStateOf<HourPoint?>(null) }
 
-    val target = weather?.let { w ->
+    val sky = weather?.let { w ->
         val at = picked
         val later = w.daily.getOrNull(day)
         when {
             at != null -> GlassWeather.of(at.weatherCode, at.tempC, at.isDay)
             day > 0 && later != null -> GlassWeather.of(later.weatherCode, later.maxC, isDay = true)
-            else -> GlassWeather.of(w.weatherCode, w.tempC, w.isDay)
+            else -> GlassWeather.now(w)
         }
     } ?: GlassWeather.Dry
+    SideEffect { onSky(sky) }
 
-    var home by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var full by remember { mutableStateOf(Rect.Zero) }
-    fun rect() = growingRect(from, full, grow())
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { home = it }
-            .silentClick(onClose)
-            .growingGlass(settings, target, ::rect, grow)
-    ) {
-        InkShaded {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .widthIn(max = 460.dp)
-                    .onGloballyPositioned { at ->
-                        home?.takeIf { it.isAttached }?.let { full = it.localBoundingBoxOf(at, clipBounds = false) }
-                    }
-                    .growingContent({ full }, ::rect, grow)
-                    .keepsTaps()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 16.dp)
-            ) {
-                val w = weather
-                if (w == null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (loading) str(R.string.loading_weather, cityTitle(settings.weatherCity)) else str(R.string.weather_not_loaded),
-                            color = LiquidColors.WeatherInk, fontSize = 15.sp, modifier = Modifier.weight(1f)
-                        )
-                        CloseCircle(onClose)
-                    }
-                } else {
-                    WeatherHeader(w, day, picked, onClose)
-                    val hours = remember(w, day) { w.hoursOf(day) }
-                    if (hours.size >= 2) {
-                        Spacer(Modifier.height(14.dp))
-                        HourChart(hours, onPick = { picked = it })
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    DayList(w, day) { day = it; picked = null }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Fact(str(R.string.sunrise), w.sunrise.ifBlank { "–" })
-                        Fact(str(R.string.sunset), w.sunset.ifBlank { "–" })
-                        Fact(str(R.string.wind), Degrees.wind(w.windKmh))
-                        Fact(str(R.string.humidity), "${w.humidity}%")
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    CardButton(if (loading) str(R.string.loading) else str(R.string.refresh), onRefresh)
-                    CardButton(str(R.string.weather_app), onOpenApp)
-                }
-            }
+    val w = weather
+    if (w == null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (loading) str(R.string.loading_weather, cityTitle(settings.weatherCity)) else str(R.string.weather_not_loaded),
+                color = LiquidColors.WeatherInk, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            CloseCircle(onClose)
+        }
+    } else {
+        WeatherHeader(w, day, picked, onClose)
+        val hours = remember(w, day) { w.hoursOf(day) }
+        if (hours.size >= 2) {
+            Spacer(Modifier.height(14.dp))
+            HourChart(hours, onPick = { picked = it })
+        }
+        Spacer(Modifier.height(12.dp))
+        DayList(w, day) { day = it; picked = null }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            CardFact(str(R.string.sunrise), w.sunrise.ifBlank { "–" }, LiquidColors::weatherInk)
+            CardFact(str(R.string.sunset), w.sunset.ifBlank { "–" }, LiquidColors::weatherInk)
+            CardFact(str(R.string.wind), Degrees.wind(w.windKmh), LiquidColors::weatherInk)
+            CardFact(str(R.string.humidity), "${w.humidity}%", LiquidColors::weatherInk)
         }
     }
-}
-
-/** Szkło otwartej karty. Tapeta jest pod nim ostra, a na nim leży pogoda z wybranej godziny. */
-@Composable
-private fun Modifier.growingGlass(settings: LauncherSettings, sky: GlassWeather, rect: () -> Rect, grow: () -> Float): Modifier {
-    val palette = LocalGlassPalette.current
-    val surface = rememberWindowSurface(settings)
-    val classic = palette.classic
-    val clear = LocalWallpaperRims.current?.windowPen
-    val panes = LocalWindowPanes.current
-    val pen = rememberWeatherPen(clear?.photo)
-    val shownSky = rememberGlassWeather(sky)
-    val time by rememberGlassTime(moving = sky.rain > 0f || sky.snow > 0f, endless = true)
-    val light = palette.lightGlass != null
-    val rim = remember(palette) { palette.prismaticRimBrush(false) }
-    val place = remember { CardOnScreen() }
-    val moves = LocalGlassMoves.current
-    val cornerPx = with(LocalDensity.current) { CARD_CORNER.toPx() }
-    // Bez kopii tapety szkło robi rozmyty pulpit pod kartą, tak jak w innych oknach.
-    if (clear == null) WindowPaneEffect(remember { Any() }) { rect().takeIf { it.width > 1f }?.let { HomeGlass(it, cornerPx, seen(grow()), false) } }
-    return onGloballyPositioned { place.moved(it) }.drawBehind {
-        val card = rect()
-        if (card.width < 2f) return@drawBehind
-        moves()
-        val at = place.read() ?: return@drawBehind
-        val alpha = seen(grow())
-        // Widżet powiększa tapetę, a otwarta karta nie. Bez wspólnej skali przy zamykaniu widać było dwa obrazy naraz.
-        val magnify = lerp(CARD_ZOOM, 1f, grow().coerceIn(0f, 1f))
-        val round = CornerRadius(cornerPx)
-        when {
-            classic != null -> drawRoundRect(classic.weather, card.topLeft, card.size, round, alpha = alpha)
-            clear != null && lensSupported() -> {
-                val shown = Rect((card.topLeft + at.origin) * at.scale, card.size * at.scale)
-                onScreen(at) { clear.fill(this, shown, cornerPx * at.scale, alpha, magnify) }
-                drawRoundRect(surface.copy(alpha = surface.alpha * (if (light) 0.52f else 0.72f)), card.topLeft, card.size, round, alpha = alpha)
-            }
-            else -> {
-                val body = if (palette.tonal == null && panes == null) surface.copy(alpha = (surface.alpha + 0.10f).coerceAtMost(1f)) else surface
-                drawRoundRect(body, card.topLeft, card.size, round, alpha = alpha)
-                drawRoundRect(rim, card.topLeft, card.size, round, alpha = alpha, style = Stroke(1.dp.toPx()))
-            }
-        }
-        if (pen != null && lensSupported()) {
-            val s = shownSky()
-            if (!s.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pen.draw(this, card, cornerPx, at.origin, at.screen, magnify, if (s.rain > 0f || s.snow > 0f) time else 0f, s, alpha)
-        }
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        CardButton(if (loading) str(R.string.loading) else str(R.string.refresh), LiquidColors::weatherInk, onRefresh)
+        CardButton(str(R.string.weather_app), LiquidColors::weatherInk, onOpenApp)
     }
-}
-
-/** Karta pojawia się na widżecie szybko, żeby nie było widać dwóch naraz. */
-private fun seen(grow: Float): Float = (grow / 0.14f).coerceIn(0f, 1f)
-
-private fun Modifier.growingContent(full: () -> Rect, rect: () -> Rect, grow: () -> Float): Modifier = graphicsLayer {
-    val now = rect()
-    val end = full()
-    val s = (now.width / end.width.coerceAtLeast(1f)).coerceAtLeast(0.01f)
-    transformOrigin = TransformOrigin(0f, 0f)
-    scaleX = s
-    scaleY = s
-    translationX = now.left - end.left
-    translationY = now.top - end.top
-    alpha = ((grow() - 0.22f) / 0.5f).coerceIn(0f, 1f)
-    clip = true
-    val corner = CARD_CORNER.toPx() / s
-    val height = now.height / s
-    // Nowy kształt przy każdej zmianie, bo ten sam obiekt zostawiałby stary obrys.
-    shape = GrowingShape(height, corner)
 }
 
 @Composable
@@ -447,27 +270,3 @@ private fun DayList(w: WeatherData, day: Int, onDay: (Int) -> Unit) {
 }
 
 private val RANGE = Brush.horizontalGradient(listOf(Color(0xFF7CCBFF), Color(0xFFFFCB6B)))
-
-@Composable
-private fun RowScope.Fact(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-        Text(label, color = LiquidColors.weatherInk(alpha = 0.72f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = LiquidColors.WeatherInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun RowScope.CardButton(label: String, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .weight(1f)
-            .heightIn(min = 44.dp)
-            .clip(CircleShape)
-            .background(LiquidColors.weatherInk(alpha = 0.13f))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp)
-    ) {
-        Text(label, color = LiquidColors.WeatherInk, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}

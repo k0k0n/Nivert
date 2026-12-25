@@ -42,7 +42,7 @@ fun AtAGlanceSlimWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onRefreshWeather: () -> Unit,
-    onOpenWeather: () -> Unit,
+    onOpenCard: (CardKind) -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -72,7 +72,7 @@ fun AtAGlanceSlimWidget(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            if (nextEvent != null) CalendarHub.openCalendarApp(context)
+                            if (nextEvent != null || weather != null) onOpenCard(CardKind.CALENDAR)
                             else onRefreshWeather()
                         },
                         onLongClick = onLongClick
@@ -116,7 +116,7 @@ fun AtAGlanceSlimWidget(
                     .background(LiquidColors.ink(alpha = 0.14f))
                     .border(0.75.dp, LiquidColors.inkLine(alpha = 0.30f), RoundedCornerShape(50))
                     .clickable(enabled = !isEditMode) {
-                        onOpenWeather()
+                        onOpenCard(CardKind.WEATHER)
                     }
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
@@ -331,6 +331,7 @@ fun CalendarMonthLargeWidget(
     hasCalendarAccess: Boolean,
     isEditMode: Boolean,
     onRequestPermission: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -356,7 +357,7 @@ fun CalendarMonthLargeWidget(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            if (hasCalendarAccess) CalendarHub.openCalendarApp(context)
+                            if (hasCalendarAccess) onOpen()
                             else onRequestPermission()
                         },
                         onLongClick = onLongClick

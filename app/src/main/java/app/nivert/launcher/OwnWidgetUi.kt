@@ -143,7 +143,7 @@ internal fun OwnWidgetContent(
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenWeather: () -> Unit,
+    onOpenCard: (CardKind) -> Unit,
     onLongClick: () -> Unit
 ) {
     val editing = LocalBlockEditing.current
@@ -166,7 +166,7 @@ internal fun OwnWidgetContent(
                     val access = BlockAccess(hasNotificationAccess, extras.hasCalendarAccess)
                     val face = blockFace(block, own, settings, extras, access, now, isMain || block.size == BlockSize.WIDE, cell.w)
                     BlockSlot(block.kind, cell, editing, glide) {
-                        val tap = if (editing != null || isEditMode) null else blockTap(block.kind, extras, access, onLaunchApp, onOpenNotificationSettings, onOpenWeather)
+                        val tap = if (editing != null || isEditMode) null else blockTap(block.kind, extras, access, onLaunchApp, onOpenNotificationSettings, onOpenCard)
                         BlockView(face, cell, if (isMain) null else digits, tap, onLongClick, Modifier.fillMaxSize())
                     }
                 }
@@ -328,7 +328,7 @@ private fun BlockView(face: BlockFace, cell: BlockCell, digits: Float?, tap: (()
 
 /** Chwila odświeżana co minutę, dopóki ktoś patrzy na pulpit. */
 @Composable
-private fun rememberMinute(): ZonedDateTime {
+internal fun rememberMinute(): ZonedDateTime {
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
@@ -397,7 +397,7 @@ private fun blockFace(
         }
         BlockKind.EVENT -> eventFace(access.calendar, now)
         BlockKind.TASKS -> {
-            val left = extras.checklist.filter { !it.isDone }
+            val left = remember(extras.checklist) { TaskRules.sorted(extras.checklist).filter { !it.isDone } }
             when {
                 !wide -> BlockFace(left.size.toString(), name)
                 left.isEmpty() -> BlockFace(str(R.string.all_tasks_done), name, words = true)
@@ -493,17 +493,17 @@ private fun blockTap(
     access: BlockAccess,
     onLaunchApp: (String) -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenWeather: () -> Unit
+    onOpenCard: (CardKind) -> Unit
 ): (() -> Unit)? {
     val context = LocalContext.current
     return when (kind) {
         BlockKind.TIME, BlockKind.ALARM -> ({ WidgetAppLauncher.openClockApp(context) })
-        BlockKind.DATE, BlockKind.EVENT -> ({ if (access.calendar) CalendarHub.openCalendarApp(context) else extras.onRequestCalendarPermission() })
-        BlockKind.WEATHER, BlockKind.RAIN, BlockKind.SUN, BlockKind.WIND -> onOpenWeather
-        BlockKind.STEPS -> ({ if (StepCounterHub.snapshot.value.hasPermission) extras.onOpenHabitsEditor() else extras.onRequestActivityPermission() })
+        BlockKind.DATE, BlockKind.EVENT -> ({ if (access.calendar) onOpenCard(CardKind.CALENDAR) else extras.onRequestCalendarPermission() })
+        BlockKind.WEATHER, BlockKind.RAIN, BlockKind.SUN, BlockKind.WIND -> ({ onOpenCard(CardKind.WEATHER) })
+        BlockKind.STEPS -> ({ if (StepCounterHub.snapshot.value.hasPermission) onOpenCard(CardKind.STEPS) else extras.onRequestActivityPermission() })
         BlockKind.BATTERY -> ({ WidgetAppLauncher.openBatterySettings(context) })
         BlockKind.HEADPHONES -> ({ if (BluetoothBatteryHub.snapshot.value.hasBluetoothPermission) extras.onRefreshBluetoothBattery() else extras.onRequestBluetoothPermission() })
-        BlockKind.TASKS -> extras.onOpenChecklistEditor
+        BlockKind.TASKS -> ({ onOpenCard(CardKind.TASKS) })
         BlockKind.HABITS, BlockKind.COUNTDOWN -> extras.onOpenHabitsEditor
         BlockKind.SCREEN_TIME -> ({ if (ScreenTimeHub.data.value.isSystemExact) WidgetAppLauncher.openDigitalWellbeing(context) else ScreenTimeHub.openUsageAccessSettings(context) })
         BlockKind.MUSIC -> ({ if (access.notifications) MediaHub.togglePlayPause(context, onLaunchApp) else onOpenNotificationSettings() })

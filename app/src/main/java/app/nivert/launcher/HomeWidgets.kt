@@ -63,7 +63,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 object GlassStyle {
     val rimBrush = Brush.linearGradient(
@@ -985,8 +984,8 @@ fun WidgetCard(
     }
 
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val openWeather: () -> Unit = {
-        widgetExtras.onOpenWeather(place[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) })
+    val openCard: (CardKind) -> Unit = { kind ->
+        widgetExtras.onOpenCard(kind, place[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) })
     }
     val contentPadding = when (widgetType) {
         WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> NoPadding
@@ -1023,7 +1022,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,
                     onOpenNotificationSettings = onOpenNotificationSettings,
-                    onOpenWeather = openWeather,
+                    onOpenCard = openCard,
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.CLOCK_WIDE -> ClockWideWidget(
@@ -1042,8 +1041,7 @@ fun WidgetCard(
                     checklist = widgetExtras.checklist,
                     isEditMode = isEditMode,
                     onRequestPermission = widgetExtras.onRequestCalendarPermission,
-                    onOpenWeather = openWeather,
-                    onOpenChecklist = widgetExtras.onOpenChecklistEditor,
+                    onOpenCard = openCard,
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> PhotoFrameWidget(
@@ -1064,7 +1062,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
-                        onOpen = openWeather,
+                        onOpen = { openCard(CardKind.WEATHER) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1078,7 +1076,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
-                        onOpen = openWeather,
+                        onOpen = { openCard(CardKind.WEATHER) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1109,17 +1107,18 @@ fun WidgetCard(
                     isWide = false,
                     isEditMode = isEditMode,
                     onToggleItem = widgetExtras.onToggleChecklistItem,
-                    onOpenEditor = widgetExtras.onOpenChecklistEditor
+                    onOpenEditor = { openCard(CardKind.TASKS) }
                 )
                 WidgetType.NOTES_WIDE -> NotesChecklistWidget(
                     checklist = widgetExtras.checklist,
                     isWide = true,
                     isEditMode = isEditMode,
                     onToggleItem = widgetExtras.onToggleChecklistItem,
-                    onOpenEditor = widgetExtras.onOpenChecklistEditor
+                    onOpenEditor = { openCard(CardKind.TASKS) }
                 )
                 WidgetType.CALENDAR_SMALL -> CalendarSmallWidget(
                     isEditMode = isEditMode,
+                    onOpen = { openCard(CardKind.CALENDAR) },
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.CALENDAR_WIDE -> {
@@ -1130,6 +1129,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     onRequestPermission = widgetExtras.onRequestCalendarPermission,
                     onRefresh = widgetExtras.onRefreshCalendar,
+                        onOpen = { openCard(CardKind.CALENDAR) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1177,7 +1177,7 @@ fun WidgetCard(
                         isEditMode = isEditMode,
                         isLiveActive = isLiveActive,
                         onRefreshWeather = onRefreshWeather,
-                        onOpenWeather = openWeather,
+                        onOpenCard = openCard,
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1191,7 +1191,7 @@ fun WidgetCard(
                         isEditMode = isEditMode,
                         isLiveActive = isLiveActive,
                         onRefresh = onRefreshWeather,
-                        onOpen = openWeather,
+                        onOpen = { openCard(CardKind.WEATHER) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1202,6 +1202,7 @@ fun WidgetCard(
                         hasCalendarAccess = widgetExtras.hasCalendarAccess,
                         isEditMode = isEditMode,
                         onRequestPermission = widgetExtras.onRequestCalendarPermission,
+                        onOpen = { openCard(CardKind.CALENDAR) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1226,7 +1227,7 @@ fun WidgetCard(
                         isWide = false,
                         isEditMode = isEditMode,
                         onRequestActivityPermission = widgetExtras.onRequestActivityPermission,
-                        onOpenGoalEditor = widgetExtras.onOpenHabitsEditor,
+                        onOpen = { openCard(CardKind.STEPS) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1238,7 +1239,7 @@ fun WidgetCard(
                         isWide = true,
                         isEditMode = isEditMode,
                         onRequestActivityPermission = widgetExtras.onRequestActivityPermission,
-                        onOpenGoalEditor = widgetExtras.onOpenHabitsEditor,
+                        onOpen = { openCard(CardKind.STEPS) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1743,9 +1744,9 @@ private fun BatterySmallWidget(
 @Composable
 private fun CalendarSmallWidget(
     isEditMode: Boolean,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val plLocale = remember { AppText.locale }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
@@ -1770,7 +1771,7 @@ private fun CalendarSmallWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = { CalendarHub.openCalendarApp(context) },
+                onClick = onOpen,
                 onLongClick = onLongClick
             )
     ) {
