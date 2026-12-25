@@ -301,6 +301,8 @@ data class LauncherSettings(
     val smartStackEnabled: Boolean = true,
     val photoWidgetFiles: List<String> = emptyList(),
     val photoWidgetAutoRotate: Boolean = true,
+    /** Co ile sekund ramka zmienia zdjęcie. */
+    val photoWidgetSeconds: Int = PhotoPace.DEFAULT,
     val weatherCity: String = "Warszawa",
     val weatherLat: Double = 52.2297,
     val weatherLon: Double = 21.0122,

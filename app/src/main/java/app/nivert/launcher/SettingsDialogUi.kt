@@ -860,6 +860,7 @@ private fun UpdatesPage(
 ) {
     val context = LocalContext.current
     var autoDownload by remember { mutableStateOf(OtaHub.isAutoDownloadEnabled(context)) }
+    var autoInstall by remember { mutableStateOf(OtaHub.isAutoInstallEnabled(context)) }
 
     SettingsGroup(header = str(R.string.version)) {
         SettingsValueRow(
@@ -901,6 +902,15 @@ private fun UpdatesPage(
             onCheckedChange = { enabled ->
                 autoDownload = enabled
                 OtaHub.setAutoDownloadEnabled(context, enabled)
+            }
+        )
+        SettingsToggleRow(
+            label = str(R.string.install_when_screen_is_off),
+            subtitle = str(R.string.without_asking_while_phone_rests),
+            checked = autoInstall,
+            onCheckedChange = { enabled ->
+                autoInstall = enabled
+                OtaHub.setAutoInstallEnabled(context, enabled)
             }
         )
         if (!hasPostNotificationsAccess) {
@@ -1739,6 +1749,9 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
             onClick = actions.onPickPhotoWidgetImages
         )
     }
+    if (settings.photoWidgetAutoRotate) PhotoPaceGroup(settings.photoWidgetSeconds) {
+        actions.onUpdateSettings(settings.copy(photoWidgetSeconds = it))
+    }
     if (count > 0) {
         SettingsGroup {
             SettingsActionRow(
@@ -1756,6 +1769,29 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
                 }
             )
         }
+    }
+}
+
+/** Gotowe czasy pod ręką, a „Własny” odsłania suwak od kilku sekund do godziny. */
+@Composable
+private fun PhotoPaceGroup(seconds: Int, onChange: (Int) -> Unit) {
+    var custom by remember { mutableStateOf(seconds !in PhotoPace.PRESETS) }
+    SettingsGroup(header = str(R.string.new_photo_every)) {
+        SettingsSegmentedRow(
+            options = PhotoPace.PRESETS.map(PhotoPace::text) + str(R.string.custom_time),
+            selectedIndex = if (custom) PhotoPace.PRESETS.size else PhotoPace.PRESETS.indexOf(seconds),
+            onSelect = { index ->
+                custom = index == PhotoPace.PRESETS.size
+                PhotoPace.PRESETS.getOrNull(index)?.let(onChange)
+            }
+        )
+        if (custom) SettingsSliderRow(
+            label = str(R.string.time_2),
+            valueText = { PhotoPace.text(PhotoPace.STEPS[it.roundToInt()]) },
+            value = PhotoPace.step(seconds).toFloat(),
+            valueRange = 0f..PhotoPace.STEPS.lastIndex.toFloat(),
+            onValueChange = { onChange(PhotoPace.STEPS[it.roundToInt()]) }
+        )
     }
 }
 

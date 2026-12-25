@@ -297,6 +297,7 @@ object LauncherStateCodec {
                 swipeDownAction = settings.swipeDownAction.name,
                 smartStackEnabled = settings.smartStackEnabled,
                 photoWidgetAutoRotate = settings.photoWidgetAutoRotate,
+                photoWidgetSeconds = settings.photoWidgetSeconds,
                 photoWidgetFiles = if (includeCustomFiles && settings.photoWidgetFiles.isNotEmpty()) {
                     settings.photoWidgetFiles
                 } else {
@@ -367,6 +368,7 @@ object LauncherStateCodec {
                 swipeDownAction = enumOrDefault(s.swipeDownAction, GestureAction.NOTIFICATIONS),
                 smartStackEnabled = s.smartStackEnabled,
                 photoWidgetAutoRotate = s.photoWidgetAutoRotate,
+                photoWidgetSeconds = s.photoWidgetSeconds.coerceIn(PhotoPace.STEPS.first(), PhotoPace.STEPS.last()),
                 photoWidgetFiles = s.photoWidgetFiles.orEmpty().filter { it.isNotBlank() },
                 weatherCity = s.weatherCity,
                 weatherLat = s.weatherLat,
@@ -740,6 +742,7 @@ private data class LauncherSettingsDto(
     val swipeDownAction: String = "NOTIFICATIONS",
     val smartStackEnabled: Boolean = true,
     val photoWidgetAutoRotate: Boolean = true,
+    val photoWidgetSeconds: Int = PhotoPace.DEFAULT,
     val photoWidgetFiles: List<String>? = null,
     val weatherCity: String = "Warszawa",
     val weatherLat: Double = 52.2297,

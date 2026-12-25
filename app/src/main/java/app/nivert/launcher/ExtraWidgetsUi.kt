@@ -45,6 +45,7 @@ data class WidgetExtras(
     val onToggleChecklistItem: (String) -> Unit = {},
     val photoFiles: List<String> = emptyList(),
     val photoAutoRotate: Boolean = true,
+    val photoSeconds: Int = PhotoPace.DEFAULT,
     val onPickPhotoWidgetImages: () -> Unit = {},
     val stepGoal: Int = 8000,
     val habits: List<HabitItem> = emptyList(),

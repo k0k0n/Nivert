@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import android.os.SystemClock
 import android.app.AlarmManager
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.BroadcastReceiver
@@ -15,6 +16,9 @@ import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -1048,10 +1052,12 @@ fun WidgetCard(
                 WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> PhotoFrameWidget(
                     photoFiles = widgetExtras.photoFiles,
                     autoRotate = widgetExtras.photoAutoRotate,
+                    every = widgetExtras.photoSeconds * 1_000L,
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                     onPickPhotos = widgetExtras.onPickPhotoWidgetImages,
-                    onLongClick = onEnterEditMode
+                    onLongClick = onEnterEditMode,
+                    turn = remember(widgetType) { PhotoTurn.of(widgetType.name, SystemClock.elapsedRealtime()) }
                 )
                 WidgetType.WEATHER_SMALL -> {
                     val weatherData by WeatherHub.weather.collectAsStateWithLifecycle()
@@ -2123,34 +2129,47 @@ private fun ClockAnalogSmallWidget(
 private fun PhotoFrameWidget(
     photoFiles: List<String>,
     autoRotate: Boolean,
+    every: Long,
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onPickPhotos: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    turn: PhotoTurn
 ) {
     val context = LocalContext.current
-    var currentIndex by remember(photoFiles.size) { mutableIntStateOf(0) }
+    var currentIndex by remember(photoFiles.size) { mutableIntStateOf(turn.indexIn(photoFiles)) }
+    val safeIndex = if (photoFiles.isNotEmpty()) currentIndex.coerceIn(0, photoFiles.lastIndex) else 0
+    val activeFile = photoFiles.getOrNull(safeIndex)
+    var touched by remember { mutableStateOf<Offset?>(null) }
+    fun next() {
+        currentIndex = (currentIndex + 1) % photoFiles.size
+        turn.changed(photoFiles[currentIndex], SystemClock.elapsedRealtime())
+    }
 
+    // Czas od ostatniej zmiany liczy się także pod innymi aplikacjami. Gdy minął, zdjęcie zmienia się chwilę po
+    // powrocie na pulpit, a nie dopiero po całym odstępie patrzenia na ekran.
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(photoFiles.size, autoRotate, isLiveActive, owner) {
+    LaunchedEffect(photoFiles, autoRotate, every, isLiveActive, owner, currentIndex) {
         if (autoRotate && photoFiles.size > 1 && isLiveActive) owner.whileOnTop {
-            while (true) {
-                delay(45_000L)
-                currentIndex = (currentIndex + 1) % photoFiles.size
-            }
+            delay(turn.untilNext(SystemClock.elapsedRealtime(), every))
+            touched = null
+            next()
         }
     }
 
-    val safeIndex = if (photoFiles.isNotEmpty()) currentIndex.coerceIn(0, photoFiles.lastIndex) else 0
-    val activeFile = photoFiles.getOrNull(safeIndex)
-    var loadedBitmap by remember(activeFile) { mutableStateOf<ImageBitmap?>(null) }
+    // Poprzednie zdjęcie zostaje, aż wczyta się nowe: bez pustej ramki między nimi.
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(activeFile) {
-        loadedBitmap = activeFile?.let { PhotoWidgetHub.loadPhoto(context, it) }
+        val loaded = activeFile?.let { PhotoWidgetHub.loadPhoto(context, it) }
+        if (loaded != null || activeFile == null) shown = loaded
+        if (photoFiles.size > 1) PhotoWidgetHub.loadPhoto(context, photoFiles[(safeIndex + 1) % photoFiles.size])
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // Tylko podgląda dotyk: stąd ruszy kropla z następnym zdjęciem.
+            .pointerInput(Unit) { awaitEachGesture { touched = awaitFirstDown(requireUnconsumed = false).position } }
             .then(
                 if (!isEditMode) {
                     Modifier.combinedClickable(
@@ -2160,7 +2179,7 @@ private fun PhotoFrameWidget(
                             if (photoFiles.isEmpty()) {
                                 onPickPhotos()
                             } else if (photoFiles.size > 1) {
-                                currentIndex = (safeIndex + 1) % photoFiles.size
+                                next()
                             } else {
                                 onPickPhotos()
                             }
@@ -2172,11 +2191,11 @@ private fun PhotoFrameWidget(
                 }
             )
     ) {
-        if (loadedBitmap != null) {
-            Image(
-                bitmap = loadedBitmap!!,
-                contentDescription = str(R.string.photo_in_the_widget),
-                contentScale = ContentScale.Crop,
+        if (shown != null) {
+            PhotoDrop(
+                photo = shown!!,
+                description = str(R.string.photo_in_the_widget),
+                from = { touched.also { touched = null } },
                 modifier = Modifier.fillMaxSize()
             )
             // Subtle bottom vignette for glass controls legibility

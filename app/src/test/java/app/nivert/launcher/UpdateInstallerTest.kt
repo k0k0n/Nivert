@@ -1,8 +1,10 @@
 package app.nivert.launcher
 
 import android.app.Application
+import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Intent
+import android.os.PowerManager
 import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +88,36 @@ class UpdateInstallerTest {
         shadowOf(context.packageManager).setCanRequestPackageInstalls(true)
         OtaHub.continueAfterPermission(context)
         assertEquals(1, installer.mySessions.size)
+    }
+
+    @Test fun unattendedInstallOpensNoWindows() {
+        for (reply in listOf(PackageInstaller.STATUS_PENDING_USER_ACTION, PackageInstaller.STATUS_FAILURE)) {
+            OtaHub.installDownloadedApk(context, alone = true)
+            assertEquals(OtaStatus.INSTALLING, OtaHub.state.value.status)
+            answer(reply, Intent("pytanie.systemu"))
+            assertNull("nikt nie patrzy, więc bez okien", shadowOf(context).nextStartedActivity)
+            assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        }
+    }
+
+    @Config(sdk = [35], qualifiers = "pl")
+    @Test fun readyUpdateWaitsForTheScreenToGoOff() {
+        val power = shadowOf(context.getSystemService(PowerManager::class.java))
+        val notes = shadowOf(context.getSystemService(NotificationManager::class.java))
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val ready = OtaHub.state.value.availableRelease!!
+        assertTrue("domyślnie włączone", OtaHub.isAutoInstallEnabled(context))
+        power.setIsInteractive(true)
+        OtaHub.onReady(context, ready)
+        assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        assertEquals("cisza, bo zainstaluje się sama", 0, notes.size())
+        power.setIsInteractive(false)
+        OtaHub.onReady(context, ready)
+        assertEquals(OtaStatus.INSTALLING, OtaHub.state.value.status)
+        OtaHub.onInstallStopped("nie wyszło")
+        OtaHub.onReady(context, ready)
+        assertEquals("druga próba czeka na palec", OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        assertEquals(1, notes.size())
     }
 
     @Test fun checksEveryQuarterAndOnlyOnce() {

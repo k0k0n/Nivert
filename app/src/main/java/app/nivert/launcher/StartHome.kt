@@ -813,6 +813,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
         state.checklist,
         settings.photoWidgetFiles,
         settings.photoWidgetAutoRotate,
+        settings.photoWidgetSeconds,
         state.stepGoal,
         state.habits,
         state.countdowns,
@@ -832,6 +833,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             },
             photoFiles = settings.photoWidgetFiles,
             photoAutoRotate = settings.photoWidgetAutoRotate,
+            photoSeconds = settings.photoWidgetSeconds,
             onPickPhotoWidgetImages = {
                 launchers.widgetPhotos.launch("image/*")
             },

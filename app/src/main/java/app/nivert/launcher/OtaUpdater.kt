@@ -12,6 +12,7 @@ import android.content.res.Resources
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -93,6 +94,8 @@ object OtaHub {
     private const val KEY_LAST_NOTIFIED_TAG = "ota_last_notified_tag"
     private const val KEY_LAST_NOTIFIED_READY_TAG = "ota_last_notified_ready_tag"
     private const val KEY_AUTO_DOWNLOAD = "ota_auto_download"
+    private const val KEY_AUTO_INSTALL = "ota_auto_install"
+    private const val KEY_ATTEMPTED_TAG = "ota_attempted_tag"
     private const val KEY_DOWNLOADED_TAG = "ota_downloaded_tag"
     private const val KEY_DOWNLOADED_SHA256 = "ota_downloaded_sha256"
     private const val LOG_TAG = "OtaHub"
@@ -116,6 +119,9 @@ object OtaHub {
     /** Ktoś czeka przy oknie aktualizacji, więc po pobraniu od razu instalujemy. Zamknięte okno to odwołuje. */
     private var installWhenDownloaded = false
     private var waitsForPermission = false
+
+    /** Instalacja ruszyła sama przy zgaszonym ekranie: nie otwiera żadnych okien, najwyżej zostawia powiadomienie. */
+    private var unattended = false
     private var installJob: Job? = null
 
     @VisibleForTesting
@@ -171,6 +177,32 @@ object OtaHub {
             .edit()
             .putBoolean(KEY_AUTO_DOWNLOAD, enabled)
             .apply()
+    }
+
+    /** Instalacja bez pytania, gdy telefon leży ze zgaszonym ekranem. Od Androida 12 system na to pozwala. */
+    fun isAutoInstallEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_INSTALL, true)
+
+    fun setAutoInstallEnabled(context: Context, enabled: Boolean) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO_INSTALL, enabled).apply()
+
+    /** Pobrana wersja czeka: instaluje się sama przy zgaszonym ekranie albo mówi o sobie powiadomieniem. */
+    @VisibleForTesting
+    internal fun onReady(context: Context, release: OtaReleaseInfo) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val inUse = context.getSystemService(PowerManager::class.java)?.isInteractive != false
+        // Raz na wersję: nieudanej instalacji nie powtarzamy w kółko, tylko czeka na palec.
+        val alone = isAutoInstallEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            prefs.getString(KEY_ATTEMPTED_TAG, "") != release.tagName && context.packageManager.canRequestPackageInstalls()
+        if (alone && inUse) {
+            // Zainstaluje się sama, gdy ekran zgaśnie, więc nie ma o co zaczepiać powiadomieniem.
+            Log.i(LOG_TAG, "${release.tagName} czeka na zgaszony ekran")
+        } else if (alone) {
+            prefs.edit().putString(KEY_ATTEMPTED_TAG, release.tagName).apply()
+            installDownloadedApk(context, alone = true)
+        } else {
+            postSystemUpdateNotification(context, release, readyToInstall = true)
+        }
     }
 
     private fun getCachedApkForTag(context: Context, release: OtaReleaseInfo): File? {
@@ -238,8 +270,12 @@ object OtaHub {
             OtaStatus.ERROR ->
                 if ((_state.value.availableRelease?.versionCode ?: 0L) > _state.value.currentVersionCode) startDownloadAndInstall(context)
                 else startCheckForUpdate(context)
-            // Proces wystartował od nowa i nie zna jeszcze wydania: najpierw sprawdzamy.
-            else -> startCheckForUpdate(context, silent = false)
+            // Proces wystartował od nowa i nie zna jeszcze wydania: najpierw sprawdzamy, a potem od razu instalujemy,
+            // bo o to ktoś właśnie poprosił, stukając powiadomienie.
+            else -> {
+                startCheckForUpdate(context, silent = false)
+                installWhenDownloaded = true
+            }
         }
     }
 
@@ -427,7 +463,7 @@ object OtaHub {
                             downloadedApkPath = cachedApk.absolutePath,
                             message = str(R.string.ready_to_install_v_build, release.versionName, release.versionCode)
                         )
-                        postSystemUpdateNotification(context, release, readyToInstall = true)
+                        if (installWhenDownloaded) installDownloadedApk(context) else onReady(context, release)
                     } else {
                         _state.value = OtaUiState(
                             status = OtaStatus.UPDATE_AVAILABLE,
@@ -436,13 +472,14 @@ object OtaHub {
                             availableRelease = release,
                             message = str(R.string.new_version_available_v_build, release.versionName, release.versionCode)
                         )
-                        if (isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)) {
+                        if (installWhenDownloaded || isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)) {
                             downloadInternal(context)
                         } else {
                             postSystemUpdateNotification(context, release, readyToInstall = false)
                         }
                     }
                 } else if (!silent) {
+                    installWhenDownloaded = false
                     _state.value = OtaUiState(
                         status = OtaStatus.UP_TO_DATE,
                         currentVersionName = curName,
@@ -454,6 +491,7 @@ object OtaHub {
             },
             onFailure = { err ->
                 if (!silent) {
+                    installWhenDownloaded = false
                     _state.update { it.copy(
                         status = OtaStatus.ERROR,
                         currentVersionName = curName,
@@ -513,7 +551,7 @@ object OtaHub {
                         installDownloadedApk(context)
                     }
                 } else {
-                    postSystemUpdateNotification(context, release, readyToInstall = true)
+                    withContext(Dispatchers.Main) { onReady(context, release) }
                 }
             },
             onFailure = { err ->
@@ -534,8 +572,9 @@ object OtaHub {
         )
     }
 
-    fun installDownloadedApk(context: Context) {
+    fun installDownloadedApk(context: Context, alone: Boolean = false) {
         val appCtx = context.applicationContext
+        unattended = alone
         installWhenDownloaded = false
         waitsForPermission = false
         if (_state.value.status == OtaStatus.INSTALLING) return
@@ -588,7 +627,17 @@ object OtaHub {
         installDownloadedApk(context)
     }
 
+    /** Nikt nie patrzy: zamiast okna systemu zostaje powiadomienie „pobrana, zainstaluj”. */
+    private fun leaveForLater(context: Context, why: String): Boolean {
+        if (!unattended) return false
+        unattended = false
+        onInstallStopped(why)
+        _state.value.availableRelease?.let { postSystemUpdateNotification(context, it, readyToInstall = true) }
+        return true
+    }
+
     internal fun onInstallNeedsConfirmation(context: Context, question: Intent?) {
+        if (leaveForLater(context, "")) return
         if (question == null) return onSessionRefused(context)
         _state.update { it.copy(message = str(R.string.confirm_the_update_in_the_system)) }
         try {
@@ -609,6 +658,7 @@ object OtaHub {
     /** Niektóre nakładki producentów blokują sesje. Wtedy zostaje zwykły instalator, który sam powie, co mu nie pasuje. */
     internal fun onSessionRefused(context: Context) {
         if (_state.value.status != OtaStatus.INSTALLING) return
+        if (leaveForLater(context, "")) return
         onInstallStopped(str(R.string.finish_in_the_system_installer))
         val apkFile = _state.value.downloadedApkPath?.let(::File) ?: return
         try {

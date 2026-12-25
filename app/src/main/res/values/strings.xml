@@ -483,6 +483,8 @@
     <string name="detect_city_with_gps">Detect city with GPS</string>
     <string name="follow_my_location_automatically">Follow my location automatically</string>
     <string name="album">Album (%1$s)</string>
+    <string name="install_when_screen_is_off">Install when the screen is off</string>
+    <string name="without_asking_while_phone_rests">without asking, while you are not using the phone</string>
     <string name="change_photos_automatically">Change photos automatically</string>
     <string name="choose_photos">Choose photos</string>
     <string name="add_more_photos">Add more photos</string>
@@ -1060,4 +1062,6 @@
     <string name="new_version_size">New version • %1$s</string>
     <string name="downloaded_and_ready">Downloaded, ready to install</string>
     <string name="retry">Retry</string>
+    <string name="new_photo_every">New photo every</string>
+    <string name="custom_time">Custom</string>
 </resources>

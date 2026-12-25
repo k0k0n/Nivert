@@ -13,6 +13,46 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import kotlin.math.abs
+
+/** Które zdjęcie pokazuje ramka i od kiedy. Przeżywa odejście strony z ekranu i wyjście z launchera. */
+class PhotoTurn(private var since: Long) {
+    private var file: String? = null
+
+    fun indexIn(files: List<String>): Int = files.indexOf(file).coerceAtLeast(0)
+
+    fun changed(name: String, now: Long) {
+        file = name
+        since = now
+    }
+
+    /** Ile jeszcze czekać. Po powrocie na pulpit chwilę dłużej, żeby zmianę było widać. */
+    fun untilNext(now: Long, every: Long): Long = (since + every - now).coerceIn(SETTLE_MS, every)
+
+    companion object {
+        const val SETTLE_MS = 1_200L
+        private val turns = HashMap<String, PhotoTurn>()
+
+        /** Główny wątek. [widget]: rozmiar ramki, bo każda zmienia zdjęcia osobno. */
+        fun of(widget: String, now: Long): PhotoTurn = turns.getOrPut(widget) { PhotoTurn(now) }
+    }
+}
+
+/** Co ile zmienia się zdjęcie: cztery gotowe czasy i dłuższa lista pod „Własny”. */
+object PhotoPace {
+    const val DEFAULT = 45
+    val PRESETS = listOf(15, 30, 45, 60)
+    val STEPS = listOf(5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 90, 120, 180, 300, 600, 900, 1_800, 3_600)
+
+    /** Miejsce na suwaku; czas spoza listy trafia na najbliższy. */
+    fun step(seconds: Int): Int = STEPS.indices.minBy { abs(STEPS[it] - seconds) }
+
+    fun text(seconds: Int): String = when {
+        seconds <= 60 -> "$seconds s"
+        seconds % 60 == 0 -> "${seconds / 60} min"
+        else -> "${seconds / 60} min ${seconds % 60} s"
+    }
+}
 
 object PhotoWidgetHub {
     private val bitmapCache = object : LruCache<String, ImageBitmap>(10) {}

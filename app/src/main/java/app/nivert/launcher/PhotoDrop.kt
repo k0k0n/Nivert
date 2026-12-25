@@ -1,0 +1,180 @@
+package app.nivert.launcher
+
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+// Ramka zdjęć: nowe zdjęcie rozlewa się kroplą od miejsca dotknięcia, a jej krawędź załamuje obraz jak szkło.
+
+/** Jedna kropla: zdjęcie, skąd rośnie i jak daleko już jest (0..1). */
+private class Drop(val photo: ImageBitmap, val from: Offset?, start: Float) {
+    val grow = Animatable(start)
+    var pen: Any? = null
+}
+
+internal object PhotoDrops {
+    const val GROW_MS = 850
+
+    /** Rusza od razu i zwalnia przy brzegach. Na końcu krawędź jest już poza kartą. */
+    fun radius(t: Float, at: Offset, size: Size, band: Float): Float {
+        val far = hypot(maxOf(at.x, size.width - at.x), maxOf(at.y, size.height - at.y))
+        return (1f - (1f - t.coerceIn(0f, 1f)).pow(2.2f)) * (far + band)
+    }
+
+    /** Skala i przesunięcie zdjęcia, które wypełnia kartę bez zniekształceń. */
+    fun crop(photo: Size, card: Size): Rect {
+        val scale = maxOf(card.width / photo.width, card.height / photo.height)
+        val w = photo.width * scale
+        val h = photo.height * scale
+        return Rect(Offset((card.width - w) / 2f, (card.height - h) / 2f), Size(w, h))
+    }
+}
+
+/** [from]: miejsce ostatniego dotknięcia albo null, gdy zdjęcie zmieniło się samo (wtedy kropla rośnie od środka). */
+@Composable
+internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offset?, modifier: Modifier = Modifier) {
+    val drops = remember { mutableStateListOf(Drop(photo, null, 1f)) }
+    val scope = rememberCoroutineScope()
+    val glass = LocalLiquidLens.current && lensSupported()
+    LaunchedEffect(photo) {
+        if (drops.last().photo === photo) return@LaunchedEffect
+        val drop = Drop(photo, from(), 0f)
+        drops += drop
+        // Osobno od efektu: kolejne stuknięcie dokłada następną kroplę, a ta rośnie dalej.
+        scope.launch {
+            drop.grow.animateTo(1f, tween(PhotoDrops.GROW_MS, easing = LinearEasing))
+            if (drop in drops) while (drops.first() !== drop) drops.removeAt(0)
+        }
+    }
+    Canvas(modifier.semantics { contentDescription = description; role = Role.Image }) {
+        drops.forEachIndexed { i, drop ->
+            val t = drop.grow.value
+            if (t >= 1f) return@forEachIndexed photo(drop.photo)
+            val pen = if (glass) drop.pen ?: lensShader(PHOTO_DROP_SHADER)?.also { drop.pen = it } else null
+            val under = drops.getOrNull(i - 1)
+            if (Build.VERSION.SDK_INT >= 33 && pen is RuntimeShader && under != null) {
+                refractingDrop(pen, drop, under.photo, calm = under.grow.value >= 1f, t = t)
+            } else plainDrop(drop, t)
+        }
+    }
+}
+
+private fun DrawScope.photo(image: ImageBitmap) {
+    val r = PhotoDrops.crop(Size(image.width.toFloat(), image.height.toFloat()), size)
+    drawImage(
+        image,
+        dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
+        dstSize = IntSize(r.width.roundToInt(), r.height.roundToInt())
+    )
+}
+
+/** Bez shaderów: to samo koło z jasnym brzegiem, tylko bez załamania. */
+private fun DrawScope.plainDrop(drop: Drop, t: Float) {
+    val at = drop.from ?: center
+    val r = PhotoDrops.radius(t, at, size, 0f)
+    if (r < 1f) return
+    clipPath(Path().apply { addOval(Rect(at, r)) }) { photo(drop.photo) }
+    drawCircle(Color.White.copy(alpha = 0.55f * (1f - t * t * t)), r, at, style = Stroke(1.5.dp.toPx()))
+}
+
+@RequiresApi(33)
+private fun fitted(image: ImageBitmap, card: Size): BitmapShader {
+    val r = PhotoDrops.crop(Size(image.width.toFloat(), image.height.toFloat()), card)
+    return BitmapShader(image.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        filterMode = BitmapShader.FILTER_MODE_LINEAR
+        setLocalMatrix(Matrix().apply { setScale(r.width / image.width, r.height / image.height); postTranslate(r.left, r.top) })
+    }
+}
+
+/** [calm]: pod spodem leży gotowe zdjęcie, więc może się po nim rozejść fala. Na innej kropli byłoby widać szew. */
+@RequiresApi(33)
+private fun DrawScope.refractingDrop(shader: RuntimeShader, drop: Drop, under: ImageBitmap, calm: Boolean, t: Float) {
+    val band = 34.dp.toPx()
+    val at = drop.from ?: center
+    shader.setInputShader("next", fitted(drop.photo, size))
+    shader.setInputShader("under", fitted(under, size))
+    shader.setFloatUniform("at", at.x, at.y)
+    shader.setFloatUniform("reach", PhotoDrops.radius(t, at, size, band))
+    shader.setFloatUniform("band", band)
+    shader.setFloatUniform("fade", 1f - t * t * t)
+    shader.setFloatUniform("ripple", if (calm) 1f else 0f)
+    shader.setFloatUniform("dp", density)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = shader }
+    drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+}
+
+internal const val PHOTO_DROP_SHADER = """
+uniform shader next;
+uniform shader under;
+uniform float2 at;
+uniform float reach;
+uniform float band;
+uniform float fade;
+uniform float ripple;
+uniform float dp;
+
+half4 main(float2 p) {
+    float2 v = p - at;
+    float d = length(v) + 0.001;
+    float2 u = v / d;
+    float s = d - reach;
+    float q = s / band;
+
+    // W kropli: przy brzegu obraz się zagina jak w grubym szkle.
+    float lens = (q > -1.0 && q < 0.0) ? (1.0 + q) * (1.0 + q) : 0.0;
+    half4 inside = next.eval(p - u * lens * band * 0.85 * fade);
+
+    // Poza kroplą: gasnąca fala na poprzednim zdjęciu i cień tuż przy krawędzi.
+    float wave = (q > 0.0 && q < 1.8) ? sin(q * 6.9) * exp(-q * 1.8) * fade : 0.0;
+    half4 old = under.eval(p + u * wave * band * 0.32) * ripple;
+    float a = s / (6.5 * dp) - 0.9;
+    half shade = half(exp(-a * a) * 0.32 * fade);
+    half4 outside = half4(old.rgb * (1.0 - shade), max(old.a, shade));
+
+    half cover = half(smoothstep(0.8 * dp, -0.8 * dp, s));
+    half4 c = mix(outside, inside, cover);
+
+    // Światło pada z lewej od góry, więc tam brzeg jest najjaśniejszy.
+    float b = (s + 1.6 * dp) / (1.7 * dp);
+    float lit = 0.30 + 0.62 * clamp(-dot(u, float2(0.6, 0.8)), 0.0, 1.0);
+    half light = half(exp(-b * b) * lit * fade) * c.a;
+    return half4(min(c.rgb + light, half3(c.a)), c.a);
+}
+"""
