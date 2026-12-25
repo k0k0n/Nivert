@@ -2,7 +2,6 @@ package app.nivert.launcher
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 // Otwarty widżet: karta wyrasta z miejsca, w którym stoi widżet, i tam wraca.
 
@@ -85,7 +83,6 @@ internal fun StartStage.WidgetCardWindow() {
             if (overlay != null) grow.animateTo(1f, tween(CARD_GROW_MS, easing = FastOutSlowInEasing))
             else grow.animateTo(0f, tween(CARD_SHRINK_MS, easing = FastOutSlowInEasing))
         }
-        var picking by remember { mutableStateOf<Pair<LocalDate, (LocalDate) -> Unit>?>(null) }
         val isGrown by remember { derivedStateOf { grow.value == 1f } }
         var sky by remember { mutableStateOf(GlassWeather.now(WeatherHub.weather.value)) }
         SwipeDownToDismissContainer(
@@ -125,17 +122,8 @@ internal fun StartStage.WidgetCardWindow() {
                     CardKind.TASKS -> TasksCard(
                         tasks = state.checklist,
                         onChange = { updateState(state.copy(checklist = it)) },
-                        onPickDay = { start, onDay -> picking = start to onDay },
                         onClose = close
                     )
-                }
-            }
-            val asked = picking
-            if (asked != null) {
-                BackHandler { picking = null }
-                LiquidDatePickerDialog(asked.first, settings, onDismiss = { picking = null }) { day ->
-                    asked.second(day)
-                    picking = null
                 }
             }
         }

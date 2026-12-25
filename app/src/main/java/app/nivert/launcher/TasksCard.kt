@@ -33,22 +33,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
 // Otwarta lista zadań: pisanie, odhaczanie, terminy i przypomnienia.
 
-private val REMIND_AT = listOf(9, 12, 15, 18, 21).map { it * 60 }
-private const val QUARTER = 15
-
 @Composable
-internal fun ColumnScope.TasksCard(tasks: List<ChecklistItem>, onChange: (List<ChecklistItem>) -> Unit, onPickDay: (LocalDate, (LocalDate) -> Unit) -> Unit, onClose: () -> Unit) {
+internal fun ColumnScope.TasksCard(tasks: List<ChecklistItem>, onChange: (List<ChecklistItem>) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptics = rememberLiquidHaptics()
     val now = rememberMinute().toLocalDateTime()
@@ -66,7 +61,7 @@ internal fun ColumnScope.TasksCard(tasks: List<ChecklistItem>, onChange: (List<C
     fun change(id: String, how: (ChecklistItem) -> ChecklistItem) = onChange(tasks.map { if (it.id == id) how(it) else it })
     fun setDue(id: String, due: TaskDue?) {
         haptics.segment()
-        if (due?.minute != null) TimerAlarm.askToNotify(context)
+        if (due?.minute != null && tasks.find { it.id == id }?.due?.minute == null) TimerAlarm.askToNotify(context)
         change(id) { it.copy(due = due) }
     }
     fun add() {
@@ -140,9 +135,6 @@ internal fun ColumnScope.TasksCard(tasks: List<ChecklistItem>, onChange: (List<C
                         onChange(tasks.filterNot { it.id == task.id })
                     },
                     onDue = { setDue(task.id, it) },
-                    onPickDay = {
-                        onPickDay(task.due?.day ?: now.toLocalDate()) { day -> setDue(task.id, TaskDue(day, task.due?.minute).still(now)) }
-                    },
                     modifier = Modifier.animateItem(fadeInSpec = tween(160), placementSpec = tween(260), fadeOutSpec = tween(120))
                 )
             }
@@ -154,9 +146,6 @@ internal fun ColumnScope.TasksCard(tasks: List<ChecklistItem>, onChange: (List<C
     }
 }
 
-/** Godzina, która dzisiaj już minęła, niczego nie przypomni, więc zostaje sam dzień. */
-private fun TaskDue.still(now: LocalDateTime): TaskDue = if (minute != null && isLate(now)) copy(minute = null) else this
-
 @Composable
 private fun TaskRow(
     task: ChecklistItem,
@@ -167,7 +156,6 @@ private fun TaskRow(
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onDue: (TaskDue?) -> Unit,
-    onPickDay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val body by animateColorAsState(LiquidColors.ink(alpha = if (task.isDone) 0.06f else 0.12f), tween(160), label = "taskBody")
@@ -203,7 +191,7 @@ private fun TaskRow(
             enter = expandVertically(tween(220)) + fadeIn(tween(160, delayMillis = 60)),
             exit = shrinkVertically(tween(200)) + fadeOut(tween(100))
         ) {
-            DueEditor(task.due, now, canNotify, onDue, onPickDay, Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp))
+            DueEditor(task.due, now, canNotify, onDue, Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp))
         }
     }
 }
@@ -231,58 +219,4 @@ private fun RowIcon(kind: LiquidIconKind, spoken: String, alpha: Float, onClick:
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = spoken }
     ) { LiquidIcon(kind, size = 16.dp, tint = LiquidColors.ink(alpha = alpha), strokeWidthDp = 2.dp) }
-}
-
-/** Dzień i godzina. Sama godzina oznacza przypomnienie, więc nie ma osobnego przełącznika. */
-@Composable
-private fun DueEditor(due: TaskDue?, now: LocalDateTime, canNotify: Boolean, onDue: (TaskDue?) -> Unit, onPickDay: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    val today = now.toLocalDate()
-    val quick = listOf(today to str(R.string.today), today.plusDays(1) to str(R.string.tomorrow), today.plusDays(7) to str(R.string.in_a_week))
-    Column(modifier) {
-        ChipRow {
-            CardChip(str(R.string.no_deadline), due == null) { onDue(null) }
-            for ((day, name) in quick) CardChip(name, due?.day == day) { onDue(TaskDue(day, due?.minute).still(now)) }
-            val other = due?.day?.takeIf { day -> quick.none { it.first == day } }
-            CardChip(if (other == null) str(R.string.other_day) else TaskRules.words(TaskDue(other), today), other != null, onClick = onPickDay)
-        }
-        AnimatedVisibility(due != null, enter = expandVertically(tween(200)) + fadeIn(tween(160)), exit = shrinkVertically(tween(180)) + fadeOut(tween(100))) {
-            val set = due ?: remember { TaskDue(today) }
-            Column {
-                Text(
-                    str(R.string.reminder_header), color = LiquidColors.ink(alpha = 0.66f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 7.dp)
-                )
-                ChipRow {
-                    CardChip(str(R.string.none), set.minute == null) { onDue(set.copy(minute = null)) }
-                    for (minute in REMIND_AT) if (!set.copy(minute = minute).isLate(now)) {
-                        CardChip(clockText(minute), set.minute == minute) { onDue(set.copy(minute = minute)) }
-                    }
-                }
-                val minute = set.minute
-                if (minute != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 9.dp)) {
-                    fun move(to: Int) {
-                        val next = set.copy(minute = to.coerceIn(0, DAY_MINUTES - QUARTER))
-                        if (next != set && !next.isLate(now)) onDue(next)
-                    }
-                    StepButton("−", str(R.string.earlier)) { move((minute - 1).floorDiv(QUARTER) * QUARTER) }
-                    Text(
-                        clockText(minute), color = LiquidColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 84.dp)
-                    )
-                    StepButton("+", str(R.string.later)) { move((minute / QUARTER + 1) * QUARTER) }
-                }
-                if (minute != null && !canNotify) Text(
-                    text = str(R.string.reminder_blocked),
-                    color = LiquidColors.Ink, fontSize = 12.sp, lineHeight = 16.sp,
-                    modifier = Modifier
-                        .padding(top = 10.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(LiquidColors.Danger.copy(alpha = 0.24f))
-                        .clickable(role = Role.Button) { SystemActions.openNotificationSettings(context) }
-                        .padding(horizontal = 11.dp, vertical = 8.dp)
-                )
-            }
-        }
-    }
 }

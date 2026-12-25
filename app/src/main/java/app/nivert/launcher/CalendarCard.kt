@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -98,12 +99,7 @@ internal fun ColumnScope.CalendarCard(hasAccess: Boolean, isGrown: Boolean, onAs
         CloseCircle(onClose)
     }
     Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth()) {
-        for (name in MonthGrid.names(weekStart)) Text(
-            name, color = LiquidColors.ink(alpha = 0.66f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
-        )
-    }
+    MonthNames(weekStart)
     Spacer(Modifier.height(4.dp))
     HorizontalPager(
         state = pager,
@@ -112,7 +108,7 @@ internal fun ColumnScope.CalendarCard(hasAccess: Boolean, isGrown: Boolean, onAs
         key = { it },
         modifier = Modifier.fillMaxWidth().height(DAY_TALL * 6)
     ) { page ->
-        MonthDays(monthOn(page, start), weekStart, today, day, events) {
+        MonthDays(monthOn(page, start), weekStart, today, day, events, Modifier.fillMaxSize()) {
             haptics.segment()
             day = it
         }
@@ -177,7 +173,17 @@ internal fun ColumnScope.CalendarCard(hasAccess: Boolean, isGrown: Boolean, onAs
 private val DAY_TALL = 40.dp
 
 @Composable
-private fun MonthArrow(sign: String, spoken: String, onClick: () -> Unit) {
+internal fun MonthNames(weekStart: DayOfWeek, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth()) {
+        for (name in MonthGrid.names(weekStart)) Text(
+            name, color = LiquidColors.ink(alpha = 0.66f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+internal fun MonthArrow(sign: String, spoken: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -189,19 +195,23 @@ private fun MonthArrow(sign: String, spoken: String, onClick: () -> Unit) {
     ) { Text(sign, color = LiquidColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(y = (-1).dp)) }
 }
 
+/** Dni przed [from] są przygaszone i nie da się ich wybrać. */
 @Composable
-private fun MonthDays(
+internal fun MonthDays(
     month: YearMonth,
     weekStart: DayOfWeek,
     today: LocalDate,
-    chosen: LocalDate,
+    chosen: LocalDate?,
     events: Map<LocalDate, List<CalendarEntry>>,
+    modifier: Modifier,
+    tall: Dp = DAY_TALL,
+    from: LocalDate? = null,
     onDay: (LocalDate) -> Unit
 ) {
     val offset = MonthGrid.offset(month, weekStart)
     val spoken = remember { DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMMM"), AppText.locale) }
-    Column(Modifier.fillMaxSize()) {
-        for (row in 0 until (offset + month.lengthOfMonth() + 6) / 7) Row(Modifier.fillMaxWidth().height(DAY_TALL)) {
+    Column(modifier) {
+        for (row in 0 until (offset + month.lengthOfMonth() + 6) / 7) Row(Modifier.fillMaxWidth().height(tall)) {
             for (column in 0 until 7) {
                 val number = row * 7 + column - offset + 1
                 if (number !in 1..month.lengthOfMonth()) {
@@ -210,12 +220,13 @@ private fun MonthDays(
                 }
                 val day = month.atDay(number)
                 val isChosen = day == chosen
+                val isOpen = from == null || day >= from
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onDay(day) }
+                        .clickable(remember { MutableInteractionSource() }, indication = null, enabled = isOpen, role = Role.Button) { onDay(day) }
                         .semantics {
                             contentDescription = day.format(spoken)
                             selected = isChosen
@@ -229,7 +240,7 @@ private fun MonthDays(
                     ) {
                         Text(
                             text = number.toString(),
-                            color = if (isChosen) LiquidColors.OnAccent else LiquidColors.Ink,
+                            color = if (isChosen) LiquidColors.OnAccent else LiquidColors.ink(alpha = if (isOpen) 1f else 0.34f),
                             fontSize = 14.sp,
                             fontWeight = if (isChosen || day == today) FontWeight.Bold else FontWeight.Normal
                         )

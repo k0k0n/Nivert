@@ -1,5 +1,8 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -130,11 +132,15 @@ fun HabitsCountdownEditorDialog(
     var dateError by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
+    // Szkło jest przezroczyste, więc pod kalendarzem edytor gaśnie. Inaczej liczby i napisy leżałyby na sobie.
+    val shown by animateFloatAsState(if (showDatePicker) 0f else 1f, tween(140), label = "editorUnderPicker")
+
     WindowFrame(onDismiss, PaddingValues(horizontal = 16.dp, vertical = 16.dp), aboveKeyboard = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.84f)
+                .graphicsLayer { alpha = shown }
                 .windowGlass(28.dp, settings, surface)
                 .keepsTaps()
                 .padding(18.dp)
@@ -421,7 +427,6 @@ fun LiquidDatePickerDialog(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
             .silentClick(onDismiss)
             .padding(horizontal = 12.dp)
     ) {

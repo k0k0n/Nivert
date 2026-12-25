@@ -977,7 +977,6 @@
     <string name="in_a_week">In a week</string>
     <string name="no_deadline">No deadline</string>
     <string name="other_day">Other day</string>
-    <string name="reminder_header">REMINDER</string>
     <string name="earlier">Earlier</string>
     <string name="later">Later</string>
     <string name="reminder_blocked">Nivert notifications are off, so the reminder will not arrive. Tap to turn them on.</string>
@@ -989,6 +988,10 @@
     <string name="not_now">Not now</string>
     <string name="choose_photo">Choose a photo</string>
     <string name="setting_wallpaper">Setting…</string>
+    <string name="remind_at">Remind me at</string>
+    <string name="hour_wheel">Hour</string>
+    <string name="minute_wheel">Minutes</string>
+    <string name="time_already_passed">This time has already passed, so there will be no reminder</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d task</item>
         <item quantity="other">%1$d tasks</item>

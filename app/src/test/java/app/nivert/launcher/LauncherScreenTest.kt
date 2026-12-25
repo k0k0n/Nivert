@@ -1,5 +1,7 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.Manifest
 import android.app.Application
 import android.content.ComponentName
@@ -527,15 +529,36 @@ class LauncherScreenTest {
         pass(300)
         tap("Dodaj")
         assertShown("Bez terminu", "Dziś", "Jutro", "Inny dzień")
-        assertHidden("PRZYPOMNIENIE")
+        assertHidden("Przypomnij o")
+        fun due() = model.state.value.checklist.single().due
+        // Godzina jest do ustawienia od razu po wybraniu dnia.
+        val tomorrow = LocalDate.now().plusDays(1)
         tap("Jutro")
-        tap("18:00")
-        assertEquals(TaskDue(LocalDate.now().plusDays(1), 18 * 60), model.state.value.checklist.single().due)
+        assertShown("Przypomnij o")
+        assertEquals(TaskDue(tomorrow, 9 * 60), due())
+        fun turn(name: String, rows: Int) {
+            val wheel = rule.onNodeWithContentDescription(name, useUnmergedTree = true)
+            val row = wheel.fetchSemanticsNode().size.height / 3f
+            wheel.performTouchInput { down(center) }
+            repeat(10) {
+                wheel.performTouchInput { moveBy(Offset(0f, -(row * rows + viewConfiguration.touchSlop) / 10f)) }
+                pass(100)
+            }
+            wheel.performTouchInput { up() }
+            pass(1_500)
+        }
+        turn("Godzina", 2)
+        assertEquals(TaskDue(tomorrow, 11 * 60), due())
+        turn("Minuty", 1)
+        assertEquals(TaskDue(tomorrow, 11 * 60 + 5), due())
+        // Miesiąc rozwija się w karcie i zastępuje kółka, zamiast leżeć na nich.
         tap("Inny dzień")
-        assertShown("Wybierz datę")
-        back()
-        assertHidden("Wybierz datę")
-        assertShown("Checklista i Notatki")
+        assertHidden("Przypomnij o")
+        rule.onNodeWithContentDescription("Następny miesiąc", useUnmergedTree = true).performClick()
+        pass(500)
+        tap("20")
+        assertShown("Przypomnij o")
+        assertEquals(TaskDue(java.time.YearMonth.now().plusMonths(1).atDay(20), 11 * 60 + 5), due())
         back()
         assertHidden("Checklista i Notatki")
         assertShown("Oddać książki")

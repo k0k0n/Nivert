@@ -976,7 +976,6 @@
     <string name="in_a_week">Za tydzień</string>
     <string name="no_deadline">Bez terminu</string>
     <string name="other_day">Inny dzień</string>
-    <string name="reminder_header">PRZYPOMNIENIE</string>
     <string name="earlier">Wcześniej</string>
     <string name="later">Później</string>
     <string name="reminder_blocked">Powiadomienia Niverta są wyłączone, więc przypomnienie nie przyjdzie. Dotknij, aby je włączyć.</string>
@@ -988,6 +987,10 @@
     <string name="not_now">Nie teraz</string>
     <string name="choose_photo">Wybierz zdjęcie</string>
     <string name="setting_wallpaper">Ustawiam…</string>
+    <string name="remind_at">Przypomnij o</string>
+    <string name="hour_wheel">Godzina</string>
+    <string name="minute_wheel">Minuty</string>
+    <string name="time_already_passed">Ta godzina już minęła, więc przypomnienie nie przyjdzie</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d zadanie</item>
         <item quantity="few">%1$d zadania</item>
