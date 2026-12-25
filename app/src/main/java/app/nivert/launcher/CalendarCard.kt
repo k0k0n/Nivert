@@ -93,22 +93,6 @@ internal fun ColumnScope.CalendarCard(hasAccess: Boolean, isGrown: Boolean, onAs
             color = LiquidColors.Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
-        val isAway = day != today || month != YearMonth.from(today)
-        val back by animateFloatAsState(if (isAway) 1f else 0f, tween(160), label = "backToToday")
-        Text(
-            text = str(R.string.today),
-            color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .alpha(back)
-                .clip(CircleShape)
-                .background(LiquidColors.ink(alpha = 0.13f))
-                .clickable(enabled = isAway, role = Role.Button) {
-                    haptics.tap()
-                    day = today
-                    goTo(MONTHS_EACH_WAY + (YearMonth.from(today).let { (it.year - start.year) * 12 + it.monthValue - start.monthValue }))
-                }
-                .padding(horizontal = 12.dp, vertical = 7.dp)
-        )
         MonthArrow("‹", str(R.string.previous_month)) { goTo(pager.currentPage - 1) }
         MonthArrow("›", str(R.string.next_month)) { goTo(pager.currentPage + 1) }
         CloseCircle(onClose)
@@ -134,33 +118,54 @@ internal fun ColumnScope.CalendarCard(hasAccess: Boolean, isGrown: Boolean, onAs
         }
     }
     Spacer(Modifier.height(6.dp))
-    AnimatedContent(
-        targetState = day to events[day].orEmpty(),
-        transitionSpec = { fadeIn(tween(150, delayMillis = 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) { _, _ -> tween(200) } },
-        // Miejsce na dwa wydarzenia czeka zawsze, żeby siatka nie skakała przy wybieraniu dni.
-        modifier = Modifier.fillMaxWidth().heightIn(min = 128.dp),
-        label = "calendarDay"
-    ) { (shown, list) ->
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = shown.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMMM"), AppText.locale)).replaceFirstChar { it.uppercase() },
-                color = LiquidColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            when {
-                !hasAccess -> Text(
-                    text = str(R.string.tap_to_connect_your_calendar),
-                    color = LiquidColors.Ink, fontSize = 14.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(LiquidColors.ink(alpha = 0.10f))
-                        .clickable(role = Role.Button, onClick = onAskAccess)
-                        .padding(horizontal = 14.dp, vertical = 13.dp)
+    // Miejsce na dwa wydarzenia czeka zawsze, żeby siatka nie skakała przy wybieraniu dni.
+    Box(Modifier.fillMaxWidth().heightIn(min = 128.dp)) {
+        AnimatedContent(
+            targetState = day to events[day].orEmpty(),
+            transitionSpec = { fadeIn(tween(150, delayMillis = 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) { _, _ -> tween(200) } },
+            modifier = Modifier.fillMaxWidth(),
+            label = "calendarDay"
+        ) { (shown, list) ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = shown.format(DateTimeFormatter.ofPattern(AppText.datePattern("EEEE, d MMMM"), AppText.locale)).replaceFirstChar { it.uppercase() },
+                    color = LiquidColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 72.dp)
                 )
-                list.isEmpty() -> Text(str(R.string.nothing_planned), color = LiquidColors.ink(alpha = 0.72f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
-                else -> for (event in list) EventRow(event, shown) { CalendarHub.openEvent(context, event) }
+                when {
+                    !hasAccess -> Text(
+                        text = str(R.string.tap_to_connect_your_calendar),
+                        color = LiquidColors.Ink, fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(LiquidColors.ink(alpha = 0.10f))
+                            .clickable(role = Role.Button, onClick = onAskAccess)
+                            .padding(horizontal = 14.dp, vertical = 13.dp)
+                    )
+                    list.isEmpty() -> Text(str(R.string.nothing_planned), color = LiquidColors.ink(alpha = 0.72f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+                    else -> for (event in list) EventRow(event, shown) { CalendarHub.openEvent(context, event) }
+                }
             }
         }
+        val isAway = day != today || month != YearMonth.from(today)
+        val back by animateFloatAsState(if (isAway) 1f else 0f, tween(160), label = "backToToday")
+        Text(
+            text = str(R.string.today),
+            color = LiquidColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(y = (-7).dp)
+                .alpha(back)
+                .clip(CircleShape)
+                .background(LiquidColors.ink(alpha = 0.13f))
+                .clickable(enabled = isAway, role = Role.Button) {
+                    haptics.tap()
+                    day = today
+                    goTo(MONTHS_EACH_WAY + (YearMonth.from(today).let { (it.year - start.year) * 12 + it.monthValue - start.monthValue }))
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp)
+        )
     }
     Spacer(Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
