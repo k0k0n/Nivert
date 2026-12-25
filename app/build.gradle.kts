@@ -13,8 +13,8 @@ android {
         applicationId = "app.nivert.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 145
-        versionName = "7.8.3"
+        versionCode = 146
+        versionName = "7.8.4"
     }
 
     signingConfigs {
