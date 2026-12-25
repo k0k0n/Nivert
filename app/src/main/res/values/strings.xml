@@ -411,6 +411,7 @@
     <string name="wallpaper_in_glass">Wallpaper in glass</string>
     <string name="nivert_sets_the_chosen_photo_as">Nivert sets the chosen photo as your home screen wallpaper and keeps a copy only on your phone. The photo is cropped to the centre. With “Follow system”, a darker photo gives white labels during the day too. If you change the wallpaper outside Nivert, the glass goes back to its usual look.</string>
     <string name="refracted_wallpaper_in_glass">Refracted wallpaper in glass</string>
+    <string name="glass_off_battery_saver">Battery saver is on, so the glass is off. It comes back when you turn battery saver off</string>
     <string name="full_glass_in_widgets_the_dock">Full glass in widgets, the dock, windows and “Glass” icons: the wallpaper is magnified in the middle and bent at the edge</string>
     <string name="wallpaper_photo">Wallpaper photo</string>
     <string name="change">Change</string>

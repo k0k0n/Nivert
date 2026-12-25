@@ -410,6 +410,7 @@
     <string name="wallpaper_in_glass">Tapeta w szkle</string>
     <string name="nivert_sets_the_chosen_photo_as">Nivert ustawi wybrane zdjęcie jako tapetę pulpitu, a jego kopię zostawi tylko w telefonie. Zdjęcie jest przycinane do środka. Przy wyglądzie „Jak system” ciemniejsze zdjęcie daje białe napisy także w dzień. Gdy zmienisz tapetę poza Nivert, szkło wróci do zwykłego wyglądu.</string>
     <string name="refracted_wallpaper_in_glass">Tapeta załamana w szkle</string>
+    <string name="glass_off_battery_saver">Włączone jest oszczędzanie baterii, więc szkło jest wyłączone. Wróci, gdy je wyłączysz</string>
     <string name="full_glass_in_widgets_the_dock">Pełne szkło w widżetach, docku, oknach i ikonach „Szkło”: tapeta powiększona w środku i wygięta na brzegu</string>
     <string name="wallpaper_photo">Zdjęcie tapety</string>
     <string name="change">Zmień</string>

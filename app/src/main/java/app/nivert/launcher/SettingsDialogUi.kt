@@ -1096,13 +1096,15 @@ private fun ThemePage(dialogState: SettingsDialogState, actions: SettingsDialogA
 @Composable
 private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDialogActions) {
     val photo by WallpaperCopy.photo.collectAsStateWithLifecycle()
+    // Bez tego wygląda to na awarię: zdjęcie się ustawia, a szkła dalej nie ma.
+    val powerSaving by rememberPowerSaveMode()
     SettingsGroup(
         header = str(R.string.wallpaper_in_glass),
         footer = str(R.string.nivert_sets_the_chosen_photo_as)
     ) {
         SettingsToggleRow(
             label = str(R.string.refracted_wallpaper_in_glass),
-            subtitle = str(R.string.full_glass_in_widgets_the_dock),
+            subtitle = str(if (powerSaving) R.string.glass_off_battery_saver else R.string.full_glass_in_widgets_the_dock),
             checked = settings.wallpaperLensEnabled,
             onCheckedChange = { actions.onUpdateSettings(settings.withWallpaperInGlass(it)) }
         )
