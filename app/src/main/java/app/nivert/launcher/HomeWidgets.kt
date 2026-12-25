@@ -804,7 +804,8 @@ fun WidgetStackCard(
                     )
             ) {
                 val isFrontCard = (page == pagerState.currentPage)
-                WidgetCard(
+                val seen = remember(page) { { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
+                CompositionLocalProvider(LocalWaterStrength provides seen) { WidgetCard(
                     widgetType = widgetType,
                     settings = settings,
                     liveDataMap = liveDataMap,
@@ -820,11 +821,11 @@ fun WidgetStackCard(
                     onRefreshWeather = onRefreshWeather,
                     onEnterEditMode = onEnterEditMode,
                     isLiveActive = isLiveActive && isFrontCard,
-                    rimStrength = { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) },
+                    rimStrength = seen,
                     rimStack = remember(page, stackTopRadius) {
                         RimStack(stackTopRadius, { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
                     }
-                )
+                ) }
             }
         }
 
@@ -1494,9 +1495,11 @@ private fun WeatherWideWidget(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(LiquidColors.weatherInk(alpha = 0.10f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    // Na szkle osobna płytka pod godzinami wyglądała jak przypadkowy prostokąt.
+                    .then(
+                        if (ActiveTheme.isFlat) Modifier.clip(RoundedCornerShape(14.dp)).background(LiquidColors.weatherInk(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 6.dp)
+                        else Modifier.padding(horizontal = 4.dp)
+                    )
             ) {
                 weather.hourly.take(4).forEach { slot ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

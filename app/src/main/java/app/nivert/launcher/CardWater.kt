@@ -17,10 +17,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -226,6 +228,9 @@ private fun DrawScope.flatWater(path: Path, level: Float, motion: WaterMotion, c
     drawPath(path, Brush.verticalGradient(listOf(color.copy(alpha = body * 0.75f), color.copy(alpha = body)), startY = level * density, endY = size.height))
 }
 
+/** Ile wody widać na karcie. W stosie schowana karta wystaje samym dnem, więc bez tego byłby tam pas gołego koloru. */
+internal val LocalWaterStrength = staticCompositionLocalOf<() -> Float> { { 1f } }
+
 /** Woda w jednej karcie. */
 @Stable
 internal class CardWater(val motion: WaterMotion, val corner: Float, private val levelAt: (high: Float) -> Float) {
@@ -275,9 +280,17 @@ internal fun Modifier.cardWater(water: CardWater, color: Color, night: Color = c
     val pen = if (ActiveTheme.isFlat) null else rememberWaterPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo)
     val path = remember { Path() }
     val place = remember { CardOnScreen() }
+    val strength = LocalWaterStrength.current
+    val veil = remember { androidx.compose.ui.graphics.Paint() }
     return this
         .onGloballyPositioned { place.moved(it) }
         .drawBehind {
+            val seen = strength()
+            if (seen <= 0f) return@drawBehind
+            if (seen < 1f) {
+                veil.alpha = seen
+                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), veil)
+            }
             val level = water.level(size.height / density)
             val at = place.read()
             val tint = if (night == color) day else lerp(day, late, dark())
@@ -287,6 +300,7 @@ internal fun Modifier.cardWater(water: CardWater, color: Color, night: Color = c
                 flatWater(path, level, water.motion, tint, if (darkInk) 0.62f else 0.55f)
             }
             over()
+            if (seen < 1f) drawContext.canvas.restore()
         }
         // Napisy i przyciski mają własną warstwę, więc ruch wody ich nie rysuje.
         .graphicsLayer()
