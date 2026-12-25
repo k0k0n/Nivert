@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,4 +95,15 @@ class PhotoSourcesTest {
     }
 
     private companion object { const val AUTHORITY = "test.pliki" }
+
+    @Test fun settingsCountPhotosFromTheChosenSource() {
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:DCIM/Camera").toString()
+        val album = LauncherSettings(photoWidgetFiles = List(12) { "$it.jpg" })
+        val folder = album.copy(photoWidgetFolder = tree)
+        val found = PhotoFolder.Content(tree, List(412) { "$it" })
+        assertEquals("12", photoSourceValue(album, found))
+        assertEquals("412", photoSourceValue(folder, found))
+        assertEquals("folder jeszcze się czyta", "Camera", photoSourceValue(folder, PhotoFolder.Content(tree, null)))
+        assertNull(photoSourceValue(LauncherSettings(), null))
+    }
 }

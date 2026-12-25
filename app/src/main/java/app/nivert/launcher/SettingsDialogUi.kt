@@ -153,6 +153,12 @@ private enum class SettingsRoute(@StringRes private val titleRes: Int) {
     val title: String get() = str(titleRes)
 }
 
+/** Ile zdjęć ma ramka z tego źródła, które jest wybrane. Zanim folder się wczyta, stoi tu jego nazwa. */
+internal fun photoSourceValue(settings: LauncherSettings, inFolder: PhotoFolder.Content?): String? {
+    val folder = settings.photoWidgetFolder ?: return settings.photoWidgetFiles.size.takeIf { it > 0 }?.toString()
+    return inFolder?.takeIf { it.tree == folder }?.files?.size?.toString() ?: PhotoFolder.name(folder).ifEmpty { null }
+}
+
 /** Słowa, po których szukajka na ekranie głównym znajduje podstronę. */
 private val settingsSearchKeywords: Map<SettingsRoute, Int> = mapOf(
     SettingsRoute.UPDATES to R.string.ota_github_version_update_download_install,
@@ -641,6 +647,7 @@ private fun SettingsRootPage(
         RootRow(SettingsRoute.FOCUS, onNavigate, value = profileName)
         RootRow(SettingsRoute.LIBRARY, onNavigate)
     }
+    val inFolder by PhotoFolder.content.collectAsState()
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
         RootRow(
             SettingsRoute.SMART,
@@ -656,7 +663,7 @@ private fun SettingsRootPage(
         RootRow(
             SettingsRoute.PHOTOS,
             onNavigate,
-            value = settings.photoWidgetFiles.size.takeIf { it > 0 }?.toString()
+            value = photoSourceValue(settings, inFolder)
         )
     }
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
