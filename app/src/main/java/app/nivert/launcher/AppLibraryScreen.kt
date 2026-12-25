@@ -294,6 +294,7 @@ fun AppLibraryPage(
                             .lightGlassEdge(RoundedCornerShape(50), glass)
                             .border(1.1.dp, rim, RoundedCornerShape(50))
                             .clickable { isListMode = true }
+                            .tapWhileSettling { isListMode = true }
                             .padding(horizontal = 18.dp)
                     ) {
                         LiquidIcon(
@@ -329,6 +330,7 @@ fun AppLibraryPage(
                                 .lightGlassEdge(CircleShape, glass)
                                 .border(1.1.dp, rim, CircleShape)
                                 .clickable(onClickLabel = label, role = Role.Button) { open() }
+                                .tapWhileSettling { open() }
                                 .semantics { contentDescription = label }
                         ) {
                             LiquidIcon(kind = icon, size = 21.dp, tint = LiquidColors.ink(alpha = 0.90f))

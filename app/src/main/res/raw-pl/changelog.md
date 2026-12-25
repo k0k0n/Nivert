@@ -1,2 +1,3 @@
-### Zaktualizowano
-- Ramka zdjęć: „Mój album” otwiera systemowy wybór zdjęć zamiast plików. Znajdziesz w nim też albumy z chmury, jeśli telefon ma ją podłączoną. Wybrane zdjęcia zapisują się w telefonie, więc ramka działa bez internetu
+### Naprawiono
+- Ramka zdjęć: gdy wybierzesz folder, ustawienia pokazują liczbę zdjęć z tego folderu, a nie z „Mojego albumu”
+- Biblioteka aplikacji: pierwsze stuknięcie ustawień, edycji i szukania działa od razu po przejściu na stronę. Wcześniej przepadało, dopóki strona dojeżdżała na miejsce

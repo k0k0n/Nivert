@@ -646,6 +646,30 @@ class LauncherScreenTest {
         assertTrue("czekało $still ms na nieruchomej stronie", still <= 400)
     }
 
+    /** Zgłoszone z telefonu: tuż po przejściu do biblioteki pierwsze stuknięcie ustawień tylko zatrzymywało stronę. */
+    @Test fun libraryButtonWorksRightAfterThePageArrives() {
+        val gear = "Ustawienia Nivert"
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        val lost = listOf(250, 400, 550, 700, 850, 1000).filter { wait ->
+            home()
+            swipe(RIGHT, LEFT)
+            screen.performTouchInput { down(RIGHT) }
+            repeat(8) { i ->
+                screen.performTouchInput { moveTo(RIGHT + (LEFT - RIGHT) * ((i + 1) / 8f)) }
+                rule.mainClock.advanceTimeByFrame()
+            }
+            screen.performTouchInput { up() }
+            pass(100L * (wait / 100))
+            rule.mainClock.advanceTimeBy(wait % 100L)
+            tap(gear)
+            val opened = "Wygląd" in shown()
+            if (opened) back()
+            !opened
+        }
+        assertEquals("zgubione stuknięcia (ms po puszczeniu palca)", emptyList<Int>(), lost)
+        assertShown(gear)
+    }
+
     /** Podpowiedź o szkle: sama się pokazuje świeżej instalacji, a po zamknięciu nie wraca nawet po restarcie. */
     @Test fun newUserIsToldAboutGlassWallpaperOnce() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
