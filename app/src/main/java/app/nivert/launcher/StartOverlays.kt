@@ -38,7 +38,8 @@ internal sealed interface StartOverlay {
     data object WidgetPicker : StartOverlay
     data class WidgetCreator(val target: CreatorTarget) : StartOverlay
     data object DockPicker : StartOverlay
-    data class WhatsNew(val changelog: ReleaseChangelog) : StartOverlay
+    /** [isFresh] = samo się otworzyło po aktualizacji. */
+    data class WhatsNew(val changelog: ReleaseChangelog, val isFresh: Boolean = false) : StartOverlay
     data object Update : StartOverlay
     data class CustomizeApp(val packageName: String) : StartOverlay
     data object HiddenVault : StartOverlay

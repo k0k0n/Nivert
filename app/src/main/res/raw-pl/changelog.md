@@ -1,5 +1,5 @@
+### Dodano
+- Po każdej aktualizacji Nivert sam pokazuje raz, co się zmieniło
 ### Zaktualizowano
-- Termin zadania: po wybraniu dnia od razu ustawiasz godzinę na przewijanych kółkach, z dokładnością do 5 minut
-- „Inny dzień” rozwija kalendarz w samej karcie zadania
-### Naprawiono
-- Kalendarz nie nakłada się już na napisy pod spodem, także przy dodawaniu odliczania
+- Okno aktualizacji i „Co nowego” są z tego samego przejrzystego szkła co widżety
+- Zamiast kółka postępu okno wypełnia się wodą, tak jak muzyka i minutnik

@@ -1,15 +1,13 @@
 package app.nivert.launcher
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,18 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
 
 /** „12,4 MB”. */
 internal fun megabytes(bytes: Long): String = String.format(AppText.locale, "%.1f MB", bytes / 1_048_576.0)
@@ -79,9 +71,12 @@ internal fun UpdateOverlay(
             else -> str(R.string.version_2, release.versionName)
         },
         settings = settings,
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        behind = {
+            AnimatedVisibility(busy, Modifier.matchParentSize(), enter = fadeIn(tween(320)), exit = fadeOut(tween(240))) { UpdateWater(ota) }
+        }
     ) {
-        // Stała wysokość środka: okno nie skacze, gdy listę zmian zastępuje pierścień.
+        // Stała wysokość środka: okno nie skacze, gdy listę zmian zastępuje woda.
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(320.dp)) {
             when {
                 busy -> UpdateProgress(ota)
@@ -133,31 +128,38 @@ internal fun UpdateOverlay(
     }
 }
 
+/** Woda pod całym oknem podnosi się razem z pobieraniem, a przy instalacji szklanka jest pełna. */
+@Composable
+private fun UpdateWater(ota: OtaUiState) {
+    val level by animateFloatAsState(
+        when (ota.status) {
+            OtaStatus.DOWNLOADING -> ota.downloadProgress
+            OtaStatus.CHECKING, OtaStatus.IDLE -> CHECKING_LEVEL
+            else -> 1f
+        },
+        tween(700, easing = LinearOutSlowInEasing), label = "updateWater"
+    )
+    val water = rememberCardWater(CARD_CORNER, UPDATE_FLOW, active = true) { level }
+    Box(Modifier.fillMaxSize().cardWater(water, ActiveTheme.tonal?.primary ?: WATER_BLUE))
+}
+
+/** Tak spokojnie jak w minutniku. */
+private const val UPDATE_FLOW = 0.42f
+private const val CHECKING_LEVEL = 0.12f
+
 @Composable
 private fun UpdateProgress(ota: OtaUiState) {
     val downloading = ota.status == OtaStatus.DOWNLOADING
-    val shown by animateFloatAsState(ota.downloadProgress, tween(250, easing = LinearEasing), label = "updateRing")
-    val accent = ActiveTheme.accentOr(Color(0xFF8FE3FF))
-    val turn = if (downloading) null else rememberInfiniteTransition(label = "updateWait")
-        .animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "updateTurn")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(168.dp)) {
-            Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn?.value ?: 0f }) {
-                val stroke = 12.dp.toPx()
-                val at = Offset(stroke / 2f, stroke / 2f)
-                val arc = Size(size.width - stroke, size.height - stroke)
-                drawRingTrack(stroke, alpha = 0.16f, topLeft = at, arcSize = arc)
-                val sweep = if (downloading) 360f * shown else 90f
-                if (sweep > 0f) drawArc(accent, -90f, sweep, false, at, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-            if (downloading) Text(
+        if (downloading) {
+            Text(
                 text = "${(ota.downloadProgress * 100).toInt()}%",
                 color = LiquidColors.Ink,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 64.sp,
+                fontWeight = FontWeight.Light
             )
+            Spacer(Modifier.height(6.dp))
         }
-        Spacer(Modifier.height(18.dp))
         val total = ota.availableRelease?.assetSizeBytes ?: 0L
         Text(
             text = when {
@@ -166,17 +168,18 @@ private fun UpdateProgress(ota: OtaUiState) {
                 ota.status == OtaStatus.INSTALLING -> str(R.string.nivert_will_disappear_for_a_moment)
                 else -> str(R.string.this_will_take_a_moment)
             },
-            color = LiquidColors.ink(alpha = 0.85f),
-            fontSize = 14.sp,
+            color = LiquidColors.ink(alpha = 0.92f),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center
         )
     }
 }
 
-/** Lista „Co nowego” zainstalowanej wersji. */
+/** Lista „Co nowego” zainstalowanej wersji. [isFresh] = sama się otworzyła zaraz po aktualizacji. */
 @Composable
-fun WhatsNewOverlay(changelog: ReleaseChangelog, settings: LauncherSettings, onDismiss: () -> Unit) {
-    NewsFrame(str(R.string.whats_new_in_nivert), str(R.string.version_2, changelog.versionLabel), settings, onDismiss) {
+fun WhatsNewOverlay(changelog: ReleaseChangelog, settings: LauncherSettings, isFresh: Boolean = false, onDismiss: () -> Unit) {
+    NewsFrame(str(if (isFresh) R.string.nivert_has_been_updated else R.string.whats_new_in_nivert), str(R.string.version_2, changelog.versionLabel.removePrefix("v")), settings, onDismiss) {
         ChangeList(changelog, Modifier.weight(1f, fill = false))
         Spacer(Modifier.height(16.dp))
         WideButton(str(R.string.done), Modifier.fillMaxWidth(), onClick = onDismiss)
@@ -189,45 +192,40 @@ private fun NewsFrame(
     subtitle: String,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
+    behind: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val surface = rememberWindowSurface(settings, densityBoost = 0.06f)
     WindowFrame(onDismiss, PaddingValues(horizontal = 18.dp, vertical = 18.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .windowGlass(30.dp, settings, surface)
-                .keepsTaps()
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = title, color = LiquidColors.Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = subtitle,
-                        color = ActiveTheme.accentOr(Color(0xFF8FE3FF)),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+        Box(Modifier.fillMaxWidth().heightIn(max = 580.dp).widgetGlass(settings).keepsTaps()) {
+            behind()
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = title, color = LiquidColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = subtitle,
+                            color = LiquidColors.ink(alpha = 0.72f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    CloseCircle(onDismiss, size = 32.dp, icon = 13.dp)
                 }
-                CloseCircle(onDismiss, size = 32.dp, icon = 13.dp)
+                Spacer(modifier = Modifier.height(14.dp))
+                content()
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            content()
         }
     }
 }
 
 @Composable
 internal fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CircleShape
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(shape)
-            .background(LiquidColors.ink(alpha = if (strong) 0.24f else 0.12f))
-            .border(1.dp, LiquidColors.inkLine(alpha = if (strong) 0.65f else 0.35f), shape)
+            .background(LiquidColors.ink(alpha = if (strong) 0.26f else 0.13f))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 13.dp)
     ) {
@@ -265,20 +263,19 @@ private fun ChangelogSectionCard(
 ) {
     if (items.isEmpty()) return
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(LiquidColors.ink(alpha = 0.08f))
-            .border(0.8.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(18.dp))
-            .padding(12.dp)
+            .background(LiquidColors.ink(alpha = 0.10f))
+            .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
         Text(
             text = title,
             color = accent,
-            fontSize = 10.sp,
-            letterSpacing = 1.1.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 11.sp,
+            letterSpacing = 1.sp,
+            fontWeight = FontWeight.SemiBold
         )
         items.forEach { entry ->
             Row(
@@ -287,7 +284,7 @@ private fun ChangelogSectionCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 5.dp)
+                        .padding(top = 7.dp)
                         .size(5.dp)
                         .clip(CircleShape)
                         .background(accent)
@@ -295,8 +292,8 @@ private fun ChangelogSectionCard(
                 Text(
                     text = entry,
                     color = LiquidColors.ink(alpha = 0.90f),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
                     modifier = Modifier.weight(1f)
                 )
             }

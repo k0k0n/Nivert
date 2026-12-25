@@ -256,16 +256,14 @@ object OtaHub {
         return intent.getLongExtra(EXTRA_FROM_BUILD, current) == current
     }
 
-    /** Pierwszy start po aktualizacji: sprząta pobrany plik i zwraca nową wersję, żeby pulpit mógł o niej powiedzieć. */
-    fun finishedUpdate(context: Context): String? {
+    /** Pierwszy start po aktualizacji: sprząta pobrany plik. O zmianach opowiada [FreshNews]. */
+    fun finishedUpdate(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val from = prefs.getLong(KEY_UPDATING_FROM, 0L)
-        val (name, code) = getInstalledVersion(context)
-        if (from == 0L || code <= from) return null
+        if (from == 0L || getInstalledVersion(context).second <= from) return
         prefs.edit().remove(KEY_UPDATING_FROM).remove(KEY_DOWNLOADED_TAG).remove(KEY_DOWNLOADED_SHA256).apply()
         File(context.cacheDir, "ota").deleteRecursively()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIF_ID)
-        return name
     }
 
     /**

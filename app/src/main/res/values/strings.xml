@@ -599,7 +599,7 @@
     <string name="profile_saved">Mode saved: %1$s</string>
     <string name="wrong_password_try_again">Wrong password — try again</string>
     <string name="damaged_backup_file">Damaged backup file</string>
-    <string name="nivert_updated_to_version">Nivert updated to version %1$s</string>
+    <string name="nivert_has_been_updated">Nivert has been updated</string>
     <string name="error_report_copied_to_clipboard">Error report copied to clipboard</string>
     <string name="default_today_page_restored">Default Today page restored</string>
     <string name="locked_apps">Locked apps</string>

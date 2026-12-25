@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
 
@@ -51,7 +55,7 @@ enum class CardKind { WEATHER, CALENDAR, STEPS, TASKS }
 
 internal const val CARD_GROW_MS = 380
 internal const val CARD_SHRINK_MS = 280
-private val CARD_CORNER = 34.dp
+internal val CARD_CORNER = 34.dp
 
 /** Gdzie jest rosnąca karta przy postępie [p]. Bez widżetu rośnie lekko w miejscu. */
 internal fun growingRect(from: Rect?, full: Rect, p: Float): Rect {
@@ -177,6 +181,21 @@ private fun GrowingCard(
             )
         }
     }
+}
+
+/**
+ * To samo ostre szkło co na widżetach, dla okna, które stoi już na swoim miejscu. Zakrywa wszystko pod spodem samą tapetą,
+ * więc napisy Ustawień nie prześwitują. Bez kopii tapety zostaje zwykłe szkło okna.
+ */
+@Composable
+internal fun Modifier.widgetGlass(settings: LauncherSettings): Modifier {
+    if (ActiveTheme.isFlat || LocalWallpaperRims.current?.windowPen == null || !lensSupported()) {
+        return windowGlass(CARD_CORNER, settings, rememberWindowSurface(settings, densityBoost = 0.06f))
+    }
+    var full by remember { mutableStateOf(Rect.Zero) }
+    return onSizeChanged { full = Rect(Offset.Zero, it.toSize()) }
+        .growingGlass(settings, sky = null, rect = { full }, grow = { 1f })
+        .clip(RoundedCornerShape(CARD_CORNER))
 }
 
 /** Szkło otwartej karty. Tapeta jest pod nim ostra. [sky] to pogoda leżąca na szkle, null = zwykła karta. */

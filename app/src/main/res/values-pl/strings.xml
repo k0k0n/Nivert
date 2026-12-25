@@ -598,7 +598,7 @@
     <string name="profile_saved">Zapisano tryb: %1$s</string>
     <string name="wrong_password_try_again">Nieprawidłowe hasło — spróbuj ponownie</string>
     <string name="damaged_backup_file">Uszkodzony plik kopii zapasowej</string>
-    <string name="nivert_updated_to_version">Nivert zaktualizowany do wersji %1$s</string>
+    <string name="nivert_has_been_updated">Nivert jest zaktualizowany</string>
     <string name="error_report_copied_to_clipboard">Skopiowano raport błędu do schowka</string>
     <string name="default_today_page_restored">Przywrócono domyślny Widok Dzisiaj</string>
     <string name="locked_apps">Zablokowane aplikacje</string>

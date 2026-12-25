@@ -63,6 +63,7 @@ fun StartScreen(
         DropEmptyPages()
         KeepDataFresh()
         RemindAboutTasks()
+        TellWhatChanged()
         OfferGlassWallpaper()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)

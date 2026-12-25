@@ -413,22 +413,21 @@ internal fun StartStage.HiddenVaultWindow() {
 
 @Composable
 internal fun StartStage.WhatsNewWindow() {
-    var cachedWhatsNewChangelog by remember { mutableStateOf<ReleaseChangelog?>(null) }
-    LaunchedEffect(whatsNewChangelog) {
-        if (whatsNewChangelog != null) cachedWhatsNewChangelog = whatsNewChangelog
-    }
+    val open = overlays.get(StartOverlay.WhatsNew::class)
+    var last by remember { mutableStateOf(open) }
+    LaunchedEffect(open) { if (open != null) last = open }
     AnimatedVisibility(
         visible = whatsNewChangelog != null,
         enter = sheetEnter,
         exit = sheetExit
     ) {
-        val activeChangelog = whatsNewChangelog ?: cachedWhatsNewChangelog
-        if (activeChangelog != null) {
+        val shown = open ?: last
+        if (shown != null) {
             SwipeDownToDismissContainer(
                 isVisible = whatsNewChangelog != null,
                 onDismiss = { whatsNewChangelog = null }
             ) {
-                WhatsNewOverlay(activeChangelog, settings, onDismiss = { whatsNewChangelog = null })
+                WhatsNewOverlay(shown.changelog, settings, isFresh = shown.isFresh, onDismiss = { whatsNewChangelog = null })
             }
         }
     }

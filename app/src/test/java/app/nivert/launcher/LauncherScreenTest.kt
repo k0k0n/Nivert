@@ -98,6 +98,7 @@ class LauncherScreenTest {
         val storage = firstApp ?: context.also { firstApp = it }
         TileStorage.saveState(storage, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
         while (TileStorage.loadState(storage)?.stepGoal != mark) Thread.sleep(5)
+        FreshNews.done(context)
         launcher = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true)
         repeat(100) { if ("Apka 0" !in shown()) pass(100) } // Aplikacje wczytują się w tle.
         pass(1_500)
@@ -147,6 +148,26 @@ class LauncherScreenTest {
         } finally {
             OtaHub.show(OtaUiState())
         }
+    }
+
+    /** Po podmianie wersji lista zmian otwiera się sama, ale tylko raz. Świeża instalacja jej nie dostaje. */
+    @Test fun changesAreShownOnceAfterAnUpdate() {
+        val prefs = context.getSharedPreferences("nivert_podpowiedzi", 0)
+        FreshNews.load(context, isNew = false)
+        pass(3_000)
+        assertHidden("Nivert jest zaktualizowany")
+        prefs.edit().putInt("opisana_wersja", BuildConfig.VERSION_CODE - 1).commit()
+        FreshNews.load(context, isNew = false)
+        pass(2_000)
+        assertShown("Nivert jest zaktualizowany", "Wersja ${BuildConfig.VERSION_NAME}")
+        tap("Gotowe")
+        assertHidden("Nivert jest zaktualizowany")
+        FreshNews.load(context, isNew = false)
+        pass(3_000)
+        assertHidden("Nivert jest zaktualizowany")
+        prefs.edit().remove("opisana_wersja").commit()
+        FreshNews.load(context, isNew = true)
+        assertFalse(FreshNews.waits.value)
     }
 
     /** Okno otwarte z podstrony Ustawień zamyka się samo, a podstrona pod nim zostaje. */

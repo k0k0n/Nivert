@@ -135,7 +135,7 @@ internal fun StartStage.OfferGlassWallpaper() {
     }
 }
 
-private val StartStage.isHomeQuiet: Boolean
+internal val StartStage.isHomeQuiet: Boolean
     get() = !isLoading && !fingerOnScreen && !anyOverlayOpen && !isEditMode && !isTodayEditMode && !islandExpanded.value &&
         homeRemoval == null && pendingNativeWidget == null && !pagerState.isScrollInProgress && pagerState.currentPage in 1..homePageCount
 

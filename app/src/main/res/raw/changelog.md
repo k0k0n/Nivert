@@ -1,5 +1,5 @@
+### Added
+- After every update Nivert shows you once what has changed
 ### Changed
-- Task deadline: pick a day and set the time right away on scrolling wheels, in 5-minute steps
-- “Other day” opens the calendar inside the task card
-### Fixed
-- The calendar no longer overlaps the text underneath, also when adding a countdown
+- The update window and “What’s new” use the same clear glass as the widgets
+- Instead of a progress ring, the window fills with water, just like music and the timer

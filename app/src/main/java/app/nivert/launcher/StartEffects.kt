@@ -2,7 +2,6 @@ package app.nivert.launcher
 
 import android.app.Activity
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animate
@@ -203,9 +202,7 @@ internal fun StartStage.KeepDataFresh() {
         BluetoothBatteryHub.refresh(context)
         SystemMonitorHub.refresh(context)
         UpdateCheckJob.schedule(context)
-        OtaHub.finishedUpdate(context)?.let {
-            LiquidToast.show(context, str(R.string.nivert_updated_to_version, it), Toast.LENGTH_LONG)
-        }
+        OtaHub.finishedUpdate(context)
         OtaHub.checkSilentlyIfDue(context)
         while (true) {
             delay(3L * 60L * 1000L)
