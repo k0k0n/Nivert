@@ -1,2 +1,2 @@
 ### Fixed
-- Letting go of search halfway hides it together with the keyboard, which no longer pops up a second time
+- On Samsung phones the keyboard no longer flashes at full height when you start pulling down search; it follows your finger right away

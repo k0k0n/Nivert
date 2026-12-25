@@ -1,2 +1,2 @@
 ### Naprawiono
-- Puszczona w połowie wyszukiwarka chowa się razem z klawiaturą, która nie wyskakuje już drugi raz
+- Na Samsungu klawiatura nie miga już cała, gdy zaczynasz ściągać wyszukiwarkę, tylko od razu idzie za palcem
