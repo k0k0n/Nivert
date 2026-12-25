@@ -82,10 +82,14 @@ object EncryptedBackupManager {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .distinct()
+            var photoBytes = 0L
             for (name in photoFiles) {
                 val safeName = File(name).name
                 val f = File(photoWidgetDir, safeName)
                 if (f.exists() && f.isFile) {
+                    // Album może mieć setki zdjęć, a kopia musi się dać wczytać.
+                    photoBytes += f.length()
+                    if (photoBytes > BackupLimits.MAX_PHOTO_BYTES) break
                     zos.putNextEntry(ZipEntry("photo_widget/$safeName"))
                     zos.write(f.readBytes())
                     zos.closeEntry()
@@ -202,7 +206,11 @@ object EncryptedBackupManager {
                 Log.w("Nivert/Backup", "importZipPayload: błąd pominięty", e)
             }
         }
-        return BackupImportResult.Success(restored, restoredAssetsCount = assetsRestored)
+        val album = PhotoWidgetHub.existing(context, restored.settings.photoWidgetFiles)
+        return BackupImportResult.Success(
+            restored.copy(settings = restored.settings.copy(photoWidgetFiles = album)),
+            restoredAssetsCount = assetsRestored
+        )
     }
 }
 

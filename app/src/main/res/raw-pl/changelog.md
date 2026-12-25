@@ -1,9 +1,10 @@
 ### Dodano
-- Ramka zdjęć: następne zdjęcie rozlewa się kroplą od miejsca dotknięcia, a jej krawędź załamuje obraz jak szkło
-- Wybierasz, co ile zmienia się zdjęcie: 15, 30, 45 albo 60 sekund, albo własny czas od 5 sekund do godziny. Ustawienia → Zdjęcia
-- Aktualizacje robią się same: Nivert pobiera je na Wi-Fi i instaluje przy zgaszonym ekranie (Android 12 i nowsze). Wyłączysz to w Ustawienia → Aktualizacje
-- Stuknięcie powiadomienia o aktualizacji od razu ją instaluje, bez dodatkowych kliknięć
+- Ramka zdjęć: wskaż folder w telefonie, np. Aparat, a Nivert będzie losował z niego zdjęcia. Nowe dochodzą same. Widzi tylko ten folder, a nie całą galerię
+- Usuwanie pojedynczych zdjęć: stuknij zdjęcie w Ustawienia → Zdjęcia
+
+### Zaktualizowano
+- Ze strony Dzisiaj zniknęły sugestie aplikacji. Dalej masz je w Bibliotece
 
 ### Naprawiono
-- Zdjęcia znów zmieniają się same. Czas liczy się też pod innymi aplikacjami, a zmianę widać zaraz po powrocie na pulpit
-- Między zdjęciami nie miga już ramka „dodaj zdjęcia”
+- Koniec z limitem 12 zdjęć w albumie. Dodajesz, ile chcesz, a nowe nie wypychają już najstarszych
+- Pionowe zdjęcia z aparatu nie leżą już na boku

@@ -155,6 +155,17 @@ internal fun StartStage.SettingsWindow() {
                     launchers.widgetPhotos.launch("image/*")
                 },
                 onPickGlassWallpaper = { launchers.wallpaper.launch("image/*") },
+                onPickPhotoFolder = { launchers.photoFolder.launch(PhotoFolder.CAMERA) },
+                onUseAlbum = {
+                    state.settings.photoWidgetFolder?.let { tree ->
+                        launcherViewModel.updateSettings { it.copy(photoWidgetFolder = null) }
+                        PhotoFolder.giveUpAccess(context, tree)
+                    }
+                },
+                onRemovePhoto = { name ->
+                    launcherViewModel.updateSettings { it.copy(photoWidgetFiles = it.photoWidgetFiles - name) }
+                    PhotoWidgetHub.deletePhotos(context, listOf(name))
+                },
                 onClearPhotoWidgetAlbum = {
                     PhotoWidgetHub.deletePhotos(context, state.settings.photoWidgetFiles)
                     launcherViewModel.updateSettings { it.copy(photoWidgetFiles = emptyList()) }

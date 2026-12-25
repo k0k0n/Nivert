@@ -491,7 +491,7 @@
     <string name="clear_album">Clear album</string>
     <string name="clear_the_photo_widget_album">Clear the photo widget album?</string>
     <string name="smart_suggestions">Smart suggestions</string>
-    <string name="the_launcher_learns_what_you_use">The launcher learns what you use at a given time, on weekends, with headphones, while charging and after which app. Suggestions appear on the Today page and on the “Suggestions” card in the library. Everything is calculated on your phone: the history never leaves the device and is not included in backups.</string>
+    <string name="the_launcher_learns_what_you_use">The launcher learns what you use at a given time, on weekends, with headphones, while charging and after which app. Suggestions appear on the “Suggestions” card in the library. Everything is calculated on your phone: the history never leaves the device and is not included in backups.</string>
     <string name="app_suggestions">App suggestions</string>
     <string name="remembered_launches">Remembered launches</string>
     <string name="clear_suggestion_history">Clear suggestion history</string>
@@ -538,13 +538,6 @@
     <string name="last_error_report">Last error report</string>
     <string name="copy_log">Copy log</string>
     <string name="error_report_copied">Error report copied</string>
-    <string name="usually_next">Usually next</string>
-    <string name="headphones_connected">Headphones connected</string>
-    <string name="while_charging">While charging</string>
-    <string name="around_this_time">Around this time</string>
-    <string name="often_used">Often used</string>
-    <string name="suggestions_2">SUGGESTIONS</string>
-    <string name="suggestions_3">SUGGESTIONS · %1$s</string>
     <string name="locked_app">Locked app</string>
     <string name="confirm_your_identity_to_open_the">Confirm your identity to open the app</string>
     <string name="confirm_your_identity_to_use_the">Confirm your identity to use the shortcut</string>
@@ -1064,4 +1057,16 @@
     <string name="retry">Retry</string>
     <string name="new_photo_every">New photo every</string>
     <string name="custom_time">Custom</string>
+    <string name="my_album">My album</string>
+    <string name="phone_folder">Phone folder</string>
+    <string name="album_or_folder_hint">Add photos yourself, as many as you like, or point to a folder and Nivert will pick random photos from it.</string>
+    <string name="folder_photos_hint">Photos come in random order, and new ones join on their own. Nivert sees only this folder, not your whole gallery, and copies nothing.</string>
+    <string name="tap_a_photo_to_remove_it">Tap a photo to remove it from the frame.</string>
+    <string name="remove_this_photo">Remove this photo?</string>
+    <string name="only_from_the_frame">It disappears only from the frame. It stays in your gallery.</string>
+    <string name="remove_photo">Remove photo</string>
+    <plurals name="photo_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

@@ -30,6 +30,7 @@ internal class StartLaunchers(
     val iconPhoto: ActivityResultLauncher<String>,
     val wallpaper: ActivityResultLauncher<String>,
     val widgetPhotos: ActivityResultLauncher<String>,
+    val photoFolder: ActivityResultLauncher<Uri?>,
     val bindWidget: ActivityResultLauncher<Intent>
 )
 
@@ -243,7 +244,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
             val savedNames = PhotoWidgetHub.savePhotosFromUris(context, uris)
             if (savedNames.isNotEmpty()) {
                 val cur = state
-                val merged = (cur.settings.photoWidgetFiles + savedNames).distinct().takeLast(12)
+                val merged = (cur.settings.photoWidgetFiles + savedNames).distinct()
                 updateState(cur.copy(settings = cur.settings.copy(photoWidgetFiles = merged)))
                 LiquidToast.show(
                     context,
@@ -254,6 +255,16 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
                 LiquidToast.show(context, str(R.string.could_not_load_the_photos), Toast.LENGTH_SHORT)
             }
         }
+    }
+
+    val photoFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val before = state.settings.photoWidgetFolder
+        PhotoFolder.keepAccess(context, uri)
+        if (before != null && before != uri.toString()) PhotoFolder.giveUpAccess(context, before)
+        launcherViewModel.updateSettings { it.copy(photoWidgetFolder = uri.toString()) }
     }
 
     val bindWidget = rememberLauncherForActivityResult(
@@ -272,7 +283,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     return StartLaunchers(
         location, contacts, calendar, notifications, bluetooth,
         steps, exportBackup, importBackup, backupFolder, iconPhoto,
-        wallpaper, widgetPhotos, bindWidget
+        wallpaper, widgetPhotos, photoFolder, bindWidget
     )
 }
 

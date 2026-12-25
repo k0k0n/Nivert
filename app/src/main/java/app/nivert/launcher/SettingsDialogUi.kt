@@ -1,5 +1,10 @@
 package app.nivert.launcher
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -112,6 +117,9 @@ data class SettingsDialogActions(
     val onPickPhotoWidgetImages: () -> Unit,
     val onPickGlassWallpaper: () -> Unit = {},
     val onClearPhotoWidgetAlbum: () -> Unit,
+    val onPickPhotoFolder: () -> Unit = {},
+    val onUseAlbum: () -> Unit = {},
+    val onRemovePhoto: (String) -> Unit = {},
     val onSelectFocusProfile: (String) -> Unit = {},
     val onEditFocusProfile: (FocusProfile) -> Unit = {},
     val onToggleAutoProfileSchedule: (Boolean) -> Unit = {},
@@ -1738,12 +1746,46 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
     val settings = dialogState.settings
     val confirm = LocalSettingsConfirm.current
     val count = settings.photoWidgetFiles.size
-    SettingsGroup(header = str(R.string.album, count)) {
+    val folder = settings.photoWidgetFolder
+    val inFolder by PhotoFolder.content.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(folder) { if (folder != null) PhotoFolder.refresh(context, folder) }
+
+    SettingsGroup(footer = str(if (folder == null) R.string.album_or_folder_hint else R.string.folder_photos_hint)) {
+        SettingsSegmentedRow(
+            options = listOf(str(R.string.my_album), str(R.string.phone_folder)),
+            selectedIndex = if (folder == null) 0 else 1,
+            // Folder włącza się dopiero, gdy ktoś go wskaże w oknie systemu.
+            onSelect = { if (it == 0) actions.onUseAlbum() else if (folder == null) actions.onPickPhotoFolder() }
+        )
+        if (folder != null) {
+            val found = inFolder?.takeIf { it.tree == folder }?.files
+            SettingsValueRow(
+                label = PhotoFolder.name(folder).ifEmpty { str(R.string.phone_folder) },
+                value = found?.let { strCount(R.plurals.photo_count, it.size) } ?: "…"
+            )
+            SettingsActionRow(label = str(R.string.change_folder), onClick = actions.onPickPhotoFolder)
+        }
         SettingsToggleRow(
             label = str(R.string.change_photos_automatically),
             checked = settings.photoWidgetAutoRotate,
             onCheckedChange = { actions.onUpdateSettings(settings.copy(photoWidgetAutoRotate = it)) }
         )
+    }
+    if (folder == null) SettingsGroup(
+        header = str(R.string.album, count),
+        footer = str(R.string.tap_a_photo_to_remove_it).takeIf { count > 0 }
+    ) {
+        if (count > 0) AlbumStrip(settings.photoWidgetFiles) { name ->
+            confirm(
+                SettingsConfirmRequest(
+                    title = str(R.string.remove_this_photo),
+                    message = str(R.string.only_from_the_frame),
+                    confirmLabel = str(R.string.remove_photo),
+                    onConfirm = { actions.onRemovePhoto(name) }
+                )
+            )
+        }
         SettingsActionRow(
             label = if (count == 0) str(R.string.choose_photos) else str(R.string.add_more_photos),
             onClick = actions.onPickPhotoWidgetImages
@@ -1752,7 +1794,7 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
     if (settings.photoWidgetAutoRotate) PhotoPaceGroup(settings.photoWidgetSeconds) {
         actions.onUpdateSettings(settings.copy(photoWidgetSeconds = it))
     }
-    if (count > 0) {
+    if (count > 0 && folder == null) {
         SettingsGroup {
             SettingsActionRow(
                 label = str(R.string.clear_album),
@@ -1768,6 +1810,33 @@ private fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialog
                     )
                 }
             )
+        }
+    }
+}
+
+/** Cały album w jednym przewijanym rzędzie, od najnowszych. Miniatury wczytują się dopiero, gdy je widać. */
+@Composable
+private fun AlbumStrip(files: List<String>, onTap: (String) -> Unit) {
+    val context = LocalContext.current
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+    ) {
+        items(files.asReversed(), key = { it }) { name ->
+            var thumb by remember(name) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(name) { thumb = PhotoWidgetHub.loadThumb(context, name) }
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LiquidColors.ink(alpha = 0.10f))
+                    .clickable(onClickLabel = str(R.string.remove_photo)) { onTap(name) }
+            ) {
+                thumb?.let {
+                    Image(it, str(R.string.photo_in_the_widget), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
         }
     }
 }

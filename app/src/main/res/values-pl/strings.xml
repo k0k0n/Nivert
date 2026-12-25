@@ -490,7 +490,7 @@
     <string name="clear_album">Wyczyść album</string>
     <string name="clear_the_photo_widget_album">Wyczyścić album widżetu zdjęć?</string>
     <string name="smart_suggestions">Inteligentne sugestie</string>
-    <string name="the_launcher_learns_what_you_use">Launcher uczy się, czego używasz o danej porze, w weekend, ze słuchawkami, podczas ładowania i po jakiej aplikacji. Sugestie są na stronie Dziś i w karcie „Sugestie” w Bibliotece. Wszystko liczy się na telefonie: historia nie wychodzi z urządzenia i nie trafia do kopii zapasowej.</string>
+    <string name="the_launcher_learns_what_you_use">Launcher uczy się, czego używasz o danej porze, w weekend, ze słuchawkami, podczas ładowania i po jakiej aplikacji. Sugestie są w karcie „Sugestie” w Bibliotece. Wszystko liczy się na telefonie: historia nie wychodzi z urządzenia i nie trafia do kopii zapasowej.</string>
     <string name="app_suggestions">Sugestie aplikacji</string>
     <string name="remembered_launches">Zapamiętane uruchomienia</string>
     <string name="clear_suggestion_history">Wyczyść historię sugestii</string>
@@ -537,13 +537,6 @@
     <string name="last_error_report">Ostatni raport błędu</string>
     <string name="copy_log">Kopiuj log</string>
     <string name="error_report_copied">Skopiowano raport błędu</string>
-    <string name="usually_next">Zwykle następna</string>
-    <string name="headphones_connected">Słuchawki podłączone</string>
-    <string name="while_charging">Podczas ładowania</string>
-    <string name="around_this_time">O tej porze</string>
-    <string name="often_used">Często używana</string>
-    <string name="suggestions_2">SUGESTIE</string>
-    <string name="suggestions_3">SUGESTIE · %1$s</string>
     <string name="locked_app">Zablokowana aplikacja</string>
     <string name="confirm_your_identity_to_open_the">Potwierdź tożsamość, aby otworzyć aplikację</string>
     <string name="confirm_your_identity_to_use_the">Potwierdź tożsamość, aby uruchomić skrót</string>
@@ -1097,4 +1090,18 @@
     <string name="retry">Ponów</string>
     <string name="new_photo_every">Nowe zdjęcie co</string>
     <string name="custom_time">Własny</string>
+    <string name="my_album">Mój album</string>
+    <string name="phone_folder">Folder w telefonie</string>
+    <string name="album_or_folder_hint">Dodaj własne zdjęcia, ile chcesz, albo wskaż folder, a Nivert będzie z niego losował.</string>
+    <string name="folder_photos_hint">Zdjęcia lecą w losowej kolejności, a nowe dochodzą same. Nivert widzi tylko ten folder, a nie całą galerię, i niczego nie kopiuje.</string>
+    <string name="tap_a_photo_to_remove_it">Stuknij zdjęcie, żeby usunąć je z ramki.</string>
+    <string name="remove_this_photo">Usunąć to zdjęcie?</string>
+    <string name="only_from_the_frame">Zniknie tylko z ramki. W galerii zostaje.</string>
+    <string name="remove_photo">Usuń zdjęcie</string>
+    <plurals name="photo_count">
+        <item quantity="one">%d zdjęcie</item>
+        <item quantity="few">%d zdjęcia</item>
+        <item quantity="many">%d zdjęć</item>
+        <item quantity="other">%d zdjęcia</item>
+    </plurals>
 </resources>

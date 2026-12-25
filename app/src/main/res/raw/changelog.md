@@ -1,9 +1,10 @@
 ### Added
-- Photo frame: the next photo spreads like a drop from where you tapped, and its edge bends the picture like glass
-- Choose how often the photo changes: 15, 30, 45 or 60 seconds, or your own time from 5 seconds to an hour. Settings → Photos
-- Updates now install themselves: Nivert downloads them over Wi-Fi and installs them while the screen is off (Android 12 and newer). You can turn it off in Settings → Updates
-- Tapping an update notification installs it right away, with no extra taps
+- Photo frame: point to a folder on your phone, such as Camera, and Nivert shows random photos from it. New ones join on their own. It sees only that folder, not your whole gallery
+- Remove single photos: tap one in Settings → Photos
+
+### Updated
+- App suggestions are gone from the Today page. You still have them in the library
 
 ### Fixed
-- Photos change on their own again. The time counts under other apps too, and you see the change right after coming back home
-- No more "add photos" flash between two photos
+- No more 12 photo limit in the album. Add as many as you like; new ones no longer push out the oldest
+- Portrait photos from the camera are no longer turned sideways

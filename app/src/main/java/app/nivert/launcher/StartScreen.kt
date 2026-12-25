@@ -44,7 +44,7 @@ fun StartScreen(
 
     with(stage) {
         val scenery = rememberStartScenery()
-        // Inteligentne sugestie: wspólne dla wyszukiwarki, Widoku Dzisiaj i karty „Sugestie” w Bibliotece.
+        // Inteligentne sugestie: tylko dla karty „Sugestie” w Bibliotece.
         // Pomijamy aplikacje ukryte i zablokowane (nie mogą wyskakiwać same z siebie).
         val suggestionExcluded = remember(state.hiddenAppPackages, state.hiddenLockedPackages, state.lockedPackages) {
             state.hiddenAppPackages + state.hiddenLockedPackages + state.lockedPackages

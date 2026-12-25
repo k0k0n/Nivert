@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -352,7 +353,7 @@ private fun StartStage.HomePager(
         }
         CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides listOverscroll) {
             when (page) {
-                0 -> TodayPage(page, widgetExtras, smartSuggestions)
+                0 -> TodayPage(page, widgetExtras)
                 appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions)
                 else -> HomePage(page, metrics, widgetExtras, swipeUpPackages)
             }
@@ -374,7 +375,7 @@ private fun Modifier.sidePageMotion(pagerState: PagerState, page: Int): Modifier
     }
 
 @Composable
-private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras) {
     val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
     val hasNotificationAccess = rememberNotificationAccess()
     Box(
@@ -447,8 +448,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, smartSug
             focusProfiles = state.focusProfiles,
             activeProfileId = state.activeProfileId,
             onSelectFocusProfile = { pid -> activateFocusProfile(pid) },
-            isVisible = isTodayVisible,
-            smartSuggestions = if (isTodayEditMode) emptyList() else smartSuggestions
+            isVisible = isTodayVisible
         )
     }
 }
@@ -808,10 +808,18 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
 /** Dane i akcje widżetów, które są takie same na pulpicie i w Widoku Dzisiaj. */
 @Composable
 internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
+    val folder = settings.photoWidgetFolder
+    val inFolder by PhotoFolder.content.collectAsStateWithLifecycle()
+    // Nowe zdjęcia z aparatu dochodzą po powrocie na pulpit.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(folder, owner) { if (folder != null) owner.whileOnTop { PhotoFolder.refresh(context, folder) } }
+    val folderFiles = inFolder?.takeIf { it.tree == folder }?.files
     return remember(
         hasCalendarAccess,
         state.checklist,
         settings.photoWidgetFiles,
+        folder,
+        folderFiles,
         settings.photoWidgetAutoRotate,
         settings.photoWidgetSeconds,
         state.stepGoal,
@@ -831,7 +839,9 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             onToggleChecklistItem = { itemId ->
                 launcherViewModel.toggleChecklistItem(itemId)
             },
-            photoFiles = settings.photoWidgetFiles,
+            // Pusty albo niedostępny folder: zostaje album.
+            photoFiles = if (folder != null && !folderFiles.isNullOrEmpty()) folderFiles else settings.photoWidgetFiles,
+            photoFolder = folder != null && !folderFiles.isNullOrEmpty(),
             photoAutoRotate = settings.photoWidgetAutoRotate,
             photoSeconds = settings.photoWidgetSeconds,
             onPickPhotoWidgetImages = {

@@ -1051,6 +1051,7 @@ fun WidgetCard(
                 )
                 WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> PhotoFrameWidget(
                     photoFiles = widgetExtras.photoFiles,
+                    folder = widgetExtras.photoFolder,
                     autoRotate = widgetExtras.photoAutoRotate,
                     every = widgetExtras.photoSeconds * 1_000L,
                     isEditMode = isEditMode,
@@ -2128,6 +2129,8 @@ private fun ClockAnalogSmallWidget(
 @Composable
 private fun PhotoFrameWidget(
     photoFiles: List<String>,
+    /** Zdjęcia z folderu: bez licznika i dodawania. */
+    folder: Boolean,
     autoRotate: Boolean,
     every: Long,
     isEditMode: Boolean,
@@ -2137,7 +2140,7 @@ private fun PhotoFrameWidget(
     turn: PhotoTurn
 ) {
     val context = LocalContext.current
-    var currentIndex by remember(photoFiles.size) { mutableIntStateOf(turn.indexIn(photoFiles)) }
+    var currentIndex by remember(photoFiles) { mutableIntStateOf(turn.indexIn(photoFiles)) }
     val safeIndex = if (photoFiles.isNotEmpty()) currentIndex.coerceIn(0, photoFiles.lastIndex) else 0
     val activeFile = photoFiles.getOrNull(safeIndex)
     var touched by remember { mutableStateOf<Offset?>(null) }
@@ -2159,9 +2162,13 @@ private fun PhotoFrameWidget(
 
     // Poprzednie zdjęcie zostaje, aż wczyta się nowe: bez pustej ramki między nimi.
     var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    var misses by remember(photoFiles) { mutableIntStateOf(0) }
     LaunchedEffect(activeFile) {
         val loaded = activeFile?.let { PhotoWidgetHub.loadPhoto(context, it) }
         if (loaded != null || activeFile == null) shown = loaded
+        // Pliku już nie ma albo nie jest zdjęciem: od razu następny, ale nie w kółko.
+        if (loaded != null) misses = 0
+        else if (activeFile != null && photoFiles.size > 1 && misses < MOST_MISSES) { misses++; next(); return@LaunchedEffect }
         if (photoFiles.size > 1) PhotoWidgetHub.loadPhoto(context, photoFiles[(safeIndex + 1) % photoFiles.size])
     }
 
@@ -2210,7 +2217,7 @@ private fun PhotoFrameWidget(
                         )
                     )
             )
-            if (!isEditMode) {
+            if (!isEditMode && !folder) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2282,6 +2289,8 @@ private fun PhotoFrameWidget(
         }
     }
 }
+
+private const val MOST_MISSES = 5
 
 /** Zdjęcia zajmują całą kartę. */
 private val NoPadding = PaddingValues(0.dp)

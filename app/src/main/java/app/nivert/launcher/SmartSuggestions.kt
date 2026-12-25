@@ -1,6 +1,5 @@
 package app.nivert.launcher
 
-import androidx.annotation.StringRes
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
@@ -32,15 +31,7 @@ data class SuggestionContext(
     val charging: Boolean = false
 )
 
-enum class SuggestionReason(@StringRes private val labelRes: Int) {
-    AFTER_APP(R.string.usually_next),
-    HEADPHONES(R.string.headphones_connected),
-    CHARGING(R.string.while_charging),
-    TIME_OF_DAY(R.string.around_this_time),
-    FREQUENT(R.string.often_used);
-
-    val label: String get() = str(labelRes)
-}
+enum class SuggestionReason { AFTER_APP, HEADPHONES, CHARGING, TIME_OF_DAY, FREQUENT }
 
 data class ScoredSuggestion(
     val packageName: String,

@@ -44,6 +44,7 @@ data class WidgetExtras(
     val onRefreshCalendar: () -> Unit = {},
     val onToggleChecklistItem: (String) -> Unit = {},
     val photoFiles: List<String> = emptyList(),
+    val photoFolder: Boolean = false,
     val photoAutoRotate: Boolean = true,
     val photoSeconds: Int = PhotoPace.DEFAULT,
     val onPickPhotoWidgetImages: () -> Unit = {},

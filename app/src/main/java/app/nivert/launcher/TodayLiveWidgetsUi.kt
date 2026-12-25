@@ -482,7 +482,6 @@ fun TodayViewPage(
     activeProfileId: String = FOCUS_PROFILE_NORMAL_ID,
     onSelectFocusProfile: (String) -> Unit = {},
     isVisible: Boolean = true,
-    smartSuggestions: List<Pair<AppInfo, SuggestionReason>> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -797,15 +796,6 @@ fun TodayViewPage(
                     if (!pinned && focusProfiles.isNotEmpty()) {
                         FocusStrip(Modifier.wallpaperRim(FOCUS_STRIP_CORNER, water = true))
                         Spacer(modifier = Modifier.height(12.dp))
-                    }
-                    if (smartSuggestions.isNotEmpty()) {
-                        SmartSuggestionsCard(
-                            suggestions = smartSuggestions,
-                            settings = settings,
-                            onLaunchApp = onLaunchApp,
-                            modifier = Modifier.wallpaperRim(SUGGESTIONS_CORNER)
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
                     }
                 }
 

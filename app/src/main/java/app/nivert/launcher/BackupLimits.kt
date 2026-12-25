@@ -15,6 +15,8 @@ object BackupLimits {
     const val MAX_ENTRY_BYTES: Long = 24L * 1024 * 1024
     /** Łączny rozmiar wszystkich rozpakowanych plików. */
     const val MAX_TOTAL_UNPACKED_BYTES: Long = 128L * 1024 * 1024
+    /** Tyle miejsca w kopii dostają zdjęcia z ramki, czyli zwykle ponad 200 zdjęć. */
+    const val MAX_PHOTO_BYTES: Long = 40L * 1024 * 1024
     /** Najwięcej plików w kopii. */
     const val MAX_ENTRIES: Int = 2_000
 

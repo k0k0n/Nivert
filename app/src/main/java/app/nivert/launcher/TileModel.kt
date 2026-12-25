@@ -300,6 +300,8 @@ data class LauncherSettings(
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
     val smartStackEnabled: Boolean = true,
     val photoWidgetFiles: List<String> = emptyList(),
+    /** Folder, z którego ramka losuje zdjęcia. Null = własny album. */
+    val photoWidgetFolder: String? = null,
     val photoWidgetAutoRotate: Boolean = true,
     /** Co ile sekund ramka zmienia zdjęcie. */
     val photoWidgetSeconds: Int = PhotoPace.DEFAULT,

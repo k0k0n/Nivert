@@ -3,7 +3,7 @@ package app.nivert.launcher
 import android.util.Log
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import kotlin.math.abs
 
@@ -57,6 +58,9 @@ object PhotoPace {
 object PhotoWidgetHub {
     private val bitmapCache = object : LruCache<String, ImageBitmap>(10) {}
 
+    private const val SAVED_SIDE = 960
+    private const val THUMB_SIDE = 220
+
     private fun photosDir(context: Context): File =
         File(context.applicationContext.filesDir, "photo_widget").apply { mkdirs() }
 
@@ -68,35 +72,9 @@ object PhotoWidgetHub {
         val cr = context.applicationContext.contentResolver
         val dir = photosDir(context)
 
-        for (uri in uris.take(12)) {
+        for (uri in uris) {
             try {
-                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
-                val rawW = boundsOpts.outWidth
-                val rawH = boundsOpts.outHeight
-                if (rawW <= 0 || rawH <= 0) continue
-
-                var sample = 1
-                while ((rawW / sample) > 1080 || (rawH / sample) > 1080) {
-                    sample *= 2
-                }
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                val decoded = cr.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it, null, decodeOpts)
-                } ?: continue
-
-                val maxSide = maxOf(decoded.width, decoded.height).coerceAtLeast(1)
-                val finalBmp = if (maxSide > 960) {
-                    val scale = 960f / maxSide.toFloat()
-                    val w = (decoded.width * scale).toInt().coerceAtLeast(1)
-                    val h = (decoded.height * scale).toInt().coerceAtLeast(1)
-                    Bitmap.createScaledBitmap(decoded, w, h, true).also {
-                        if (it !== decoded) decoded.recycle()
-                    }
-                } else {
-                    decoded
-                }
-
+                val finalBmp = decode(ImageDecoder.createSource(cr, uri), SAVED_SIDE) ?: continue
                 val fileName = "photo_${UUID.randomUUID().toString().take(10)}.jpg"
                 val outFile = File(dir, fileName)
                 FileOutputStream(outFile).use { fos ->
@@ -112,15 +90,43 @@ object PhotoWidgetHub {
         saved
     }
 
+    /** Nazwa pliku z albumu albo adres zdjęcia z folderu [PhotoFolder]. */
+    private fun source(context: Context, name: String): ImageDecoder.Source? =
+        if (name.startsWith("content://")) ImageDecoder.createSource(context.contentResolver, Uri.parse(name))
+        else File(photosDir(context), name).takeIf { it.exists() }?.let { ImageDecoder.createSource(it) }
+
+    /** Zmniejsza od razu przy czytaniu i obraca tak, jak zapisał to aparat. */
+    private fun decode(source: ImageDecoder.Source, side: Int): Bitmap? = ImageDecoder.decodeBitmap(source) { d, info, _ ->
+        val most = maxOf(info.size.width, info.size.height)
+        if (most > side) {
+            d.setTargetSize((info.size.width * side / most).coerceAtLeast(1), (info.size.height * side / most).coerceAtLeast(1))
+        }
+        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+
+    /** Miniatura do listy w Ustawieniach. */
+    suspend fun loadThumb(context: Context, name: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        try {
+            source(context, name)?.let { decode(it, THUMB_SIDE) }?.asImageBitmap()
+        } catch (e: IOException) {
+            Log.w("Nivert/Photos", "loadThumb: błąd pominięty", e)
+            null
+        }
+    }
+
+    /** Kopia zapasowa mieści tylko część dużego albumu, więc po jej wczytaniu zostają zdjęcia, które naprawdę są. */
+    fun existing(context: Context, names: List<String>): List<String> {
+        val dir = photosDir(context)
+        return names.filter { File(dir, it).exists() }
+    }
+
     suspend fun loadPhoto(context: Context, fileName: String): ImageBitmap? = withContext(Dispatchers.IO) {
         if (fileName.isBlank()) return@withContext null
         synchronized(bitmapCache) {
             bitmapCache.get(fileName)?.let { return@withContext it }
         }
         try {
-            val file = File(photosDir(context), fileName)
-            if (!file.exists()) return@withContext null
-            val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext null
+            val bmp = decode(source(context, fileName) ?: return@withContext null, SAVED_SIDE) ?: return@withContext null
             val img = bmp.asImageBitmap()
             synchronized(bitmapCache) {
                 bitmapCache.put(fileName, img)
