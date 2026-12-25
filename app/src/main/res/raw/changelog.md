@@ -1,5 +1,3 @@
-### Added
-- After every update Nivert shows you once what has changed
-### Changed
-- The update window and “What’s new” use the same clear glass as the widgets
-- Instead of a progress ring, the window fills with water, just like music and the timer
+### Fixed
+- Tapping screen time opens Digital Wellbeing instead of the data access list
+- Permission for the exact time now has its own place: the “Exact time” button on the large widget and in the widget creator

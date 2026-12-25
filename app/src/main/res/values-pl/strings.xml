@@ -991,6 +991,7 @@
     <string name="hour_wheel">Godzina</string>
     <string name="minute_wheel">Minuty</string>
     <string name="time_already_passed">Ta godzina już minęła, więc przypomnienie nie przyjdzie</string>
+    <string name="screen_time_is_estimated">Czas przed ekranem jest szacowany z uruchomień aplikacji. Dotknij, aby zezwolić na dokładny.</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d zadanie</item>
         <item quantity="few">%1$d zadania</item>

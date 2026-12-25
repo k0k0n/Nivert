@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -579,6 +580,13 @@ object WidgetAppLauncher {
         "com.xiaomi.misettings"
     )
 
+    private val knownWellbeingScreens = listOf(
+        "com.google.android.apps.wellbeing" to "com.google.android.apps.wellbeing.settings.TopLevelSettingsActivity",
+        "com.samsung.android.forest" to "com.samsung.android.forest.launcher.LauncherActivity"
+    )
+
+    private val wellbeingActions = listOf("com.android.settings.action.IA_SETTINGS", "com.android.settings.action.EXTRA_SETTINGS", Intent.ACTION_MAIN)
+
     fun openClockApp(context: Context) {
         try {
             val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
@@ -636,17 +644,33 @@ object WidgetAppLauncher {
         }
     }
 
+    /**
+     * Cyfrowa równowaga zwykle nie ma ikony na liście aplikacji, tylko wiersz w Ustawieniach telefonu, więc trzeba otworzyć jej ekran wprost.
+     * Gdy telefon jej nie ma, zostają zwykłe Ustawienia. Ekran zgody na dane o użyciu nic by tu nie pokazał.
+     */
     fun openDigitalWellbeing(context: Context) {
         if (startFirst(context, knownWellbeingPackages)) return
-
-        try {
-            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        for (target in wellbeingScreens(context) + Intent(Settings.ACTION_SETTINGS)) {
+            try {
+                context.startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (e: Exception) {
+                Log.w("Nivert/TodayHubs", "Nie udało się otworzyć ${target.component}", e)
             }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            LiquidToast.show(context, str(R.string.could_not_open_usage_statistics), Toast.LENGTH_SHORT)
         }
+        LiquidToast.show(context, str(R.string.could_not_open_usage_statistics), Toast.LENGTH_SHORT)
+    }
+
+    private fun wellbeingScreens(context: Context): List<Intent> {
+        val pm = context.packageManager
+        val known = knownWellbeingScreens.filter { (pkg, _) -> runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess }.map { (pkg, screen) -> ComponentName(pkg, screen) }
+        // Nazwa ekranu może się zmienić, więc pytamy też o ten, który aplikacja sama podaje Ustawieniom.
+        val offered = knownWellbeingPackages.flatMap { pkg ->
+            wellbeingActions.flatMap { action -> pm.queryIntentActivities(Intent(action).setPackage(pkg), 0) }
+                .filter { it.activityInfo.exported }
+                .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        }
+        return (known + offered).distinct().map { Intent(Intent.ACTION_MAIN).setComponent(it) }
     }
 
     @SuppressLint("WrongConstant", "PrivateApi")

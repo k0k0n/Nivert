@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -212,6 +213,20 @@ private fun WidgetCreatorDialog(
                                     editing.chosen = kind.takeIf { !on }
                                 }
                             }
+                        }
+                        val screenTime by ScreenTimeHub.data.collectAsStateWithLifecycle()
+                        if (BlockKind.SCREEN_TIME in own && !screenTime.isSystemExact) {
+                            val context = LocalContext.current
+                            Text(
+                                text = str(R.string.screen_time_is_estimated),
+                                color = LiquidColors.Ink, fontSize = 12.sp, lineHeight = 16.sp,
+                                modifier = Modifier
+                                    .padding(top = 10.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(LiquidColors.ink(alpha = 0.10f))
+                                    .clickable { ScreenTimeHub.openUsageAccessSettings(context) }
+                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                            )
                         }
                         Header(str(R.string.water_header))
                         ChipRow {

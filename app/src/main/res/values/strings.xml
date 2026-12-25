@@ -992,6 +992,7 @@
     <string name="hour_wheel">Hour</string>
     <string name="minute_wheel">Minutes</string>
     <string name="time_already_passed">This time has already passed, so there will be no reminder</string>
+    <string name="screen_time_is_estimated">Screen time is an estimate from your launches. Tap to allow the exact time.</string>
     <plurals name="tasks_left">
         <item quantity="one">%1$d task</item>
         <item quantity="other">%1$d tasks</item>

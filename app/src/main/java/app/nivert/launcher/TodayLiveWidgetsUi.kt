@@ -95,13 +95,7 @@ fun ScreenTimeWideWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = {
-                    if (!screenTime.isSystemExact) {
-                        ScreenTimeHub.openUsageAccessSettings(context)
-                    } else {
-                        WidgetAppLauncher.openDigitalWellbeing(context)
-                    }
-                },
+                onClick = { WidgetAppLauncher.openDigitalWellbeing(context) },
                 onLongClick = onLongClick
             )
     ) {
@@ -135,6 +129,7 @@ fun ScreenTimeWideWidget(
                         .clip(RoundedCornerShape(50))
                         .background(LiquidColors.ink(alpha = 0.16f))
                         .border(0.8.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(50))
+                        .clickable(enabled = !isEditMode) { ScreenTimeHub.openUsageAccessSettings(context) }
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(

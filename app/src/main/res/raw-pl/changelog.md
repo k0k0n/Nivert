@@ -1,5 +1,3 @@
-### Dodano
-- Po każdej aktualizacji Nivert sam pokazuje raz, co się zmieniło
-### Zaktualizowano
-- Okno aktualizacji i „Co nowego” są z tego samego przejrzystego szkła co widżety
-- Zamiast kółka postępu okno wypełnia się wodą, tak jak muzyka i minutnik
+### Naprawiono
+- Dotknięcie czasu przed ekranem otwiera Cyfrową równowagę, a nie listę zgód na dostęp do danych
+- Zgodę na dokładny czas znajdziesz osobno: w przycisku „Dokładny czas” na dużym widżecie i w Kreatorze

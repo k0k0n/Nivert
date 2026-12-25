@@ -505,7 +505,7 @@ private fun blockTap(
         BlockKind.HEADPHONES -> ({ if (BluetoothBatteryHub.snapshot.value.hasBluetoothPermission) extras.onRefreshBluetoothBattery() else extras.onRequestBluetoothPermission() })
         BlockKind.TASKS -> ({ onOpenCard(CardKind.TASKS) })
         BlockKind.HABITS, BlockKind.COUNTDOWN -> extras.onOpenHabitsEditor
-        BlockKind.SCREEN_TIME -> ({ if (ScreenTimeHub.data.value.isSystemExact) WidgetAppLauncher.openDigitalWellbeing(context) else ScreenTimeHub.openUsageAccessSettings(context) })
+        BlockKind.SCREEN_TIME -> ({ WidgetAppLauncher.openDigitalWellbeing(context) })
         BlockKind.MUSIC -> ({ if (access.notifications) MediaHub.togglePlayPause(context, onLaunchApp) else onOpenNotificationSettings() })
         BlockKind.TEXT -> null
     }
