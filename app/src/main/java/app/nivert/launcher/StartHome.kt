@@ -327,6 +327,13 @@ private fun StartStage.HomePager(
     val listOverscroll = LocalOverscrollConfiguration.current
     CompositionLocalProvider(LocalOverscrollConfiguration provides null) { HorizontalPager(
         state = pagerState,
+        key = { page ->
+            when (page) {
+                0 -> "today"
+                appLibraryPageIndex -> "library"
+                else -> visibleHomePages.getOrNull(page - 1)?.let { pageNames[it] } ?: "none $page"
+            }
+        },
         beyondViewportPageCount = (homePageCount + 1).coerceAtMost(3),
         pageSpacing = 12.dp,
         flingBehavior = pagerFlingBehavior,

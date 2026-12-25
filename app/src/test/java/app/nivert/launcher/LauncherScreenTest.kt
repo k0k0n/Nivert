@@ -561,6 +561,43 @@ class LauncherScreenTest {
         assertHidden("Biblioteka aplikacji")
     }
 
+    /** Po ostatniej rzeczy nie zostaje pusta strona, a świeżo dodana czeka, aż ktoś z niej wyjdzie. */
+    @Test fun emptyPageLeavesOnItsOwn() {
+        fun newPage() {
+            hold("Szukaj")
+            tap("Przegląd stron")
+            tap("Nowa strona")
+            pass(3_000)
+        }
+        newPage()
+        newPage() // Poprzednia nowa dalej jest pusta, więc znika, a my zostajemy na tej samej stronie.
+        hold("Szukaj")
+        assertShown("Strona 3 z 3")
+        back()
+        swipe(LEFT, RIGHT)
+        pass(1_000)
+        assertShown("Apka 4")
+        hold("Szukaj")
+        assertShown("Strona 2 z 2") // Nic na nią nie trafiło, więc po wyjściu zniknęła.
+        back()
+
+        editMode()
+        tap("Apka 4")
+        tap("Strona 3 →")
+        assertShown("Apka 4")
+        assertHidden("Apka 7")
+        tap("Gotowe")
+        hold("Szukaj")
+        assertShown("Strona 3 z 3")
+        back()
+        hold("Apka 4")
+        tap("Usuń z ekranu głównego")
+        pass(2_000)
+        assertShown("Apka 7")
+        hold("Szukaj")
+        assertShown("Strona 2 z 2")
+    }
+
     @Test fun editModeWindows() {
         editMode()
         tap("Apka 1")

@@ -1,4 +1,4 @@
 ### Dodano
-- Kreator widżetów: składasz własną kartę z klocków, np. godziny, pogody, kroków i baterii. Znajdziesz go na górze listy „Dodaj widżet”
-- Klocki przestawiasz palcem w podglądzie, a każdemu wybierasz wielkość: mały, szeroki albo główny
-- Woda w tle własnego widżetu pokazuje baterię, kroki, zadania, nawyki albo to, ile dnia minęło
+- Pusta strona pulpitu znika sama, gdy zdejmiesz z niej ostatnią rzecz. Pierwsza strona zostaje zawsze
+### Naprawiono
+- Usunięcie ostatniej aplikacji z ostatniej strony nie przerzuca już do Biblioteki

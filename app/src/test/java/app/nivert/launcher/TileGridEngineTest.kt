@@ -75,6 +75,30 @@ class TileGridEngineTest {
     }
 
     @Test
+    fun emptyPagesGoAndTheRestMovesUp() {
+        val start = state(listOf(app("a", 1, 0, 0), app("b", 4, 2, 3)), pages = 6)
+        assertEquals("pierwsza zostaje", listOf(2, 3, 5), TileGridEngine.emptyPages(start))
+        val after = TileGridEngine.dropEmptyPages(start, listOf(2, 3, 5))
+        assertEquals(3, after.pageCount)
+        assertEquals(listOf(1, 2), after.items.map { it.page })
+        assertEquals(listOf(0 to 0, 2 to 3), after.items.map { it.col to it.row })
+        assertEquals("strona z ikoną zostaje", start, TileGridEngine.dropEmptyPages(start, listOf(1, 4)))
+        assertEquals(1, TileGridEngine.dropEmptyPages(state(emptyList(), pages = 3), listOf(1, 2)).pageCount)
+    }
+
+    @Test
+    fun pagesKeepTheirNamesWhenOthersGo() {
+        val names = PageNames()
+        val before = (0..5).map { names[it] }
+        names.drop(listOf(1, 3), pageCount = 5)
+        assertEquals(listOf(0, 2, 4, 5).map { before[it] }, (0..3).map { names[it] })
+        val fifth = names[4]
+        names.drop(listOf(0), pageCount = 3)
+        assertEquals(listOf(2, 4, 5).map { before[it] } + fifth, (0..3).map { names[it] })
+        assertEquals(20, (0 until 20).map { names[it] }.toSet().size)
+    }
+
+    @Test
     fun moveItemOnPage_pushesDisplacedItemsWithoutOverlap() {
         val s = state(
             listOf(

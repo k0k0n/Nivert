@@ -59,6 +59,7 @@ fun StartScreen(
         AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger)
         PrepareSearch()
         ForgetRemovalInTime()
+        DropEmptyPages()
         KeepDataFresh()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)

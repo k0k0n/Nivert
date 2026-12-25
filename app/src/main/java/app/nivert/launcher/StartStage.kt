@@ -182,6 +182,10 @@ internal class StartStage(
     val islandExpanded = mutableStateOf(false)
     val dockDrag = HomeDockDrag()
     var homeRemoval by mutableStateOf<HomeRemoval?>(null)
+
+    /** Strona pusta z wyboru: dopiero dodana albo wyczyszczona. Zostaje, dopóki ktoś z niej nie wyjdzie. */
+    var keptPage by mutableStateOf<Int?>(null)
+    val pageNames = PageNames()
     var lastAutoGpsCheckMs = 0L
 
     fun updateState(newState: LauncherState) {

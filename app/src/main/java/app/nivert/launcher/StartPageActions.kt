@@ -26,6 +26,7 @@ internal fun StartStage.goToHomePage(page: Int) {
 internal fun StartStage.addPageAndGo() {
     val newPage = state.pageCount
     updateState(state.copy(pageCount = newPage + 1))
+    keptPage = newPage
     goToHomePage(newPage)
 }
 
@@ -35,6 +36,7 @@ internal fun StartStage.deletePageAndSync(targetPage: Int) {
     val safePage = targetPage.coerceIn(0, (state.pageCount - 1).coerceAtLeast(0))
     val (updated, removed) = launcherViewModel.deletePage(safePage)
     cleanupNativeWidgetsInItems(removed)
+    keptPage = keptPage?.takeIf { it != safePage }?.let { if (it > safePage) it - 1 else it }
     val destination = safePage.coerceIn(0, (updated.pageCount - 1).coerceAtLeast(0))
     if (destination in visibleHomePages) goToHomePage(destination)
     LiquidToast.show(
@@ -47,11 +49,13 @@ internal fun StartStage.deletePageAndSync(targetPage: Int) {
 internal fun StartStage.clearPageAndSync(targetPage: Int) {
     val safePage = targetPage.coerceIn(0, (state.pageCount - 1).coerceAtLeast(0))
     cleanupNativeWidgetsInItems(launcherViewModel.clearPage(safePage))
+    keptPage = safePage
     LiquidToast.show(context, str(R.string.page_cleared_apps_library, safePage + 1), Toast.LENGTH_SHORT)
 }
 
 internal fun StartStage.keepOnlyFirstPageAndSync() {
     cleanupNativeWidgetsInItems(launcherViewModel.keepOnlyFirstPage())
+    keptPage = null
     scope.launch { pagerState.animateScrollToPage(1) }
     LiquidToast.show(context, str(R.string.only_page_1_left_the_rest), Toast.LENGTH_SHORT)
 }

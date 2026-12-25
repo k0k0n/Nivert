@@ -407,6 +407,11 @@ internal fun StartStage.PageOverviewWindow() {
                 },
                 onSwapPages = { pageA, pageB ->
                     updateState(TileGridEngine.swapHomePages(state, pageA, pageB))
+                    keptPage = when (val kept = keptPage) {
+                        pageA -> pageB
+                        pageB -> pageA
+                        else -> kept
+                    }
                 },
                 onDeletePage = { pageIdx ->
                     deletePageAndSync(pageIdx)

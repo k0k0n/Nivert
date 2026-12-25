@@ -393,8 +393,7 @@ object TileGridEngine {
             rebuilt = addItem(rebuilt, item, preferredPage = 0)
         }
 
-        val maxPage = rebuilt.items.maxOfOrNull { it.page } ?: 0
-        return rebuilt.copy(pageCount = (maxPage + 1).coerceAtLeast(1))
+        return rebuilt.copy(pageCount = maxOf(rebuilt.pageCount, state.pageCount)) // Puste strony znikną same.
     }
 
     fun mergeIntoWidgetStack(
@@ -1273,14 +1272,11 @@ object TileGridEngine {
             }
         }
 
-        val maxPageUsed = newItems.maxOfOrNull { it.page } ?: 0
-        val trimmedPageCount = (maxPageUsed + 1).coerceAtLeast(1)
-
+        // Pusta strona znika osobno (DropEmptyPages). Zabrana tutaj spod palca przerzucała na Bibliotekę.
         return state.copy(
             items = newItems,
             dockPackages = newDock,
             dockFolders = newDockFolders,
-            pageCount = trimmedPageCount,
             hiddenFromHomePackages = state.hiddenFromHomePackages + appPackage
         )
     }
@@ -1401,6 +1397,16 @@ object TileGridEngine {
             hiddenFromHomePackages = state.hiddenFromHomePackages + newlyHidden
         )
     }
+
+    /** Strony, na których nic nie ma. Pierwsza zostaje zawsze, bo prowadzi do niej przycisk domu. */
+    fun emptyPages(state: LauncherState): List<Int> {
+        val used = state.items.mapTo(HashSet()) { it.page }
+        return (1 until state.pageCount).filter { it !in used }
+    }
+
+    /** Zdejmuje te z podanych stron, które są puste, a następne zsuwa na ich miejsce. */
+    fun dropEmptyPages(state: LauncherState, pages: Collection<Int>): LauncherState =
+        emptyPages(state).filter { it in pages }.asReversed().fold(state, ::deletePageToLibrary)
 
     fun keepOnlyFirstPage(state: LauncherState): LauncherState {
         val removedItems = state.items.filter { it.page > 0 }
