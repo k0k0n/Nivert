@@ -93,6 +93,14 @@ class SearchMotionTest {
     }
 
     @Test
+    fun keyboardNeverFlashesAboveThePulledCard() {
+        // Samsung oddaje klawiaturę jako całą wysuniętą, gdy karta dopiero ruszyła.
+        assertEquals(0.03f, SearchMotion.keyboardStart(1f, 0.03f, opening = true), 0f)
+        assertEquals(0f, SearchMotion.keyboardStart(0f, 0.4f, opening = true), 0f)
+        assertEquals("zsuwana palcem zostaje tam, gdzie jest", 1f, SearchMotion.keyboardStart(1f, 0.9f, opening = false), 0f)
+    }
+
+    @Test
     fun pageFlingIsLimitedBothWays() {
         assertEquals(6300f, PageMotion.fling(15000f, 6300f), 0f)
         assertEquals(-6300f, PageMotion.fling(-15000f, 6300f), 0f)

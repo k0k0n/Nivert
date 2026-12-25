@@ -154,6 +154,13 @@ internal object SearchMotion {
     fun keyboard(card: Float, pulledDown: Float, height: Float): Float =
         if (height <= 0f) card else card * (1f - (pulledDown / height).coerceIn(0f, 1f))
 
+    /**
+     * Skąd klawiatura rusza po przejęciu. Przy otwieraniu ([opening]) nigdy nie stoi wyżej niż karta: Samsung oddaje ją
+     * jako już całą wysuniętą, choć jeszcze jej nie widać, i migała na pełną wysokość, zanim zjechała do palca.
+     */
+    fun keyboardStart(reported: Float, card: Float, opening: Boolean): Float =
+        if (opening) minOf(reported, card) else reported
+
     /** Klawiatura goni kartę: gdzie będzie po [dt] sekundach. */
     fun follow(shown: Float, card: Float, dt: Float): Float =
         shown + (card - shown) * (1f - exp(-minOf(dt, MAX_STEP) / 0.025f))
@@ -407,6 +414,9 @@ private class KeyboardPull(
     private var starting by mutableStateOf(false)
     private var started = false
     private var released = false
+
+    /** Wysuwana od zera, a nie zsuwana z ekranu. */
+    private var opening = false
     private var request by mutableStateOf<CancellationSignal?>(null)
     private var controller: WindowInsetsAnimationController? = null
 
@@ -424,7 +434,12 @@ private class KeyboardPull(
             }
             controller = ready
             Log.d(TAG, "klawiatura przejęta, wysokość ${ready.shownStateInsets.bottom}")
-            scope.launch { follow(ready) }
+            // Od razu na miejsce: czekając na pierwszą klatkę, system pokazałby ją tam, gdzie sam ją postawił.
+            val full = ready.shownStateInsets.bottom
+            val reported = if (full > 0) (ready.currentInsets.bottom.toFloat() / full).coerceIn(0f, 1f) else 0f
+            val start = SearchMotion.keyboardStart(reported, card(), opening)
+            place(ready, start)
+            scope.launch { follow(ready, start) }
         }
 
         override fun onFinished(done: WindowInsetsAnimationController) = clear()
@@ -455,6 +470,7 @@ private class KeyboardPull(
         started = true
         released = false
         if (active) return
+        opening = true
         starting = true
         scope.launch {
             // Pole musi najpierw połączyć się z klawiaturą, inaczej system odmówi.
@@ -472,7 +488,9 @@ private class KeyboardPull(
         started = true
         released = false
         target = 1f
-        if (!active) takeControl()
+        if (active) return
+        opening = false
+        takeControl()
     }
 
     private fun takeControl() {
@@ -521,10 +539,8 @@ private class KeyboardPull(
         signal.cancel()
     }
 
-    private suspend fun follow(ready: WindowInsetsAnimationController) {
-        // Zaczyna tam, gdzie klawiatura jest teraz: schowana przy otwieraniu, wysunięta przy zsuwaniu.
-        val full = ready.shownStateInsets.bottom
-        var shown = if (full > 0) (ready.currentInsets.bottom.toFloat() / full).coerceIn(0f, 1f) else 0f
+    private suspend fun follow(ready: WindowInsetsAnimationController, start: Float) {
+        var shown = start
         var last = withFrameNanos { it }
         while (!ready.isFinished && !ready.isCancelled) {
             val now = withFrameNanos { it }
@@ -535,10 +551,14 @@ private class KeyboardPull(
                 ready.finish(target > 0.5f)
                 return
             }
-            val from = ready.hiddenStateInsets
-            val to = ready.shownStateInsets
-            val bottom = from.bottom + (to.bottom - from.bottom) * shown
-            ready.setInsetsAndAlpha(android.graphics.Insets.of(to.left, to.top, to.right, bottom.toInt()), (shown * 6f).coerceIn(0f, 1f), shown.coerceIn(0f, 1f))
+            place(ready, shown)
         }
+    }
+
+    private fun place(ready: WindowInsetsAnimationController, shown: Float) {
+        val from = ready.hiddenStateInsets
+        val to = ready.shownStateInsets
+        val bottom = from.bottom + (to.bottom - from.bottom) * shown
+        ready.setInsetsAndAlpha(android.graphics.Insets.of(to.left, to.top, to.right, bottom.toInt()), (shown * 6f).coerceIn(0f, 1f), shown.coerceIn(0f, 1f))
     }
 }
