@@ -1098,6 +1098,9 @@ private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDial
     val photo by WallpaperCopy.photo.collectAsStateWithLifecycle()
     // Bez tego wygląda to na awarię: zdjęcie się ustawia, a szkła dalej nie ma.
     val powerSaving by rememberPowerSaveMode()
+    // Przy oszczędzaniu baterii zdjęcia nie ma w pamięci, ale dalej jest wybrane. Bitmapa w kluczu, bo zmienia się razem z plikiem.
+    val context = LocalContext.current
+    val isChosen = photo != null || powerSaving && remember(photo) { WallpaperCopy.saved(context) }
     SettingsGroup(
         header = str(R.string.wallpaper_in_glass),
         footer = str(R.string.nivert_sets_the_chosen_photo_as)
@@ -1111,7 +1114,7 @@ private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDial
         if (settings.wallpaperLensEnabled) {
             SettingsNavRow(
                 label = str(R.string.wallpaper_photo),
-                value = if (photo != null) str(R.string.change) else str(R.string.choose),
+                value = if (isChosen) str(R.string.change) else str(R.string.choose),
                 onClick = actions.onPickGlassWallpaper
             )
         }
