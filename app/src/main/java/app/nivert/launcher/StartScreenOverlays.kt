@@ -33,27 +33,9 @@ import androidx.compose.ui.unit.sp
 internal fun StartScreenTopBanners(
     isEditMode: Boolean,
     activeCrash: String?,
-    settings: LauncherSettings,
     onCopyCrash: (String) -> Unit,
-    onDismissCrash: () -> Unit,
-    onOpenUpdate: () -> Unit,
-    onRunUpdate: () -> Unit
+    onDismissCrash: () -> Unit
 ) {
-    val glassPalette = LocalGlassPalette.current
-    val otaState by OtaHub.state.collectAsStateWithLifecycle()
-    var otaBannerDismissed by remember { mutableStateOf(false) }
-    var lastOtaBannerKey by remember { mutableStateOf("") }
-    LaunchedEffect(otaState.availableRelease?.tagName, otaState.status) {
-        val tag = otaState.availableRelease?.tagName.orEmpty()
-        if (tag.isNotEmpty() && (otaState.status == OtaStatus.UPDATE_AVAILABLE || otaState.status == OtaStatus.READY_TO_INSTALL)) {
-            val key = "${tag}_${otaState.status.name}"
-            if (key != lastOtaBannerKey) {
-                lastOtaBannerKey = key
-                otaBannerDismissed = false
-            }
-        }
-    }
-
     if (!isEditMode && !activeCrash.isNullOrBlank()) {
         val summaryLine = remember(activeCrash) {
             activeCrash.lineSequence()
@@ -114,72 +96,6 @@ internal fun StartScreenTopBanners(
                     .clickable { onDismissCrash() }
                     .padding(start = 2.dp)
             )
-        }
-    }
-
-    val showOtaBanner = !isEditMode && !otaBannerDismissed && (
-        otaState.status == OtaStatus.UPDATE_AVAILABLE ||
-            otaState.status == OtaStatus.DOWNLOADING ||
-            otaState.status == OtaStatus.READY_TO_INSTALL
-        )
-    if (showOtaBanner) {
-        val bannerFill = rememberGlassFillBrush(settings, glassPalette)
-        val bannerBackdrop = rememberWidgetBackdropColor(settings, glassPalette, onCopy = false)
-        val bannerRim = remember(settings.prismGlassEnabled, glassPalette) { glassPalette.prismaticRimBrush(settings.prismGlassEnabled) }
-        val relVer = otaState.availableRelease?.versionName.orEmpty()
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(bannerBackdrop)
-                .background(bannerFill)
-                .lightGlassEdge(RoundedCornerShape(20.dp))
-                .border(1.1.dp, bannerRim, RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = when (otaState.status) {
-                    OtaStatus.DOWNLOADING -> str(R.string.downloading_v_2, relVer, (otaState.downloadProgress * 100).toInt())
-                    else -> str(R.string.update_available_v, relVer)
-                },
-                color = LiquidColors.Ink,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onOpenUpdate() }
-            )
-            if (otaState.status != OtaStatus.DOWNLOADING) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(LiquidColors.ink(alpha = 0.24f))
-                        .border(0.8.dp, LiquidColors.inkLine(alpha = 0.55f), RoundedCornerShape(50))
-                        .clickable { onRunUpdate() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (otaState.status == OtaStatus.READY_TO_INSTALL) str(R.string.install) else str(R.string.update),
-                        color = LiquidColors.Ink,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                LiquidIcon(
-                    kind = LiquidIconKind.CLOSE,
-                    size = 15.dp,
-                    tint = LiquidColors.ink(alpha = 0.72f),
-                    strokeWidthDp = 2.dp,
-                    modifier = Modifier
-                        .clickable { otaBannerDismissed = true }
-                        .padding(start = 2.dp)
-                )
-            }
         }
     }
 }

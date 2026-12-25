@@ -661,9 +661,6 @@
     <string name="empty">Pusta</string>
     <string name="remove_page_3">Usuń stronę %1$s</string>
     <string name="an_error_was_detected_in_the">⚠ Wykryto błąd w poprzednim uruchomieniu</string>
-    <string name="downloading_v_2">Pobieranie v%1$s (%2$s%%)</string>
-    <string name="update_available_v">Dostępna aktualizacja v%1$s</string>
-    <string name="install">Instaluj</string>
     <string name="update">Aktualizuj</string>
     <string name="biometrics">%1$s • Biometria</string>
     <string name="turn_into_a_dock_folder">Zamień w folder w Docku</string>
@@ -834,19 +831,11 @@
     <string name="installation_cancelled">Instalacja anulowana</string>
     <string name="not_enough_space_on_the_phone">Za mało miejsca w telefonie</string>
     <string name="looking_for_updates">Szukam aktualizacji</string>
-    <string name="downloading_update">Pobieranie aktualizacji</string>
-    <string name="installing_update">Instalowanie aktualizacji</string>
     <string name="you_have_the_latest_version">Masz najnowszą wersję</string>
     <string name="something_went_wrong">Nie udało się</string>
     <string name="version_2">Wersja %1$s</string>
-    <string name="version_3">Wersja %1$s · %2$s</string>
     <string name="install_2">Zainstaluj</string>
-    <string name="download_and_install">Pobierz i zainstaluj</string>
-    <string name="close">Zamknij</string>
-    <string name="try_again">Spróbuj ponownie</string>
-    <string name="downloading_3">Pobieranie…</string>
     <string name="nivert_will_disappear_for_a_moment">Nivert zniknie na chwilę i sam wróci</string>
-    <string name="this_will_take_a_moment">To potrwa chwilę</string>
     <string name="whats_new_in_nivert">Co nowego w Nivert</string>
     <string name="added">DODANO</string>
     <string name="updated">ZAKTUALIZOWANO</string>
@@ -1099,4 +1088,9 @@
     <string name="degrees_fahrenheit">°F</string>
     <string name="units">Jednostki</string>
     <string name="automatic_follows_your_phone">Automatycznie bierze jednostki ustawione w telefonie. Przy °F wiatr jest w mph.</string>
+    <string name="downloading_percent">Pobieram %1$s%%</string>
+    <string name="new_version">Nowa wersja</string>
+    <string name="new_version_size">Nowa wersja • %1$s</string>
+    <string name="downloaded_and_ready">Pobrana, gotowa do instalacji</string>
+    <string name="retry">Ponów</string>
 </resources>

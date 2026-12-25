@@ -1,3 +1,4 @@
-### Fixed
-- In a widget stack, a dark blue strip no longer sticks out from under the front card when a widget with water, such as the timer, is behind it
-- The wide weather widget on glass no longer has a lighter rectangle behind the hours
+### Updated
+- Updates now show in a small popup at the top instead of a big window. It drops in as a circle with the Nivert mark and slides open into a pill
+- Tap the popup to see what changed, or swipe it up to dismiss it. While downloading, it fills with water
+- The popup no longer pushes the home screen down, and it goes away on its own after a moment

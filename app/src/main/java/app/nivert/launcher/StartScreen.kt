@@ -131,12 +131,12 @@ fun StartScreen(
                 PageOverviewWindow()
                 HiddenVaultWindow()
                 WhatsNewWindow()
-                UpdateWindow()
                 AppCustomizationWindow()
                 HabitsAndContactsWindows()
                 BackupAndProfileWindows()
                 HoldMenu()
                 LibraryCategoryPickerWindow()
+                UpdatePopupHost()
                 ToastHost(settings, Modifier.align(Alignment.BottomCenter))
             }
         }

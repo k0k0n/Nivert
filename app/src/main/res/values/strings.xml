@@ -662,9 +662,6 @@
     <string name="empty">Empty</string>
     <string name="remove_page_3">Remove page %1$s</string>
     <string name="an_error_was_detected_in_the">⚠ An error was detected in the previous session</string>
-    <string name="downloading_v_2">Downloading v%1$s (%2$s%%)</string>
-    <string name="update_available_v">Update available: v%1$s</string>
-    <string name="install">Install</string>
     <string name="update">Update</string>
     <string name="biometrics">%1$s • Biometrics</string>
     <string name="turn_into_a_dock_folder">Turn into a dock folder</string>
@@ -835,19 +832,11 @@
     <string name="installation_cancelled">Installation cancelled</string>
     <string name="not_enough_space_on_the_phone">Not enough space on the phone</string>
     <string name="looking_for_updates">Looking for updates</string>
-    <string name="downloading_update">Downloading update</string>
-    <string name="installing_update">Installing update</string>
     <string name="you_have_the_latest_version">You have the latest version</string>
     <string name="something_went_wrong">Something went wrong</string>
     <string name="version_2">Version %1$s</string>
-    <string name="version_3">Version %1$s · %2$s</string>
     <string name="install_2">Install</string>
-    <string name="download_and_install">Download and install</string>
-    <string name="close">Close</string>
-    <string name="try_again">Try again</string>
-    <string name="downloading_3">Downloading…</string>
     <string name="nivert_will_disappear_for_a_moment">Nivert will disappear for a moment and come back</string>
-    <string name="this_will_take_a_moment">This will take a moment</string>
     <string name="whats_new_in_nivert">What\'s new in Nivert</string>
     <string name="added">ADDED</string>
     <string name="updated">UPDATED</string>
@@ -1066,4 +1055,9 @@
     <string name="degrees_fahrenheit">°F</string>
     <string name="units">Units</string>
     <string name="automatic_follows_your_phone">Automatic uses the units set on your phone. With °F, wind is shown in mph.</string>
+    <string name="downloading_percent">Downloading %1$s%%</string>
+    <string name="new_version">New version</string>
+    <string name="new_version_size">New version • %1$s</string>
+    <string name="downloaded_and_ready">Downloaded, ready to install</string>
+    <string name="retry">Retry</string>
 </resources>

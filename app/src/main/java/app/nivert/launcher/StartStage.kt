@@ -91,6 +91,8 @@ internal class StartStage(
     var isTodayEditMode by mutableStateOf(false)
     var whatsNewChangelog by overlays.slot(StartOverlay.WhatsNew::class, { it.changelog }, { StartOverlay.WhatsNew(it) })
     var showUpdate by overlays.flag(StartOverlay.Update)
+    /** Popup aktualizacji stoi tam, gdzie wyspa, więc ona na ten czas ustępuje. */
+    var updatePopupShown by mutableStateOf(false)
     var pendingNativeWidget by mutableStateOf<PendingNativeWidgetRequest?>(null)
     var editingFocusProfileId by overlays.slot(
         StartOverlay.FocusProfileEditor::class,
@@ -158,14 +160,15 @@ internal class StartStage(
         state.items.filter { it.isFolder }
     }
 
+    // Popup aktualizacji nie jest oknem: pulpit pod nim ani nie ciemnieje, ani się nie rozmywa.
     // Folder i edycja kafelka liczą się tylko wtedy, gdy ich element nadal istnieje (jak wcześniej).
     val anyOverlayOpen by derivedStateOf {
-        overlays.anyOpenExcept(StartOverlay.Folder::class, StartOverlay.EditItem::class) ||
+        overlays.anyOpenExcept(StartOverlay.Folder::class, StartOverlay.EditItem::class, StartOverlay.Update::class) ||
             activeOpenFolder != null || activeEditingItem != null
     }
     // Wyszukiwarka rozmywa i cofa pulpit własnym postępem, razem z kartą, a nie osobnym zegarem.
     val nonSearchOverlayOpen by derivedStateOf {
-        overlays.anyOpenExcept(StartOverlay.Folder::class, StartOverlay.EditItem::class, StartOverlay.Search::class) ||
+        overlays.anyOpenExcept(StartOverlay.Folder::class, StartOverlay.EditItem::class, StartOverlay.Update::class, StartOverlay.Search::class) ||
             activeOpenFolder != null || activeEditingItem != null
     }
 

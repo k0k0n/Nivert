@@ -198,11 +198,21 @@ internal fun Modifier.widgetGlass(settings: LauncherSettings): Modifier {
         .clip(RoundedCornerShape(CARD_CORNER))
 }
 
+/** Szkło popupu, z którego widać tylko [seen]. Pod nim stoi pulpit, więc bez tapety w środku jest gęstsze niż okno. */
+@Composable
+internal fun Modifier.popupGlass(settings: LauncherSettings, seen: () -> Rect, corner: () -> Float): Modifier {
+    val solid = LocalWallpaperRims.current?.windowPen == null || !lensSupported()
+    return growingGlass(settings, sky = null, rect = seen, grow = { 1f }, corner = corner, densityBoost = if (solid) 0.40f else 0f)
+}
+
 /** Szkło otwartej karty. Tapeta jest pod nim ostra. [sky] to pogoda leżąca na szkle, null = zwykła karta. */
 @Composable
-private fun Modifier.growingGlass(settings: LauncherSettings, sky: GlassWeather?, rect: () -> Rect, grow: () -> Float): Modifier {
+private fun Modifier.growingGlass(
+    settings: LauncherSettings, sky: GlassWeather?, rect: () -> Rect, grow: () -> Float,
+    corner: (() -> Float)? = null, densityBoost: Float = 0f
+): Modifier {
     val palette = LocalGlassPalette.current
-    val surface = rememberWindowSurface(settings)
+    val surface = rememberWindowSurface(settings, densityBoost)
     val classic = palette.classic
     val clear = LocalWallpaperRims.current?.windowPen
     val panes = LocalWindowPanes.current
@@ -213,15 +223,16 @@ private fun Modifier.growingGlass(settings: LauncherSettings, sky: GlassWeather?
     val rim = remember(palette) { palette.prismaticRimBrush(false) }
     val place = remember { CardOnScreen() }
     val moves = LocalGlassMoves.current
-    val cornerPx = with(LocalDensity.current) { CARD_CORNER.toPx() }
+    val cardCorner = with(LocalDensity.current) { CARD_CORNER.toPx() }
     // Bez kopii tapety szkło robi rozmyty pulpit pod kartą, tak jak w innych oknach.
-    if (clear == null) WindowPaneEffect(remember { Any() }) { rect().takeIf { it.width > 1f }?.let { HomeGlass(it, cornerPx, seen(grow()), false) } }
+    if (clear == null) WindowPaneEffect(remember { Any() }) { rect().takeIf { it.width > 1f }?.let { HomeGlass(it, corner?.invoke() ?: cardCorner, seen(grow()), false) } }
     return onGloballyPositioned { place.moved(it) }.drawBehind {
         val card = rect()
         if (card.width < 2f) return@drawBehind
         moves()
         val at = place.read() ?: return@drawBehind
         val alpha = seen(grow())
+        val cornerPx = corner?.invoke() ?: cardCorner
         // Widżet powiększa tapetę, a otwarta karta nie. Bez wspólnej skali przy zamykaniu widać było dwa obrazy naraz.
         val magnify = lerp(CARD_ZOOM, 1f, grow().coerceIn(0f, 1f))
         val round = CornerRadius(cornerPx)

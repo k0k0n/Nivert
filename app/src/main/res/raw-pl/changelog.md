@@ -1,3 +1,4 @@
-### Naprawiono
-- W stosie widżetów spod przedniej karty nie wystaje już granatowy pasek, gdy pod spodem jest widżet z wodą, np. minutnik
-- W szerokiej pogodzie na szkle zniknął jaśniejszy prostokąt pod godzinami
+### Zaktualizowano
+- Aktualizacja to teraz mały popup u góry zamiast dużego okna. Spada jako kółko ze znakiem Nivert i rozsuwa się w pigułkę
+- Stuknij popup, żeby zobaczyć listę zmian, a przesuń w górę, żeby zniknął. Podczas pobierania wypełnia go woda
+- Popup nie przesuwa już pulpitu w dół i po chwili sam znika

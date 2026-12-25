@@ -121,7 +121,6 @@ internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, Suggest
         StartScreenTopBanners(
             isEditMode = isEditMode,
             activeCrash = lastCrashReport,
-            settings = settings,
             onCopyCrash = { crashText ->
                 CrashLog.copyToClipboard(context, crashText)
                 LiquidToast.show(context, str(R.string.error_report_copied_to_clipboard), Toast.LENGTH_SHORT)
@@ -129,11 +128,6 @@ internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, Suggest
             onDismissCrash = {
                 CrashLog.clear(context)
                 lastCrashReport = null
-            },
-            onOpenUpdate = { showUpdate = true },
-            onRunUpdate = {
-                showUpdate = true
-                OtaHub.runAvailableUpdate(context)
             }
         )
 
