@@ -1,11 +1,9 @@
 package app.nivert.launcher
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,10 +12,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,13 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.delay
-import kotlin.math.absoluteValue
 
 // Dock i pigułka Szukaj / kropki stron ekranu głównego (wydzielone ze StartScreen.kt).
 
@@ -377,179 +369,5 @@ internal fun GlassDock(
             }
         }
     }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun SearchPillOrPageDots(
-    pagerState: PagerState,
-    isEditMode: Boolean,
-    homePageCount: Int,
-    settings: LauncherSettings,
-    onOpenSearch: () -> Unit,
-    onOpenPageOverview: () -> Unit,
-    onOpenScreenMenu: (Rect?) -> Unit,
-    onJumpToPage: (Int) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val pillAnchor = rememberLayoutAnchor()
-    val appLibraryPageIndex = homePageCount + 1
-    val isPagerScrolling by remember(pagerState) {
-        derivedStateOf {
-            pagerState.isScrollInProgress ||
-                pagerState.currentPageOffsetFraction.absoluteValue > 0.02f
-        }
-    }
-    val isOnTodayView by remember(pagerState) {
-        derivedStateOf { pagerState.currentPage == 0 }
-    }
-    val isOnAppLibrary by remember(pagerState, appLibraryPageIndex) {
-        derivedStateOf { pagerState.currentPage >= appLibraryPageIndex }
-    }
-    val activeHomePageIndex by remember(pagerState, homePageCount) {
-        derivedStateOf { (pagerState.currentPage - 1).coerceIn(0, homePageCount - 1) }
-    }
-    val glassPalette = LocalGlassPalette.current
-    var showDotsTemporarily by remember { mutableStateOf(false) }
-    LaunchedEffect(isPagerScrolling, activeHomePageIndex) {
-        if (isPagerScrolling) {
-            showDotsTemporarily = true
-        } else if (showDotsTemporarily) {
-            delay(1150L)
-            showDotsTemporarily = false
-        }
-    }
-    val showDotsNow = isEditMode || isPagerScrolling || showDotsTemporarily
-    // Szkło przechodzi z pigułki w kropki w tym samym czasie co one.
-    val dotsGlass = animateFloatAsState(if (showDotsNow) 1f else 0f, tween(durationMillis = 190), label = "pillGlass")
-    val glass = cardGlass(settings)
-    val pillFill = rememberGlassFillBrush(glass, glassPalette)
-    val cardBackdrop = rememberWidgetBackdropColor(settings, glassPalette)
-    val pillBackdrop = glassPalette.classic?.dock ?: cardBackdrop
-    val pillRim = remember(glass, glassPalette) {
-        glassPalette.cardRimBrush(glass)
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .padding(bottom = 8.dp)
-            .height(24.dp)
-            .then(pillAnchor.modifier)
-    ) {
-        Crossfade(
-            targetState = showDotsNow,
-            animationSpec = tween(durationMillis = 190),
-            label = "searchPillMorph"
-        ) { showDots ->
-            if (showDots) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .height(24.dp)
-                        .wallpaperRim(12.dp) { dotsGlass.value }
-                        .clip(RoundedCornerShape(50))
-                        .background(pillBackdrop.copy(alpha = if (isEditMode) 0.42f else 0.26f))
-                        .border(
-                            width = if (isEditMode) 1.dp else 0.7.dp,
-                            color = LiquidColors.inkLine(alpha = if (isEditMode) 0.52f else 0.22f),
-                            shape = RoundedCornerShape(50)
-                        )
-                        .then(
-                            if (isEditMode) Modifier.clickable { onOpenPageOverview() }
-                            else Modifier
-                        )
-                        .padding(horizontal = 10.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .padding(end = 2.dp)
-                            .clickable { onJumpToPage(0) }
-                    ) {
-                        LiquidIcon(
-                            kind = LiquidIconKind.COMPASS,
-                            size = 10.dp,
-                            tint = LiquidColors.ink(alpha = 0.64f),
-                            strokeWidthDp = 1.25.dp
-                        )
-                    }
-                    repeat(homePageCount) { index ->
-                        val pagerIdx = index + 1
-                        val active = activeHomePageIndex == index && !isOnTodayView && !isOnAppLibrary
-                        Box(
-                            modifier = Modifier
-                                .size(if (active) 6.dp else 4.5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) LiquidColors.Ink
-                                    else LiquidColors.ink(alpha = 0.40f)
-                                )
-                                .clickable {
-                                    if (isEditMode) onOpenPageOverview() else onJumpToPage(pagerIdx)
-                                }
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .padding(start = 2.dp)
-                            .clickable { onJumpToPage(homePageCount + 1) }
-                    ) {
-                        LiquidIcon(
-                            kind = LiquidIconKind.WIDGET_GRID,
-                            size = 10.dp,
-                            tint = LiquidColors.ink(alpha = 0.64f),
-                            strokeWidthDp = 1.25.dp
-                        )
-                    }
-                }
-            } else if (glassPalette.tonal != null) {
-                // Wyszukiwanie jest w PaletteSearchBar pod dockiem; tu zostaje miejsce na kropki stron.
-                Spacer(modifier = Modifier.height(24.dp))
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        // Przed clip(): obszar dotyku może być wtedy wyższy niż sama pigułka (24 dp).
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClickLabel = str(R.string.search),
-                            onLongClickLabel = str(R.string.screen_menu),
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onOpenScreenMenu(pillAnchor.bounds)
-                            },
-                            onClick = onOpenSearch
-                        )
-                        .height(24.dp)
-                        .wallpaperRim(12.dp) { 1f - dotsGlass.value }
-                        .clip(RoundedCornerShape(50))
-                        .background(pillBackdrop)
-                        .background(pillFill)
-                        .liquidFrostGlassSurface(glass.glassFrost)
-                        .lightGlassEdge(RoundedCornerShape(50), glass)
-                        .border(0.85.dp, pillRim, RoundedCornerShape(50))
-                        .padding(horizontal = 11.dp)
-                ) {
-                    LiquidIcon(
-                        kind = LiquidIconKind.SEARCH,
-                        size = 10.dp,
-                        tint = LiquidColors.ink(alpha = 0.88f),
-                        strokeWidthDp = 1.5.dp
-                    )
-                    Text(
-                        text = str(R.string.search),
-                        color = LiquidColors.ink(alpha = 0.90f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
     }
 }

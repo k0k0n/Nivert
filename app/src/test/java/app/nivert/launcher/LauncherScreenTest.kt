@@ -549,6 +549,32 @@ class LauncherScreenTest {
         assertTrue(TaskReminders.done.value.isEmpty())
     }
 
+    /** Kropki stron tylko w ruchu. „Szukaj” wraca zaraz po tym, jak strona stanie, a nie po czasie, w którym oko już czeka. */
+    @Test fun searchPillComesBackRightAfterThePageStops() {
+        assertShown("Szukaj")
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        screen.performTouchInput { down(RIGHT) }
+        repeat(8) { i ->
+            screen.performTouchInput { moveTo(RIGHT + (LEFT - RIGHT) * ((i + 1) / 8f)) }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        pass(300)
+        assertHidden("Szukaj") // Palec trzyma stronę w połowie drogi.
+        screen.performTouchInput { up() }
+        var last = Offset.Unspecified
+        var still = 0
+        var waited = 0
+        while (waited < 3_000 && "Szukaj" !in shown()) {
+            pass(100)
+            waited += 100
+            val now = nodesOnScreen().lastOrNull { "Apka 4" in texts(it) }?.boundsInRoot?.topLeft ?: Offset.Unspecified
+            still = if (now != Offset.Unspecified && last != Offset.Unspecified && (now - last).getDistance() < 4f) still + 100 else 0
+            last = now
+        }
+        assertShown("Szukaj")
+        assertTrue("czekało $still ms na nieruchomej stronie", still <= 400)
+    }
+
     /** Podpowiedź o szkle: sama się pokazuje świeżej instalacji, a po zamknięciu nie wraca nawet po restarcie. */
     @Test fun newUserIsToldAboutGlassWallpaperOnce() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
