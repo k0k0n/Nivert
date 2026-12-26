@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,12 +38,27 @@ class StackCarouselTest {
     }
 
     @Test
-    fun glassStaysOnTheMovingCardAndSkipsHiddenOnes() {
-        assertEquals(1f, StackCarousel.glass(0f), 0f)
-        assertEquals("przednia w połowie wyjazdu", 1f, StackCarousel.glass(-0.5f), 0f)
-        assertEquals("tylna już widoczna", 1f, StackCarousel.glass(0.5f), 0f)
-        assertTrue("tylna dopiero się odsłania", StackCarousel.glass(0.95f) in 0.1f..0.5f)
-        assertEquals("zakryta", 0f, StackCarousel.glass(1f), 0f)
+    fun cardUnderneathAlwaysHasGlass() {
         assertEquals("poza ramką", 0f, StackCarousel.glass(-1f), 0f)
+        for (step in -9..10) assertEquals("$step", 1f, StackCarousel.glass(step / 10f), 0f)
+        assertEquals("trzecia zakryta", 0f, StackCarousel.glass(2f), 0f)
+    }
+
+    @Test
+    fun waterWaitsUntilTheFrontCardMoves() {
+        assertEquals(1f, StackCarousel.water(0f), 0f)
+        assertEquals("przednia w połowie wyjazdu", 1f, StackCarousel.water(-0.5f), 0f)
+        assertTrue("tylna dopiero się odsłania", StackCarousel.water(0.95f) in 0.1f..0.5f)
+        assertEquals("na samym brzegu nie ma wody", 0f, StackCarousel.water(1f), 0f)
+    }
+
+    @Test
+    fun coverIsFoundFromTheCardUnderneath() {
+        for (scale in listOf(1f, 0.8f)) for (offset in listOf(1f, 0.4f)) {
+            fun shown(o: Float) = StackCarousel.cardRect(o, size, peek).let { Rect(it.left * scale + 40f, it.top * scale + 90f, it.right * scale + 40f, it.bottom * scale + 90f) }
+            val found = StackCarousel.coverOnScreen(shown(offset), offset, peek, scale)
+            val real = shown(offset - 1f)
+            listOf(real.left to found.left, real.top to found.top, real.right to found.right, real.bottom to found.bottom).forEach { (a, b) -> assertEquals(a, b, 0.05f) }
+        }
     }
 }

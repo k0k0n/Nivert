@@ -643,7 +643,7 @@ fun WidgetStackCard(
     val activeRealIndex = ((pagerState.currentPage % widgetCount) + widgetCount) % widgetCount
     // Pełne karty mają jeden kolor, więc zamiast krawędzi szkła rozdziela je przerwa i inny odcień spodu.
     val isFlatTheme = ActiveTheme.isFlat
-    val stackPeekDp = if (isFlatTheme) 10.dp else 7.dp
+    val stackPeekDp = 10.dp
     val stackFrame = rememberLayoutAnchor()
     val stackTopRadius = remember(widgets, ActiveTheme.tonal, ActiveTheme.classic) { widgets.minOf { widgetCornerRadius(it) } }
 
@@ -808,8 +808,9 @@ fun WidgetStackCard(
                     )
             ) {
                 val isFrontCard = (page == pagerState.currentPage)
-                val seen = remember(page) { { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
-                CompositionLocalProvider(LocalWaterStrength provides seen) { WidgetCard(
+                val glassSeen = remember(page) { { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
+                val waterSeen = remember(page) { { StackCarousel.water((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
+                CompositionLocalProvider(LocalWaterStrength provides waterSeen) { WidgetCard(
                     widgetType = widgetType,
                     settings = settings,
                     liveDataMap = liveDataMap,
@@ -825,9 +826,9 @@ fun WidgetStackCard(
                     onRefreshWeather = onRefreshWeather,
                     onEnterEditMode = onEnterEditMode,
                     isLiveActive = isLiveActive && isFrontCard,
-                    rimStrength = seen,
-                    rimStack = remember(page, stackTopRadius) {
-                        RimStack(stackTopRadius, { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
+                    rimStrength = glassSeen,
+                    rimStack = remember(page, stackTopRadius, stackPeekDp, coverType) {
+                        RimStack(stackTopRadius, stackPeekDp, widgetCornerRadius(coverType), { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
                     }
                 ) }
             }

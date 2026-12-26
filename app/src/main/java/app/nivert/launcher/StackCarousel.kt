@@ -32,8 +32,15 @@ internal object StackCarousel {
         if (offset >= 0f) mix(1f, BACK_SCALE_Y, offset.coerceAtMost(1f))
         else mix(1f, EXIT_SCALE, (-offset).coerceAtMost(1f))
 
-    /** Szkło karty: przednia ma je aż do wyjechania, a tylna od chwili, gdy przednia ruszy. Zakryta nic nie kosztuje. */
+    /** Szkło karty. Pierwsza pod spodem ma je zawsze, bo jej wystający brzeg pokazuje, że to stos. Głębsze nic nie kosztują. */
     fun glass(offset: Float): Float = when {
+        offset <= -0.999f -> 0f
+        offset <= 1f -> 1f
+        else -> ((2f - offset) * 5f).coerceIn(0f, 1f)
+    }
+
+    /** Woda karty: na samym wystającym brzegu byłaby pasem gołego koloru, więc pojawia się dopiero, gdy przednia ruszy. */
+    fun water(offset: Float): Float = when {
         offset <= -0.999f || offset >= 0.999f -> 0f
         offset <= 0f -> 1f
         else -> ((1f - offset) * 5f).coerceAtMost(1f)
@@ -53,6 +60,13 @@ internal object StackCarousel {
             right = size.width / 2f + halfWidth,
             bottom = bottom
         )
+    }
+
+    /** Przednia karta na ekranie, policzona z [own], czyli z karty pod nią. [scale] to powiększenie całego pulpitu. */
+    fun coverOnScreen(own: Rect, offset: Float, peek: Float, scale: Float): Rect {
+        val size = Size(own.width / scaleX(offset), own.height / scaleY(offset))
+        val bottom = own.bottom - shiftY(offset, size.height, peek * scale)
+        return cardRect(offset - 1f, size, peek * scale).translate(own.center.x - size.width / 2f, bottom - size.height)
     }
 
     /** Prostokąt karty leżącej bezpośrednio na karcie `offset`, we współrzędnych rysowania tej karty. */

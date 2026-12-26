@@ -23,10 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -66,9 +70,12 @@ internal val LocalRimFade = staticCompositionLocalOf<() -> Float> { { 1f } }
 /** Kolejność rysowania. Karta niesiona palcem daje więcej od zera, żeby jej szkło było nad pozostałymi. */
 internal val LocalRimLift = staticCompositionLocalOf<() -> Float> { { 0f } }
 
-/** Karta w stosie: [order] układa przednią nad tylną, a [frame] przycina tę, która wyjeżdża górą. */
+/**
+ * Karta w stosie: [order] układa przednią nad tylną, a [frame] przycina tę, która wyjeżdża górą.
+ * Tylna wystaje o [peek] spod karty z rogami [coverCorner], która rzuca na nią cień.
+ */
 @Stable
-class RimStack(val frameCorner: Dp, val frame: () -> Rect?, val order: () -> Float)
+class RimStack(val frameCorner: Dp, val peek: Dp, val coverCorner: Dp, val frame: () -> Rect?, val order: () -> Float)
 
 /** Lista, z którą karta się przewija: brzeg znika pod jej nieruchomą górą i przy dole ekranu, tak jak sama karta. */
 internal val LocalRimSurface = staticCompositionLocalOf<LensSurface?> { null }
@@ -79,6 +86,11 @@ internal class RimZone(val top: Float, val topFade: Float, val bottom: Float, va
         val Everywhere = RimZone(-10f, 1f, 1e6f, 1f)
     }
 }
+
+private const val STACK_SHADOW = 0.50f
+private const val STACK_LIGHT = 0.16f
+private const val STACK_LINE = 0.38f
+private const val STACK_SHADOW_STEPS = 5
 
 @Stable
 internal class WallpaperRims {
@@ -98,6 +110,8 @@ internal class WallpaperRims {
     private val cards = ArrayList<Card>()
     private var changes by mutableIntStateOf(0)
     private val frame = Path()
+    private val under = Path()
+    private val cover = Path()
 
     /** Czy środek kart to kopia tapety. Wtedy mleczne warstwy na szkle robią się cieńsze. */
     var clear by mutableStateOf(false)
@@ -153,7 +167,34 @@ internal class WallpaperRims {
                     (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
                 }
             }
-            if (window == null) glass() else {
+            val offset = card.stack?.order?.invoke()?.unaryMinus() ?: 0f
+            if (card.stack != null && offset > 0.001f) {
+                // Karta pod spodem: samo to, co wystaje, z cieniem przedniej. Bez niego brzeg ginął na tapecie.
+                val scale = rect.width / at.size.width
+                val front = StackCarousel.coverOnScreen(rect, offset, card.stack.peek.toPx(), scale / StackCarousel.scaleX(offset))
+                val round = card.stack.coverCorner.toPx() * scale / StackCarousel.scaleX(offset)
+                under.rewind()
+                under.addRoundRect(RoundRect(rect, CornerRadius(corner)))
+                cover.rewind()
+                cover.addRoundRect(RoundRect(front.deflate(0.5.dp.toPx()), CornerRadius(round)))
+                clipPath(under) {
+                    clipPath(cover, ClipOp.Difference) {
+                        glass()
+                        // Trochę światła i cienka kreska na dole, żeby na ciemnej tapecie też było widać drugą kartę.
+                        drawRect(Color.White, rect.topLeft, rect.size, alpha = STACK_LIGHT * own * strength * minOf(1f, offset))
+                        val line = 1.dp.toPx()
+                        drawRoundRect(
+                            Color.White, rect.topLeft + Offset(line / 2f, line / 2f), Size(rect.width - line, rect.height - line), CornerRadius(corner - line / 2f),
+                            style = Stroke(line), alpha = STACK_LINE * own * strength * minOf(1f, offset)
+                        )
+                        val dark = STACK_SHADOW * own * strength * minOf(1f, offset * 6f)
+                        for (step in STACK_SHADOW_STEPS downTo 1) {
+                            val grow = step * 0.8.dp.toPx()
+                            drawRoundRect(Color.Black, front.topLeft - Offset(grow, grow), Size(front.width + 2 * grow, front.height + 2 * grow), CornerRadius(round + grow), alpha = dark / STACK_SHADOW_STEPS)
+                        }
+                    }
+                }
+            } else if (window == null) glass() else {
                 val round = CornerRadius(card.stack.frameCorner.toPx())
                 frame.rewind()
                 frame.addRoundRect(RoundRect(window, topLeft = round, topRight = round))
