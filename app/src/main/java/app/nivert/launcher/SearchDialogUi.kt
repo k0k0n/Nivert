@@ -49,7 +49,6 @@ private enum class SearchFilter(@StringRes private val labelRes: Int) {
 /** Tyle aplikacji stoi nad poleceniami i kontaktami, reszta pod nimi. */
 private const val APPS_FIRST = 5
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchDialog(
     apps: List<AppInfo>,
@@ -421,13 +420,10 @@ internal fun SearchDialog(
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 6.dp, minPerRow = 2) {
                     recentQueries.forEach { past ->
                         Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(LiquidColors.ink(alpha = 0.12f))
@@ -439,7 +435,8 @@ internal fun SearchDialog(
                                 text = past,
                                 color = LiquidColors.ink(alpha = 0.90f),
                                 fontSize = 11.5.sp,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

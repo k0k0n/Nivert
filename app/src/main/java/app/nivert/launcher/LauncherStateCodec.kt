@@ -104,7 +104,8 @@ object LauncherStateCodec {
             prismGlassEnabled = p.prismGlassEnabled,
             adaptiveWallpaperTint = p.adaptiveWallpaperTint,
             iconScale = p.iconScale,
-            iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() }
+            iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() },
+            liquidLensEnabled = p.liquidLensEnabled
         )
 
     private fun presetFromDto(p: AppearancePresetDto): AppearancePreset? {
@@ -125,7 +126,8 @@ object LauncherStateCodec {
             adaptiveWallpaperTint = p.adaptiveWallpaperTint,
             iconScale = p.iconScale.coerceIn(0.80f, 1.20f),
             iconPackPackage = p.iconPackPackage?.takeIf { it.isNotBlank() },
-            isBuiltIn = false
+            isBuiltIn = false,
+            liquidLensEnabled = p.liquidLensEnabled
         )
     }
 
@@ -724,7 +726,8 @@ private data class AppearancePresetDto(
     val prismGlassEnabled: Boolean = true,
     val adaptiveWallpaperTint: Boolean = true,
     val iconScale: Float = 1.0f,
-    val iconPackPackage: String? = null
+    val iconPackPackage: String? = null,
+    val liquidLensEnabled: Boolean? = null
 )
 
 @Serializable

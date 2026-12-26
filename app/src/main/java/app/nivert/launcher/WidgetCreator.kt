@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -364,10 +362,9 @@ private fun Header(text: String, first: Boolean = false) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChipRow(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) { content() }
+    EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 7.dp) { content() }
 }
 
 /** [dim] = klocek jest wybrany, ale na karcie zabrakło dla niego miejsca. */
@@ -379,6 +376,7 @@ internal fun CardChip(text: String, on: Boolean, dim: Boolean = false, onClick: 
         fontSize = 13.sp,
         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
         maxLines = 1,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(LiquidColors.ink(alpha = if (on) 0.30f else 0.08f))

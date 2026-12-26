@@ -746,11 +746,14 @@ private fun RootRow(
     )
 }
 
-private fun currentPresetName(settings: LauncherSettings, customPresets: List<AppearancePreset>): String {
+internal fun currentPresetName(settings: LauncherSettings, customPresets: List<AppearancePreset>): String {
     fun matches(p: AppearancePreset) = settings.iconStyle == p.iconStyle &&
         settings.iconShape == p.iconShape &&
         settings.depth3DMode == p.depth3DMode &&
-        settings.prismGlassEnabled == p.prismGlassEnabled
+        settings.prismGlassEnabled == p.prismGlassEnabled &&
+        settings.adaptiveWallpaperTint == p.adaptiveWallpaperTint &&
+        abs(settings.glassClarity - settings.copy(glassDarkness = p.glassDarkness).glassClarity) < 0.02f &&
+        (p.liquidLensEnabled == null || settings.liquidLensEnabled == p.liquidLensEnabled)
     return builtInAppearancePresets().firstOrNull(::matches)?.title
         ?: customPresets.firstOrNull(::matches)?.title
         ?: str(R.string.custom)
@@ -1148,7 +1151,6 @@ private fun AppearancePage(dialogState: SettingsDialogState, actions: SettingsDi
     ScreenAppearanceGroup(dialogState, actions)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: SettingsDialogActions) {
     val settings = dialogState.settings
@@ -1160,11 +1162,7 @@ private fun GlassAppearanceGroups(dialogState: SettingsDialogState, actions: Set
 
     SettingsGroup(header = str(R.string.presets)) {
         SettingsCustomRow {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            EvenChips(modifier = Modifier.fillMaxWidth()) {
                 builtInPresets.forEach { preset ->
                     PresetChip(
                         name = preset.title,
@@ -1334,7 +1332,7 @@ private fun PresetChip(
     val shape = RoundedCornerShape(50)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         modifier = Modifier
             .clip(shape)
             .background(if (selected) LiquidColors.ink(alpha = 0.28f) else LiquidColors.ink(alpha = 0.09f))

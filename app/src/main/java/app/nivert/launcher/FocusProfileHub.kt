@@ -88,7 +88,6 @@ fun FocusProfileStrip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileChips(
     profiles: List<FocusProfile>,
@@ -97,16 +96,12 @@ private fun ProfileChips(
     onEditProfile: ((FocusProfile) -> Unit)?,
     drop: GlassDropScope?
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 6.dp) {
         profiles.forEachIndexed { index, profile ->
             val selected = if (drop != null) index == drop.shown else profile.id == activeProfileId
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                 modifier = (if (drop != null) with(drop) { Modifier.dropItem(index) } else Modifier)
                     .clip(RoundedCornerShape(50))
                     .background(
@@ -143,7 +138,6 @@ private fun ProfileChips(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FocusProfileEditorDialog(
     profile: FocusProfile,
@@ -214,13 +208,10 @@ fun FocusProfileEditorDialog(
             Spacer(modifier = Modifier.height(8.dp))
 
             val safePages = totalPageCount.coerceAtLeast(1)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            EvenChips(modifier = Modifier.fillMaxWidth()) {
                 val allSelected = visiblePages.isEmpty()
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (allSelected) LiquidColors.ink(alpha = 0.28f) else LiquidColors.ink(alpha = 0.08f))
@@ -234,6 +225,7 @@ fun FocusProfileEditorDialog(
                 for (pageIdx in 0 until safePages) {
                     val isSelected = visiblePages.isNotEmpty() && pageIdx in visiblePages
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .background(if (isSelected) LiquidColors.Accent.copy(alpha = 0.24f) else LiquidColors.ink(alpha = 0.08f))
@@ -263,13 +255,10 @@ fun FocusProfileEditorDialog(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            EvenChips(modifier = Modifier.fillMaxWidth()) {
                 val noPreset = presetId.isNullOrBlank()
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (noPreset) LiquidColors.ink(alpha = 0.28f) else LiquidColors.ink(alpha = 0.08f))
@@ -282,6 +271,7 @@ fun FocusProfileEditorDialog(
                 allPresets.forEach { preset ->
                     val sel = presetId == preset.id
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .background(if (sel) LiquidColors.Accent.copy(alpha = 0.24f) else LiquidColors.ink(alpha = 0.08f))

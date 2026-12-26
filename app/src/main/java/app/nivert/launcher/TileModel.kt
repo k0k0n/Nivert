@@ -209,7 +209,9 @@ data class AppearancePreset(
     val adaptiveWallpaperTint: Boolean,
     val iconScale: Float = 1.0f,
     val iconPackPackage: String? = null,
-    val isBuiltIn: Boolean = false
+    val isBuiltIn: Boolean = false,
+    /** Null w stylach zapisanych przed dodaniem soczewki: wtedy zostaje tak, jak jest. */
+    val liquidLensEnabled: Boolean? = null
 )
 
 fun builtInAppearancePresets(): List<AppearancePreset> = listOf(
@@ -222,12 +224,13 @@ fun builtInAppearancePresets(): List<AppearancePreset> = listOf(
         tintFollowWallpaper = false,
         iconShape = IconShapeOption.SQUIRCLE,
         depth3DMode = Depth3DMode.STRONG,
-        glassDarkness = 0.16f,
-        glassFrost = 0.25f,
+        glassDarkness = 0.092f,
+        glassFrost = 0.096f,
         prismGlassEnabled = true,
         adaptiveWallpaperTint = true,
         iconScale = 1.0f,
-        isBuiltIn = true
+        isBuiltIn = true,
+        liquidLensEnabled = true
     ),
     AppearancePreset(
         id = "preset_titanium",
@@ -238,12 +241,13 @@ fun builtInAppearancePresets(): List<AppearancePreset> = listOf(
         tintFollowWallpaper = true,
         iconShape = IconShapeOption.SQUIRCLE,
         depth3DMode = Depth3DMode.STRONG,
-        glassDarkness = 0.28f,
-        glassFrost = 0.20f,
+        glassDarkness = 0.274f,
+        glassFrost = 0.222f,
         prismGlassEnabled = true,
         adaptiveWallpaperTint = true,
         iconScale = 1.0f,
-        isBuiltIn = true
+        isBuiltIn = true,
+        liquidLensEnabled = true
     ),
     AppearancePreset(
         id = "preset_dark_night",
@@ -254,12 +258,13 @@ fun builtInAppearancePresets(): List<AppearancePreset> = listOf(
         tintFollowWallpaper = false,
         iconShape = IconShapeOption.ROUNDED,
         depth3DMode = Depth3DMode.SUBTLE,
-        glassDarkness = 0.42f,
-        glassFrost = 0.14f,
+        glassDarkness = 0.430f,
+        glassFrost = 0.330f,
         prismGlassEnabled = false,
         adaptiveWallpaperTint = false,
         iconScale = 1.0f,
-        isBuiltIn = true
+        isBuiltIn = true,
+        liquidLensEnabled = false
     ),
     AppearancePreset(
         id = "preset_color_3d",
@@ -270,14 +275,31 @@ fun builtInAppearancePresets(): List<AppearancePreset> = listOf(
         tintFollowWallpaper = false,
         iconShape = IconShapeOption.SQUIRCLE,
         depth3DMode = Depth3DMode.STRONG,
-        glassDarkness = 0.22f,
-        glassFrost = 0.22f,
+        glassDarkness = 0.196f,
+        glassFrost = 0.168f,
         prismGlassEnabled = true,
         adaptiveWallpaperTint = true,
         iconScale = 1.04f,
-        isBuiltIn = true
+        isBuiltIn = true,
+        liquidLensEnabled = true
     )
 )
+
+/**
+ * Gotowe style sprzed 7.9.16 różniły się samym szkłem. Tryb, który nosi taki styl w chwili aktualizacji,
+ * musi go nadal rozpoznać, żeby po wyjściu oddać własny wygląd.
+ */
+fun formerBuiltInPreset(preset: AppearancePreset): AppearancePreset? {
+    if (!preset.isBuiltIn) return null
+    val (darkness, frost) = when (preset.id) {
+        "preset_pure_glass" -> 0.16f to 0.25f
+        "preset_titanium" -> 0.28f to 0.20f
+        "preset_dark_night" -> 0.42f to 0.14f
+        "preset_color_3d" -> 0.22f to 0.22f
+        else -> return null
+    }
+    return preset.copy(glassDarkness = darkness, glassFrost = frost, liquidLensEnabled = null)
+}
 
 data class LauncherSettings(
     val glassDarkness: Float = 0.24f,
@@ -362,7 +384,8 @@ data class LauncherSettings(
         prismGlassEnabled = preset.prismGlassEnabled,
         adaptiveWallpaperTint = preset.adaptiveWallpaperTint,
         iconScale = preset.iconScale.coerceIn(0.80f, 1.20f),
-        iconPackPackage = if (preset.isBuiltIn) iconPackPackage else preset.iconPackPackage
+        iconPackPackage = if (preset.isBuiltIn) iconPackPackage else preset.iconPackPackage,
+        liquidLensEnabled = preset.liquidLensEnabled ?: liquidLensEnabled
     )
 
     fun toAppearancePreset(id: String, name: String): AppearancePreset = AppearancePreset(
@@ -380,7 +403,8 @@ data class LauncherSettings(
         adaptiveWallpaperTint = adaptiveWallpaperTint,
         iconScale = iconScale.coerceIn(0.80f, 1.20f),
         iconPackPackage = iconPackPackage,
-        isBuiltIn = false
+        isBuiltIn = false,
+        liquidLensEnabled = liquidLensEnabled
     )
 }
 

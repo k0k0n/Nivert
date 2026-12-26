@@ -116,7 +116,7 @@ object FocusProfileEngine {
         val worn = presetOf(state, before.find { it.id == state.activeProfileId })
         val next = presetOf(state, profile)
         val settings = state.settings
-        val untouched = worn != null && settings.applyPreset(worn) == settings
+        val untouched = worn != null && listOfNotNull(worn, formerBuiltInPreset(worn)).any { settings.applyPreset(it) == settings }
         val own = if (untouched) state.ownLook else settings.toAppearancePreset(id = "own", name = "own")
         return state.copy(
             activeProfileId = profile.id,

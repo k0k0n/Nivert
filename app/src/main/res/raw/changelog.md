@@ -1,3 +1,3 @@
 ### Updated
-- Weather effects on glass are much stronger: bigger and denser drops and snow, clearer clouds, fog, frost and sun
-- The main button on the update card is bright and easy to spot
+- Appearance presets now set the lens too and differ clearly: from almost clear glass to a dark one
+- Buttons that wrap to a second row now split evenly, everywhere in Nivert, for example two and two

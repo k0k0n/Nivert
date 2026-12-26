@@ -1,3 +1,3 @@
 ### Zaktualizowano
-- Efekty pogody na szkle są dużo mocniejsze: większe i gęstsze krople oraz śnieg, wyraźniejsze chmury, mgła, szron i słońce
-- Główny przycisk w karcie aktualizacji jest wyraźny i od razu rzuca się w oczy
+- Presety wyglądu ustawiają teraz także soczewkę i wyraźnie się różnią: od prawie czystego szkła po ciemne
+- Przyciski, które nie mieszczą się w jednym rzędzie, dzielą się po równo w całym Nivert, na przykład dwa i dwa

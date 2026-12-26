@@ -111,7 +111,6 @@ private fun parseFlexibleDateIso(raw: String): String? {
     return null
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HabitsCountdownEditorDialog(
     habits: List<HabitItem>,
@@ -261,9 +260,10 @@ fun HabitsCountdownEditorDialog(
                         )
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 6.dp) {
                     listOf(7L to str(R.string.n7_days), 30L to str(R.string.n30_days), 90L to str(R.string.n90_days)).forEach { (d, lbl) ->
                         Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(LiquidColors.ink(alpha = 0.10f))
@@ -272,6 +272,7 @@ fun HabitsCountdownEditorDialog(
                         ) { Text(lbl, color = LiquidColors.ink(alpha = 0.85f), fontSize = 11.sp) }
                     }
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(LiquidColors.Accent.copy(alpha = 0.24f))
@@ -400,7 +401,6 @@ fun HabitsCountdownEditorDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LiquidDatePickerDialog(
     initialDate: LocalDate,
@@ -473,11 +473,7 @@ fun LiquidDatePickerDialog(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 6.dp) {
                 listOf(
                     str(R.string.today) to today,
                     str(R.string.n7_days) to today.plusDays(7),
@@ -485,6 +481,7 @@ fun LiquidDatePickerDialog(
                     str(R.string.in_a_year) to today.plusYears(1)
                 ).forEach { (lbl, dt) ->
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(LiquidColors.ink(alpha = 0.11f))
@@ -804,7 +801,6 @@ private val habitGoalTemplates = listOf(
  * Karta jednego nawyku w edytorze: nazwa, seria, cel dzienny, krok jednego dotknięcia i jednostka.
  * Cel 1 oznacza zwykłe odhaczanie — wtedy krok i jednostka są ukryte.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitGoalEditorCard(
     habit: HabitItem,
@@ -841,10 +837,11 @@ private fun HabitGoalEditorCard(
             }
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EvenChips(modifier = Modifier.fillMaxWidth(), spacing = 6.dp) {
             habitGoalTemplates.forEach { (label, preset) ->
                 val selected = habit.target == preset.target && (preset.target == 1 || habit.unit == preset.unit)
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(
