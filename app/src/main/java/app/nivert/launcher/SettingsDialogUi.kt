@@ -1,5 +1,9 @@
 package app.nivert.launcher
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -108,7 +112,6 @@ data class SettingsDialogActions(
     val onRestoreHiddenApps: () -> Unit,
     val onRequestPostNotifications: () -> Unit,
     val onOpenWhatsNew: () -> Unit,
-    val onOpenUpdate: () -> Unit,
     val onExportBackup: () -> Unit,
     val onImportBackup: () -> Unit,
     val onApplyPreset: (AppearancePreset) -> Unit,
@@ -189,6 +192,9 @@ fun LauncherSettingsDialog(
     dialogState: SettingsDialogState,
     actions: SettingsDialogActions,
     openAppearanceFirst: Boolean = false,
+    /** Ktoś przyszedł po aktualizację: z popupu albo z powiadomienia. */
+    openUpdates: Boolean = false,
+    onUpdatesOpened: () -> Unit = {},
     /** false = nad Ustawieniami leży inne okno i Wstecz należy do niego, a nie do podstrony pod spodem. */
     isOnTop: Boolean = true
 ) {
@@ -226,6 +232,12 @@ fun LauncherSettingsDialog(
             pageProgress.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
             if (route == SettingsRoute.ROOT) shownSub = null
         }
+    }
+
+    LaunchedEffect(openUpdates) {
+        if (!openUpdates) return@LaunchedEffect
+        if (route != SettingsRoute.UPDATES) navigateTo(SettingsRoute.UPDATES)
+        onUpdatesOpened()
     }
 
     // Arkusz potwierdzenia ma pierwszeństwo przed powrotem do listy.
@@ -874,45 +886,24 @@ private fun UpdatesPage(
     hasPostNotificationsAccess: Boolean
 ) {
     val context = LocalContext.current
+    var autoCheck by remember { mutableStateOf(OtaHub.isAutoCheckEnabled(context)) }
     var autoDownload by remember { mutableStateOf(OtaHub.isAutoDownloadEnabled(context)) }
     var autoInstall by remember { mutableStateOf(OtaHub.isAutoInstallEnabled(context)) }
 
-    SettingsGroup(header = str(R.string.version)) {
-        SettingsValueRow(
-            label = str(R.string.installed),
-            value = "v${otaState.currentVersionName} (build ${otaState.currentVersionCode})"
-        )
-        val available = otaState.availableRelease
-        if (available != null && otaState.hasUpdate) {
-            SettingsValueRow(label = str(R.string.available), value = "v${available.versionName}", valueColor = LiquidColors.SuccessLight)
-        }
-    }
-
-    SettingsGroup(footer = otaState.message.takeIf { it.isNotBlank() }) {
-        when (otaState.status) {
-            OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL, OtaStatus.INSTALLING ->
-                SettingsActionRow(label = str(R.string.view_update), onClick = actions.onOpenUpdate)
-            OtaStatus.DOWNLOADING -> SettingsActionRow(
-                label = str(R.string.downloading_2, (otaState.downloadProgress * 100).toInt()),
-                onClick = actions.onOpenUpdate
-            )
-            OtaStatus.CHECKING -> SettingsActionRow(
-                label = str(R.string.checking_tap_to_cancel),
-                onClick = { OtaHub.cancelActiveOperation(context) }
-            )
-            else -> SettingsActionRow(
-                label = str(R.string.check_for_updates),
-                onClick = {
-                    OtaHub.startCheckForUpdate(context, silent = false)
-                }
-            )
-        }
-    }
+    UpdateCard(otaState)
 
     SettingsGroup {
         SettingsToggleRow(
-            label = str(R.string.download_in_background),
-            subtitle = str(R.string.only_over_wi_fi),
+            label = str(R.string.check_in_the_background),
+            checked = autoCheck,
+            onCheckedChange = { enabled ->
+                autoCheck = enabled
+                OtaHub.setAutoCheckEnabled(context, enabled)
+            }
+        )
+        SettingsToggleRow(
+            label = str(R.string.download_over_wifi),
+            subtitle = str(R.string.only_on_unmetered_networks),
             checked = autoDownload,
             onCheckedChange = { enabled ->
                 autoDownload = enabled
@@ -928,11 +919,32 @@ private fun UpdatesPage(
                 OtaHub.setAutoInstallEnabled(context, enabled)
             }
         )
-        if (!hasPostNotificationsAccess) {
-            SettingsActionRow(
-                label = str(R.string.turn_on_update_notifications),
-                onClick = actions.onRequestPostNotifications
-            )
+    }
+
+    // Zgody widać tylko wtedy, gdy ich brakuje.
+    var mayInstall by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
+    LifecycleResumeEffect(Unit) {
+        mayInstall = context.packageManager.canRequestPackageInstalls()
+        onPauseOrDispose {}
+    }
+    if (!hasPostNotificationsAccess || !mayInstall) {
+        SettingsGroup {
+            if (!hasPostNotificationsAccess) {
+                SettingsActionRow(
+                    label = str(R.string.turn_on_update_notifications),
+                    onClick = actions.onRequestPostNotifications
+                )
+            }
+            if (!mayInstall) {
+                SettingsActionRow(
+                    label = str(R.string.allow_installing_updates),
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                        )
+                    }
+                )
+            }
         }
     }
 

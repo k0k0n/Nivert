@@ -113,6 +113,7 @@ object OtaHub {
     private const val KEY_NOTIFY_OFFERED = "ota_notify_offered"
     private const val KEY_LAST_NOTIFIED_TAG = "ota_last_notified_tag"
     private const val KEY_LAST_NOTIFIED_READY_TAG = "ota_last_notified_ready_tag"
+    private const val KEY_AUTO_CHECK = "ota_auto_check"
     private const val KEY_AUTO_DOWNLOAD = "ota_auto_download"
     private const val KEY_AUTO_INSTALL = "ota_auto_install"
     private const val KEY_ATTEMPTED_TAG = "ota_attempted_tag"
@@ -199,6 +200,15 @@ object OtaHub {
     }
 
     private fun willDownloadAlone(context: Context): Boolean = isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)
+
+    /** Czy zaglądać na GitHub samemu. Wyłączone = tylko przycisk na ekranie aktualizacji. */
+    fun isAutoCheckEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_CHECK, true)
+
+    fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO_CHECK, enabled).apply()
+        UpdateCheckJob.schedule(context)
+    }
 
     fun isAutoDownloadEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -432,6 +442,7 @@ object OtaHub {
         val appCtx = context.applicationContext
         refreshInstalledVersion(appCtx)
         if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return afterHandover(onDone)
+        if (!isAutoCheckEnabled(appCtx)) return onDone()
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
         // Zegar cofnięty ręcznie nie może wstrzymać sprawdzania.

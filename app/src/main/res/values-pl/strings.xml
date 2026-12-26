@@ -377,15 +377,7 @@
     <string name="version_build">Wersja %1$s (build %2$s)</string>
     <string name="update_available">Dostępna aktualizacja</string>
     <string name="updates_and_whats_new">Aktualizacje i co nowego</string>
-    <string name="version">Wersja</string>
-    <string name="installed">Zainstalowana</string>
-    <string name="available">Dostępna</string>
-    <string name="view_update">Zobacz aktualizację</string>
-    <string name="downloading_2">Pobieranie… %1$s%%</string>
-    <string name="checking_tap_to_cancel">Sprawdzanie… (dotknij, aby anulować)</string>
     <string name="check_for_updates">Sprawdź aktualizacje</string>
-    <string name="download_in_background">Pobieraj w tle</string>
-    <string name="only_over_wi_fi">Tylko przez Wi-Fi</string>
     <string name="turn_on_update_notifications">Włącz powiadomienia o aktualizacjach</string>
     <string name="whats_new">Co nowego</string>
     <string name="report_a_bug">Zgłoś błąd</string>
@@ -1132,4 +1124,9 @@
         <item quantity="many">%d zdjęć</item>
         <item quantity="other">%d zdjęcia</item>
     </plurals>
+    <string name="see">Zobacz</string>
+    <string name="check_in_the_background">Sprawdzaj w tle</string>
+    <string name="download_over_wifi">Pobieraj przez Wi-Fi</string>
+    <string name="only_on_unmetered_networks">tylko w sieci bez limitu danych</string>
+    <string name="allow_installing_updates">Zezwól na instalowanie aktualizacji</string>
 </resources>

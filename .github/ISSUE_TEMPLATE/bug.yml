@@ -27,7 +27,7 @@ body:
     attributes:
       label: Nivert version / Wersja Nivert
       description: Nivert settings → Updates and what's new / Ustawienia Nivert → Aktualizacje i co nowego
-      placeholder: 7.9.13 (build 162)
+      placeholder: 7.9.14 (build 163)
     validations:
       required: true
   - type: dropdown

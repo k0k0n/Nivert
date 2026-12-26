@@ -40,7 +40,6 @@ internal sealed interface StartOverlay {
     data object DockPicker : StartOverlay
     /** [isFresh] = samo się otworzyło po aktualizacji. */
     data class WhatsNew(val changelog: ReleaseChangelog, val isFresh: Boolean = false) : StartOverlay
-    data object Update : StartOverlay
     data class CustomizeApp(val packageName: String) : StartOverlay
     data object HiddenVault : StartOverlay
     data object PageOverview : StartOverlay
@@ -64,7 +63,6 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     StartOverlay.QuickContactsEditor -> 4
     StartOverlay.ExportBackup -> 5
     is StartOverlay.ImportBackupPassword -> 6
-    StartOverlay.Update -> 7
     is StartOverlay.WhatsNew -> 8
     StartOverlay.Settings -> 9
     is StartOverlay.WidgetCreator -> 10

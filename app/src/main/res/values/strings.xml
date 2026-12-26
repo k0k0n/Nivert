@@ -378,15 +378,7 @@
     <string name="version_build">Version %1$s (build %2$s)</string>
     <string name="update_available">Update available</string>
     <string name="updates_and_whats_new">Updates and what\'s new</string>
-    <string name="version">Version</string>
-    <string name="installed">Installed</string>
-    <string name="available">Available</string>
-    <string name="view_update">View update</string>
-    <string name="downloading_2">Downloading… %1$s%%</string>
-    <string name="checking_tap_to_cancel">Checking… (tap to cancel)</string>
     <string name="check_for_updates">Check for updates</string>
-    <string name="download_in_background">Download in background</string>
-    <string name="only_over_wi_fi">Only over Wi-Fi</string>
     <string name="turn_on_update_notifications">Turn on update notifications</string>
     <string name="whats_new">What\'s new</string>
     <string name="report_a_bug">Report a bug</string>
@@ -1097,4 +1089,9 @@
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
     </plurals>
+    <string name="see">View</string>
+    <string name="check_in_the_background">Check in the background</string>
+    <string name="download_over_wifi">Download over Wi-Fi</string>
+    <string name="only_on_unmetered_networks">only on unmetered networks</string>
+    <string name="allow_installing_updates">Allow installing updates</string>
 </resources>

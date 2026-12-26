@@ -127,19 +127,20 @@ class LauncherScreenTest {
         assertFalse(keyboardVisible())
     }
 
-    @Test fun updateHappensInOnePopup() {
-        val news = ReleaseChangelog("v9.0", added = listOf("Nowy popup aktualizacji"), fixed = listOf("Szybsza wyszukiwarka"))
+    @Test fun updateHappensOnOneCard() {
+        val news = ReleaseChangelog("v9.0", added = listOf("Nowa karta aktualizacji"))
         val release = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L, changelog = news)
         try {
             OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = release))
             pass(3_000)
-            assertShown("Nivert 9.0", "Nowa wersja • 11,4 MB", "Aktualizuj")
-            assertHidden("Nowy popup aktualizacji")
-            // O zmianach mówi dopiero okno po aktualizacji.
-            tap("Nivert 9.0")
-            assertHidden("Nowy popup aktualizacji")
-            pass(12_000)
-            assertShown("Aktualizuj") // Stuknięta propozycja już sama nie znika.
+            assertShown("Nivert 9.0", "Nowa wersja • 11,4 MB", "Zobacz")
+            tap("Zobacz")
+            pass(1_500)
+            // Na ekranie aktualizacji jest jedna karta, bez popupu nad nią.
+            assertShown("Sprawdzaj w tle", "Pobieraj przez Wi-Fi", "Aktualizuj", "Co nowego")
+            assertHidden("Zobacz")
+            assertEquals(1, count(hasText("Nivert 9.0")))
+            assertHidden("Nowa karta aktualizacji") // O zmianach mówi dopiero okno po aktualizacji.
             OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.DOWNLOADING, downloadProgress = 0.45f))
             pass(1_500)
             assertShown("Pobieram 45%", "5,1 MB z 11,4 MB", "Anuluj")
@@ -149,9 +150,9 @@ class LauncherScreenTest {
             OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.READY_TO_INSTALL, installNote = "Instalacja anulowana"))
             pass(1_000)
             assertShown("Zainstaluj", "Instalacja anulowana")
-            back()
-            pass(1_500)
-            assertHidden("Zainstaluj")
+            OtaHub.show(OtaUiState(OtaStatus.UP_TO_DATE))
+            pass(1_000)
+            assertShown("Masz najnowszą wersję", "Sprawdź aktualizacje")
         } finally {
             OtaHub.show(OtaUiState())
         }
@@ -215,12 +216,8 @@ class LauncherScreenTest {
         try {
             OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L)))
             pass(500)
-            tap("Zobacz aktualizację")
-            assertShown("Aktualizuj")
-            back()
-            pass(1_500)
-            assertHidden("Aktualizuj")
-            assertShown("Zgłoś błąd")
+            pass(500)
+            assertShown("Aktualizuj", "Zgłoś błąd")
         } finally {
             OtaHub.show(OtaUiState())
         }

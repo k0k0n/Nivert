@@ -24,6 +24,8 @@ internal fun StartStage.SettingsWindow() {
         ) {
         LauncherSettingsDialog(
             openAppearanceFirst = settingsOpenAppearance,
+            openUpdates = settingsOpenUpdates,
+            onUpdatesOpened = { settingsOpenUpdates = false },
             isOnTop = isOnTop,
             dialogState = SettingsDialogState(
                 settings = state.settings,
@@ -131,7 +133,6 @@ internal fun StartStage.SettingsWindow() {
                 },
                 onRequestPostNotifications = { askForNotifications() },
                 onOpenWhatsNew = { whatsNewChangelog = OtaHub.getInstalledChangelog(context) },
-                onOpenUpdate = { showUpdate = true },
                 onExportBackup = {
                     showSettings = false
                     showExportBackupDialog = true

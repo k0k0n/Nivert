@@ -18,15 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,8 +30,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -44,16 +38,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.DisposableEffect
 
 /** „12,4 MB”. */
 internal fun megabytes(bytes: Long): String = String.format(AppText.locale, "%.1f MB", bytes / 1_048_576.0)
 
-/** Co mówi popup na danym etapie. */
-private class PopupWords(ota: OtaUiState) {
+/** Co mówią karta i popup na danym etapie. */
+private class UpdateWords(ota: OtaUiState) {
     private val release = ota.availableRelease
     private val size = release?.assetSizeBytes ?: 0L
+    private val installed = str(R.string.version_2, ota.currentVersionName)
     val title: String = when (ota.status) {
-        OtaStatus.CHECKING, OtaStatus.IDLE -> str(R.string.looking_for_updates)
+        OtaStatus.IDLE -> "Nivert"
+        OtaStatus.CHECKING -> str(R.string.looking_for_updates)
         OtaStatus.DOWNLOADING -> str(R.string.downloading_percent, (ota.downloadProgress * 100).toInt())
         OtaStatus.INSTALLING -> str(R.string.installing)
         OtaStatus.UP_TO_DATE -> str(R.string.you_have_the_latest_version)
@@ -67,14 +66,15 @@ private class PopupWords(ota: OtaUiState) {
             if (size > 0L) str(R.string.downloaded_of, megabytes((size * ota.downloadProgress).toLong()), megabytes(size))
             else "Nivert ${release?.versionName.orEmpty()}"
         OtaStatus.INSTALLING -> str(R.string.nivert_will_disappear_for_a_moment)
-        else -> str(R.string.version_2, release?.versionName ?: ota.currentVersionName)
+        else -> installed
     }
     val button: String? = when (ota.status) {
+        OtaStatus.IDLE, OtaStatus.UP_TO_DATE -> str(R.string.check_for_updates)
         OtaStatus.UPDATE_AVAILABLE -> str(R.string.update)
         OtaStatus.READY_TO_INSTALL -> str(R.string.install_2)
         OtaStatus.DOWNLOADING -> str(R.string.cancel)
         OtaStatus.ERROR -> str(R.string.retry)
-        else -> null
+        OtaStatus.CHECKING, OtaStatus.INSTALLING -> null
     }
     /** Dlaczego coś nie wyszło. */
     val note: String = when (ota.status) {
@@ -87,80 +87,87 @@ private class PopupWords(ota: OtaUiState) {
 private val OFFERS = setOf(OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL)
 
 /**
- * Aktualizacja w małym popupie u góry. Sam pojawia się na chwilę na pulpicie, gdy jest nowa wersja.
- * [StartStage.showUpdate] = ktoś otworzył go z Ustawień albo z powiadomienia, więc zostaje do końca.
+ * Karta na ekranie aktualizacji: stan, postęp i jedyny przycisk. Pobieranie wypełnia ją wodą.
+ * Wyjście z ekranu nie przerywa pobierania, ale launcher nie zniknie już nikomu spod palca, żeby się zainstalować.
+ */
+@Composable
+internal fun UpdateCard(ota: OtaUiState) {
+    val context = LocalContext.current
+    DisposableEffect(Unit) { onDispose { OtaHub.onUpdateWindowClosed() } }
+    val words = UpdateWords(ota)
+    SettingsGroup {
+        Box {
+            if (ota.status == OtaStatus.DOWNLOADING || ota.status == OtaStatus.INSTALLING) UpdateWater(ota, Modifier.matchParentSize())
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NivertMark(Modifier.size(46.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        CardText(words.title, 17f, FontWeight.SemiBold, LiquidColors.Ink)
+                        CardText(words.subtitle, 13f, FontWeight.Medium, LiquidColors.ink(alpha = 0.78f))
+                    }
+                }
+                if (words.note.isNotEmpty()) {
+                    Text(
+                        text = words.note,
+                        color = LiquidColors.ink(alpha = 0.9f),
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.padding(start = 2.dp, top = 10.dp, end = 2.dp)
+                    )
+                }
+                words.button?.let { label ->
+                    Spacer(Modifier.height(12.dp))
+                    WideButton(label, Modifier.fillMaxWidth(), strong = true) {
+                        when (ota.status) {
+                            OtaStatus.IDLE, OtaStatus.UP_TO_DATE -> OtaHub.startCheckForUpdate(context)
+                            OtaStatus.DOWNLOADING -> OtaHub.cancelActiveOperation(context)
+                            else -> OtaHub.runAvailableUpdate(context)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Zaproszenie do aktualizacji na pulpicie. Zjeżdża z góry, a stuknięte prowadzi do karty w Ustawieniach:
+ * tam dzieje się cała aktualizacja. Zostawione w spokoju samo odjeżdża.
  */
 @Composable
 internal fun StartStage.UpdatePopupHost() {
     val ota by OtaHub.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
     var offered by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
     var hushed by hushedOffer
-    var held by remember { mutableStateOf(false) }
     val key = "${ota.availableRelease?.tagName}_${ota.status}"
-    val hasReason = PopupWords(ota).note.isNotEmpty()
-    val homeIsFree = !isLoading && !isEditMode && !isTodayEditMode && !overlays.anyOpenExcept(StartOverlay.Update::class)
+    val homeIsFree = !isLoading && !isEditMode && !isTodayEditMode && !anyOverlayOpen
 
-    LaunchedEffect(key, hushed, homeIsFree, expanded) {
+    LaunchedEffect(key, hushed, homeIsFree) {
         offered = offered && homeIsFree && ota.status in OFFERS && hushed != key
         if (ota.status !in OFFERS || hushed == key || !homeIsFree) return@LaunchedEffect
         owner.whileOnTop {
             // Pobieranie w tle rusza zaraz po znalezieniu wersji, więc krótkie „jest nowa” tylko by mignęło.
             if (!offered) delay(OFFER_AFTER_MS)
             offered = true
-            if (!expanded) {
-                delay(OFFER_STAYS_MS)
-                hushed = key
-            }
+            delay(OFFER_STAYS_MS)
+            hushed = key
             awaitCancellation()
         }
     }
-    LaunchedEffect(showUpdate, ota.status, hasReason) {
-        if (showUpdate) {
-            held = true
-            // Powód, dla którego coś nie wyszło, ma być widać bez stukania.
-            expanded = hasReason
-            if (ota.status == OtaStatus.UP_TO_DATE) {
-                delay(LATEST_STAYS_MS)
-                showUpdate = false
-            }
-        } else {
-            OtaHub.onUpdateWindowClosed()
-            expanded = false
-            // Zamknięty przyciskiem Wstecz ma zniknąć, a nie zmienić się w propozycję na pulpicie.
-            if (held && ota.status in OFFERS) hushed = key
-            held = false
-        }
-    }
-
-    val shown = showUpdate || offered
-    LaunchedEffect(shown) { updatePopupShown = shown }
+    LaunchedEffect(offered) { updatePopupShown = offered }
     fun close() {
-        if (ota.status in OFFERS) hushed = key
+        hushed = key
         offered = false
-        showUpdate = false
     }
     UpdatePopup(
-        shown = shown,
+        shown = offered,
         ota = ota,
         settings = settings,
-        expanded = expanded,
-        onTap = {
-            if (expanded) expanded = false
-            else if (hasReason || ota.status in OFFERS) {
-                // Stuknięta propozycja już sama nie znika.
-                showUpdate = true
-                expanded = hasReason
-            }
-        },
-        onButton = {
-            if (ota.status == OtaStatus.DOWNLOADING) OtaHub.cancelActiveOperation(context)
-            else {
-                expanded = false
-                OtaHub.runAvailableUpdate(context)
-                showUpdate = true
-            }
+        onOpen = {
+            close()
+            openUpdates()
         },
         onClose = ::close
     )
@@ -171,33 +178,13 @@ private val hushedOffer = mutableStateOf("")
 
 private const val OFFER_AFTER_MS = 900L
 private const val OFFER_STAYS_MS = 10_000L
-private const val LATEST_STAYS_MS = 2_800L
 private val PILL = 60.dp
 
-/** Widoczny kawałek karty. Nowy przy każdej zmianie, bo ten sam obiekt zostawiałby stary obrys. */
-private class SeenShape(val seen: Rect, val corner: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(seen, CornerRadius(corner)))
-}
-
-/**
- * Pigułka zjeżdża z góry od razu cała. Pobieranie wypełnia ją wodą, a gdy coś nie wyjdzie, rozwija się i mówi dlaczego.
- * O zmianach nie opowiada, bo to robi [TellWhatChanged] już po aktualizacji.
- * Karta ma od razu pełny rozmiar, a ruch zmienia tylko to, ile z niej widać, więc nic nie układa się od nowa.
- */
+/** Pigułka zjeżdża z góry od razu cała. Przesunięta palcem w górę znika. */
 @Composable
-private fun UpdatePopup(
-    shown: Boolean,
-    ota: OtaUiState,
-    settings: LauncherSettings,
-    expanded: Boolean,
-    onTap: () -> Unit,
-    onButton: () -> Unit,
-    onClose: () -> Unit
-) {
+private fun UpdatePopup(shown: Boolean, ota: OtaUiState, settings: LauncherSettings, onOpen: () -> Unit, onClose: () -> Unit) {
     /** 0 = nad ekranem, 1 = na miejscu. */
     val drop = remember { Animatable(0f) }
-    val tall = remember { Animatable(0f) }
     val pulled = remember { Animatable(0f) }
     var present by remember { mutableStateOf(false) }
     // Znikający popup dalej mówi to, co mówił, choć stan zdążył się już zmienić.
@@ -211,39 +198,25 @@ private fun UpdatePopup(
             drop.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
         } else if (present) {
             drop.animateTo(0f, tween(260, easing = FastOutLinearInEasing))
-            tall.snapTo(0f)
             present = false
         }
     }
     if (!present) return
 
-    LaunchedEffect(expanded) {
-        val goal = if (expanded) 1f else 0f
-        // Jeszcze nad ekranem: wjeżdża już rozwinięta, zamiast robić dwa ruchy naraz.
-        if (drop.value < 0.1f) tall.snapTo(goal)
-        else tall.animateTo(goal, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
-    }
-
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val words = PopupWords(last)
+    val words = UpdateWords(last)
     var full by remember { mutableStateOf(Size.Zero) }
-    val pillPx = with(density) { PILL.toPx() }
-    fun seen() = Rect(0f, 0f, full.width, pillPx + (full.height - pillPx).coerceAtLeast(0f) * tall.value)
-    fun corner() = pillPx / 2f
+    val corner = with(LocalDensity.current) { PILL.toPx() / 2f }
 
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 14.dp, top = 6.dp, end = 14.dp), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = (drop.value - 1f) * (full.height * tall.value + 160.dp.toPx()) + pulled.value }
+                .graphicsLayer { translationY = (drop.value - 1f) * 160.dp.toPx() + pulled.value }
                 .onSizeChanged { full = it.toSize() }
-                .popupGlass(settings, ::seen, ::corner)
-                .graphicsLayer {
-                    clip = true
-                    shape = SeenShape(seen(), corner())
-                }
+                .popupGlass(settings, { Rect(0f, 0f, full.width, full.height) }, { corner })
+                .clip(RoundedCornerShape(PILL / 2))
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
@@ -256,76 +229,50 @@ private fun UpdatePopup(
                         scope.launch { pulled.snapTo((pulled.value + amount).coerceAtMost(0f)) }
                     }
                 }
-                .silentClick(onTap)
+                .silentClick(onOpen)
         ) {
-            if (last.status == OtaStatus.DOWNLOADING || last.status == OtaStatus.INSTALLING) PopupWater(last)
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(PILL)
-                        .padding(start = 6.dp, end = 11.dp)
-                ) {
-                    NivertMark(Modifier.size(44.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        PopupText(words.title, 15f, FontWeight.SemiBold, LiquidColors.Ink)
-                        PopupText(words.subtitle, 12.5f, FontWeight.Medium, LiquidColors.ink(alpha = 0.78f))
-                    }
-                    words.button?.let { label ->
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .height(38.dp)
-                                .clip(CircleShape)
-                                .background(LiquidColors.ink(alpha = 0.20f))
-                                .clickable(onClick = onButton)
-                                .padding(horizontal = 15.dp)
-                        ) { PopupText(label, 14f, FontWeight.SemiBold, LiquidColors.Ink) }
-                    }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().height(PILL).padding(start = 6.dp, end = 11.dp)
+            ) {
+                NivertMark(Modifier.size(44.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    CardText(words.title, 15f, FontWeight.SemiBold, LiquidColors.Ink)
+                    CardText(words.subtitle, 12.5f, FontWeight.Medium, LiquidColors.ink(alpha = 0.78f))
                 }
-                val opens = expanded || tall.value > 0f
-                if (opens) PopupReason(words.note) { ((tall.value - 0.3f) / 0.7f).coerceIn(0f, 1f) }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .height(38.dp)
+                        .clip(CircleShape)
+                        .background(LiquidColors.ink(alpha = 0.20f))
+                        .clickable(onClick = onOpen)
+                        .padding(horizontal = 15.dp)
+                ) { CardText(str(R.string.see), 14f, FontWeight.SemiBold, LiquidColors.Ink) }
             }
         }
     }
 }
 
 @Composable
-private fun PopupText(text: String, size: Float, weight: FontWeight, color: Color) =
+private fun CardText(text: String, size: Float, weight: FontWeight, color: Color) =
     Text(text = text, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-/** Dlaczego coś nie wyszło. */
+/** Woda pod napisami podnosi się razem z pobieraniem, a przy instalacji karta jest pełna. */
 @Composable
-private fun PopupReason(note: String, shown: () -> Float) {
-    if (note.isEmpty()) return
-    Text(
-        text = note,
-        color = LiquidColors.ink(alpha = 0.9f),
-        fontSize = 14.sp,
-        lineHeight = 19.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = shown() }
-            .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 18.dp)
-    )
-}
-
-/** Woda pod napisami podnosi się razem z pobieraniem, a przy instalacji pigułka jest pełna. */
-@Composable
-private fun PopupWater(ota: OtaUiState) {
+private fun UpdateWater(ota: OtaUiState, modifier: Modifier) {
     val level by animateFloatAsState(
         if (ota.status == OtaStatus.DOWNLOADING) ota.downloadProgress else 1f,
         tween(700, easing = LinearOutSlowInEasing), label = "updateWater"
     )
-    val water = rememberCardWater(PILL / 2, POPUP_FLOW, active = true) { level }
-    Box(Modifier.fillMaxWidth().height(PILL).cardWater(water, ActiveTheme.tonal?.primary ?: WATER_BLUE))
+    val water = rememberCardWater(22.dp, UPDATE_FLOW, active = true) { level }
+    Box(modifier.cardWater(water, ActiveTheme.tonal?.primary ?: WATER_BLUE))
 }
 
 /** Tak spokojnie jak w minutniku. */
-private const val POPUP_FLOW = 0.42f
+private const val UPDATE_FLOW = 0.42f
 
 /** Znak Nivert: dwa lodowe słupki i wstęga między nimi. */
 @Composable

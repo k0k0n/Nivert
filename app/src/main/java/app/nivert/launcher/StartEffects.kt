@@ -90,7 +90,7 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
 
     LaunchedEffect(runUpdateTrigger) {
         if (runUpdateTrigger > 0) {
-            showUpdate = true
+            openUpdates()
             OtaHub.runAvailableUpdate(context)
         }
     }

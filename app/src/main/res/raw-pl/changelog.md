@@ -1,3 +1,6 @@
 ### Zaktualizowano
-- Okienko aktualizacji zjeżdża z góry jednym spokojnym ruchem, od razu całe
-- Lista zmian pokazuje się raz, po aktualizacji. Wcześniej widać tylko numer wersji i przycisk
+- Aktualizacja mieści się w jednej karcie na ekranie Aktualizacje, razem z postępem i jedynym przyciskiem
+- Okienko na pulpicie tylko zaprasza do aktualizacji i prowadzi do tej karty
+
+### Dodano
+- Przełącznik „Sprawdzaj w tle” na ekranie Aktualizacje

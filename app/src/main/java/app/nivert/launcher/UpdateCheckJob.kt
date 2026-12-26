@@ -40,6 +40,7 @@ class UpdateCheckJob : JobService() {
         /** Launcher startuje razem z telefonem, więc zadanie nie musi samo przetrwać wyłączenia. */
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+            if (!OtaHub.isAutoCheckEnabled(context)) return scheduler.cancel(JOB_ID)
             // Ponowne zlecenie zaczynałoby odliczanie od nowa.
             if (scheduler.getPendingJob(JOB_ID)?.intervalMillis == OtaHub.CHECK_INTERVAL_MS) return
             scheduler.schedule(
