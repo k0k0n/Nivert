@@ -823,10 +823,7 @@
     <string name="scroll_normally_or_with_the_side">Przewijaj normalnie lub bocznym suwakiem • Przytrzymaj chwilę kartę, aby ją przesunąć</string>
     <string name="tap_widget_at_the_top_to">Stuknij „＋ Widżet” u góry, aby dodać widżety Nivert lub z aplikacji.</string>
     <string name="no_widgets_on_the_today_page">Brak widżetów w Widoku Dzisiaj.\nPrzytrzymaj ekran lub kliknij „Edytuj” poniżej.</string>
-    <string name="undo_removal">Cofnij usunięcie</string>
     <string name="remove_from_home_screen_2">Usuń z pulpitu</string>
-    <string name="removed">Usunięto: %1$s</string>
-    <string name="undo">Cofnij</string>
     <string name="installation_cancelled">Instalacja anulowana</string>
     <string name="not_enough_space_on_the_phone">Za mało miejsca w telefonie</string>
     <string name="looking_for_updates">Szukam aktualizacji</string>

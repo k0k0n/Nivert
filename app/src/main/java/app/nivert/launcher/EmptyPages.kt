@@ -32,10 +32,10 @@ internal class PageNames {
     }
 }
 
-/** Nikt nie układa pulpitu, nic go nie zasłania i nie ma już czego cofać. */
+/** Nikt nie układa pulpitu i nic go nie zasłania. */
 private fun StartStage.isHomeAtRest(): Boolean =
     !fingerOnScreen && !isLoading && !isEditMode && !isTodayEditMode && !dockDrag.anyDragging &&
-        homeRemoval == null && pendingNativeWidget == null && !anyOverlayOpen
+        pendingNativeWidget == null && !anyOverlayOpen
 
 @Composable
 internal fun StartStage.DropEmptyPages() {

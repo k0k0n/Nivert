@@ -183,7 +183,6 @@ internal class StartStage(
     // Stan czytany tylko w efektach i rysowaniu: rozwinięcie wyspy nie może składać całego pulpitu od nowa.
     val islandExpanded = mutableStateOf(false)
     val dockDrag = HomeDockDrag()
-    var homeRemoval by mutableStateOf<HomeRemoval?>(null)
 
     /** Strona pusta z wyboru: dopiero dodana albo wyczyszczona. Zostaje, dopóki ktoś z niej nie wyjdzie. */
     var keptPage by mutableStateOf<Int?>(null)

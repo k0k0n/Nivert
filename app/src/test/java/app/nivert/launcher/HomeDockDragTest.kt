@@ -111,17 +111,11 @@ class HomeDockDragTest {
     }
 
     @Test
-    fun trashRemovesOnlyTheDroppedItemAndUndoRestoresIt() {
+    fun trashRemovesOnlyTheDroppedItem() {
         val s = state(listOf(app("x", 1, 1), app("y", 2, 1)), listOf("a", "b"))
         val removed = TileGridEngine.removeHomeItem(s, "x")
         assertEquals(listOf("y"), removed.items.map { it.id })
         assertEquals(setOf("pkg.x"), removed.hiddenFromHomePackages)
-
-        val removal = HomeRemoval("x", before = s, after = removed, appWidgetId = null)
-        val later = removed.copy(usageCounts = mapOf("pkg.y" to 3))
-        assertTrue(removal.canUndo(later))
-        assertEquals(s.copy(usageCounts = later.usageCounts), removal.undo(later))
-        assertFalse(removal.canUndo(removed.copy(dockPackages = listOf("b", "a"))))
     }
 
     @Test

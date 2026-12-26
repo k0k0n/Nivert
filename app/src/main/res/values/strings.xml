@@ -824,10 +824,7 @@
     <string name="scroll_normally_or_with_the_side">Scroll normally or with the side bar • Hold a card for a moment to move it</string>
     <string name="tap_widget_at_the_top_to">Tap “＋ Widget” at the top to add Nivert or app widgets.</string>
     <string name="no_widgets_on_the_today_page">No widgets on the Today page.\nHold the screen or tap “Edit” below.</string>
-    <string name="undo_removal">Undo removal</string>
     <string name="remove_from_home_screen_2">Remove from home screen</string>
-    <string name="removed">Removed: %1$s</string>
-    <string name="undo">Undo</string>
     <string name="installation_cancelled">Installation cancelled</string>
     <string name="not_enough_space_on_the_phone">Not enough space on the phone</string>
     <string name="looking_for_updates">Looking for updates</string>

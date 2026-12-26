@@ -25,12 +25,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
-private const val REMOVAL_UNDO_MS = 5_000L
 
 // To, co na ekranie głównym dzieje się samo: reakcje na system, zegar i powrót na pulpit.
 
@@ -151,19 +148,6 @@ internal fun StartStage.PrepareSearch() {
                 }
             }
         }
-    }
-}
-
-/** Usunięty element można chwilę przywrócić z kosza. */
-@Composable
-internal fun StartStage.ForgetRemovalInTime() {
-    LaunchedEffect(homeRemoval) {
-        val removal = homeRemoval ?: return@LaunchedEffect
-        // Kosz zamyka się po chwili albo gdy ktoś w tym czasie przestawił pulpit.
-        withTimeoutOrNull(REMOVAL_UNDO_MS) {
-            snapshotFlow { state }.dropWhile { !removal.canUndo(it) }.first { !removal.canUndo(it) }
-        }
-        forgetRemoval()
     }
 }
 

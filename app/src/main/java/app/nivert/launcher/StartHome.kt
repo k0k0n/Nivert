@@ -662,11 +662,8 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                     )
                 },
                 onDropOnTrash = { item ->
-                    removeWithUndo(
-                        label = item.packageName?.let { appsByPackage[it]?.label } ?: item.label,
-                        appWidgetId = item.appWidgetId,
-                        updated = TileGridEngine.removeHomeItem(state, item.id)
-                    )
+                    updateState(TileGridEngine.removeHomeItem(state, item.id))
+                    item.appWidgetId?.let { NativeWidgetHostManager.deleteWidgetId(context, it) }
                 }
             ),
             dockDrag = dockDrag,
@@ -784,11 +781,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
                 )
             },
             onDropSlotOnTrash = { slot ->
-                removeWithUndo(
-                    label = if (slot.isDockFolderSlot()) "folder" else appsByPackage[slot]?.label ?: str(R.string.app_2),
-                    appWidgetId = null,
-                    updated = TileGridEngine.removeDockSlot(state, slot)
-                )
+                updateState(TileGridEngine.removeDockSlot(state, slot))
             }
         )
 

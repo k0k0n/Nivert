@@ -59,7 +59,6 @@ fun StartScreen(
         KeepPagesInOrder()
         AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger, openTasksTrigger)
         PrepareSearch()
-        ForgetRemovalInTime()
         DropEmptyPages()
         KeepDataFresh()
         RemindAboutTasks()
@@ -109,12 +108,6 @@ fun StartScreen(
                 TrashDropPill(
                     drag = dockDrag,
                     settings = settings,
-                    removedLabel = homeRemoval?.label,
-                    onUndo = {
-                        val removal = homeRemoval
-                        homeRemoval = null
-                        if (removal != null) updateState(removal.undo(state))
-                    },
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
 

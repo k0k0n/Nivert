@@ -53,8 +53,7 @@ internal fun StartStage.HomeIsland() {
                 !isLibraryEditMode &&
                 !anyOverlayOpen &&
                 !dragging &&
-                !updatePopupShown &&
-                homeRemoval == null,
+                !updatePopupShown,
             appsByPackage = appsByPackage,
             onLaunchApp = { launchTrackedApp(it) },
             lockedPackages = state.lockedPackages + state.hiddenLockedPackages,

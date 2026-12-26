@@ -137,7 +137,7 @@ internal fun StartStage.OfferGlassWallpaper() {
 
 internal val StartStage.isHomeQuiet: Boolean
     get() = !isLoading && !fingerOnScreen && !anyOverlayOpen && !isEditMode && !isTodayEditMode && !islandExpanded.value &&
-        homeRemoval == null && pendingNativeWidget == null && !pagerState.isScrollInProgress && pagerState.currentPage in 1..homePageCount
+        pendingNativeWidget == null && !pagerState.isScrollInProgress && pagerState.currentPage in 1..homePageCount
 
 @Composable
 internal fun StartStage.GlassTipWindow() {

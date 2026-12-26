@@ -80,17 +80,6 @@ internal fun StartStage.onHomePressed() {
     }
 }
 
-internal fun StartStage.forgetRemoval() {
-    homeRemoval?.appWidgetId?.let { NativeWidgetHostManager.deleteWidgetId(context, it) }
-    homeRemoval = null
-}
-
-internal fun StartStage.removeWithUndo(label: String, appWidgetId: Int?, updated: LauncherState) {
-    forgetRemoval()
-    homeRemoval = HomeRemoval(label, before = state, after = updated, appWidgetId = appWidgetId)
-    updateState(updated)
-}
-
 internal fun StartStage.applyRestoredBackup(restored: LauncherState, assetsCount: Int) {
     val (oldItems, oldToday) = launcherViewModel.applyRestoredBackup(restored, reloadAssets = assetsCount > 0)
     oldItems.forEach { it.appWidgetId?.let { id -> NativeWidgetHostManager.deleteWidgetId(context, id) } }
