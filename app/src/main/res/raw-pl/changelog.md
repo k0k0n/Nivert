@@ -1,3 +1,2 @@
-### Naprawiono
-- Stos widżetów: do stosu o zmienionym rozmiarze, np. 5×2, znowu dodasz kolejne widżety. Wcześniej przyciski nic nie robiły
-- Przeciągnięcie widżetu na powiększony stos też je łączy
+### Dodano
+- Pogoda: mgła na szkle. Powolne pasma płyną po widżecie i po otwartej karcie. Do tej pory mgła miała tylko napis i ikonę

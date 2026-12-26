@@ -31,12 +31,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-// Pogoda na szkle: krople deszczu, w których odwraca się tapeta, śnieg, szron przy krawędzi i ciepłe światło słońca.
+// Pogoda na szkle: krople deszczu, w których odwraca się tapeta, śnieg, mgła, szron przy krawędzi i ciepłe światło słońca.
 // Rysuje się tylko to, co leży na szkle, a reszta karty zostaje przezroczysta.
 
 /** Co leży na szkle, każde od 0 do 1. */
-internal data class GlassWeather(val rain: Float = 0f, val snow: Float = 0f, val frost: Float = 0f, val sun: Float = 0f) {
-    val isEmpty: Boolean get() = rain <= 0f && snow <= 0f && frost <= 0f && sun <= 0f
+internal data class GlassWeather(val rain: Float = 0f, val snow: Float = 0f, val frost: Float = 0f, val sun: Float = 0f, val fog: Float = 0f) {
+    val isEmpty: Boolean get() = rain <= 0f && snow <= 0f && frost <= 0f && sun <= 0f && fog <= 0f
+    /** Szron i słońce stoją w miejscu, reszta potrzebuje klatek. */
+    val moves: Boolean get() = rain > 0f || snow > 0f || fog > 0f
 
     companion object {
         val Dry = GlassWeather()
@@ -60,7 +62,8 @@ internal data class GlassWeather(val rain: Float = 0f, val snow: Float = 0f, val
             },
             // Szron zaczyna się przy zerze i dochodzi do pełni przy ośmiu stopniach mrozu.
             frost = if (tempC > 0.0) 0f else (0.35 + 0.65 * (-tempC / 8.0)).coerceAtMost(1.0).toFloat(),
-            sun = if (!isDay) 0f else when (code) { 0 -> 1f; 1 -> 0.75f; 2 -> 0.45f; else -> 0f }
+            sun = if (!isDay) 0f else when (code) { 0 -> 1f; 1 -> 0.75f; 2 -> 0.45f; else -> 0f },
+            fog = when (code) { 45 -> 0.85f; 48 -> 1f; else -> 0f }
         )
     }
 }
@@ -101,6 +104,7 @@ internal class WeatherPen(private val photo: Bitmap?, private val shader: Runtim
         shader.setFloatUniform("seen", if (fits) 1f else 0f)
         shader.setFloatUniform("time", time)
         shader.setFloatUniform("sky", sky.rain, sky.snow, sky.frost, sky.sun)
+        shader.setFloatUniform("fog", sky.fog)
         paint.shader = shader
         paint.alpha = (strength * 255f).toInt().coerceIn(0, 255)
         drawIntoCanvas { it.nativeCanvas.drawRect(card.left, card.top, card.right, card.bottom, paint) }
@@ -151,7 +155,8 @@ internal fun rememberGlassWeather(target: GlassWeather, ms: Int = 450): () -> Gl
     val snow by animateFloatAsState(target.snow, tween(ms), label = "snow")
     val frost by animateFloatAsState(target.frost, tween(ms), label = "frost")
     val sun by animateFloatAsState(target.sun, tween(ms), label = "sun")
-    return remember { { GlassWeather(rain, snow, frost, sun) } }
+    val fog by animateFloatAsState(target.fog, tween(ms), label = "fog")
+    return remember { { GlassWeather(rain, snow, frost, sun, fog) } }
 }
 
 /** Pogoda na karcie widżetu, pod napisami. */
@@ -160,7 +165,7 @@ internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: 
     val target = weather?.let { GlassWeather.of(it.weatherCode, it.tempC, it.isDay) } ?: GlassWeather.Dry
     if (target.isEmpty) return this
     val pen = rememberWeatherPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo) ?: return this
-    val time by rememberGlassTime(moving = moving && (target.rain > 0f || target.snow > 0f), endless = false)
+    val time by rememberGlassTime(moving = moving && target.moves, endless = false)
     val place = remember { CardOnScreen() }
     return onGloballyPositioned { place.moved(it) }.drawBehind {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
@@ -181,6 +186,7 @@ uniform float magnify;
 uniform float seen;
 uniform float time;
 uniform float4 sky;
+uniform float fog;
 
 float3 chance(float2 p) {
     float3 q = fract(float3(p.x, p.y, p.x) * float3(0.1031, 0.1030, 0.0973));
@@ -255,13 +261,26 @@ half4 main(float2 p) {
     float d = edge(p, card, corner);
     if (d >= 0.0) return half4(0.0);
     float2 local = p - (card.xy - card.zw);
-    // Od spodu: światło, szron, śnieg, krople. [ink] ma już wliczoną przezroczystość.
+    // Od spodu: światło, mgła, szron, śnieg, krople. [ink] ma już wliczoną przezroczystość.
     float4 ink = float4(0.0);
 
     if (sky.w > 0.0) {
         float2 g = (p - float2(card.x + card.z * 0.86, card.y - card.w * 0.92)) / (300.0 * dp);
         float a = 0.30 * sky.w * exp(-3.2 * dot(g, g));
         ink = float4(float3(1.0, 0.86, 0.60) * a, a);
+    }
+
+    if (fog > 0.0) {
+        // Dwie warstwy pasm płyną obok siebie z różną prędkością, u dołu gęściej.
+        float2 u = local / dp;
+        float2 bend = 30.0 * float2(soft(u / 90.0 + time * 0.04), soft(u / 80.0 + 40.0 - time * 0.03));
+        float a1 = soft((float2(u.x - time * 6.0, u.y * 2.6) + bend) / 150.0);
+        float a2 = soft((float2(u.x * 0.94 + u.y * 0.34 + time * 4.0, u.y * 3.0 - u.x * 0.22) + 1.6 * bend) / 84.0 + 21.0);
+        float a3 = soft((float2(u.x * 0.97 - u.y * 0.24 - time * 2.5, u.y * 2.2 + u.x * 0.18) + bend) / 40.0 + 63.0);
+        float low = smoothstep(-0.1, 1.1, local.y / (2.0 * card.w));
+        float bank = smoothstep(0.12, 0.92, 0.50 * a1 + 0.36 * a2 + 0.14 * a3 + 0.14 * low);
+        float a = fog * (0.08 + 0.44 * bank * (0.62 + 0.38 * low));
+        ink = float4(float3(0.80, 0.84, 0.89) * a, a) + ink * (1.0 - a);
     }
 
     if (sky.z > 0.0) {

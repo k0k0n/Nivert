@@ -218,7 +218,7 @@ private fun Modifier.growingGlass(
     val panes = LocalWindowPanes.current
     val pen = if (sky != null) rememberWeatherPen(clear?.photo) else null
     val shownSky = rememberGlassWeather(sky ?: GlassWeather.Dry)
-    val time by rememberGlassTime(moving = sky != null && (sky.rain > 0f || sky.snow > 0f), endless = true)
+    val time by rememberGlassTime(moving = sky != null && sky.moves, endless = true)
     val light = palette.lightGlass != null
     val rim = remember(palette) { palette.prismaticRimBrush(false) }
     val place = remember { CardOnScreen() }
@@ -251,7 +251,7 @@ private fun Modifier.growingGlass(
         }
         if (pen != null && lensSupported()) {
             val s = shownSky()
-            if (!s.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pen.draw(this, card, cornerPx, at.origin, at.screen, magnify, if (s.rain > 0f || s.snow > 0f) time else 0f, s, alpha)
+            if (!s.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pen.draw(this, card, cornerPx, at.origin, at.screen, magnify, if (s.moves) time else 0f, s, alpha)
         }
     }
 }

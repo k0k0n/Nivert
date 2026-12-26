@@ -145,6 +145,11 @@ class WidgetDataTest {
         assertTrue(GlassWeather.of(75, -7.0, true).let { it.snow > 0f && it.frost > 0f })
         assertTrue(GlassWeather.of(0, 24.0, true).sun > 0f)
         assertEquals(0f, GlassWeather.of(0, 24.0, false).sun)
+        // Zgłoszone z telefonu: mgła miała napis i ikonę, ale na szkle nic.
+        for (code in listOf(45, 48)) for (day in listOf(true, false)) assertTrue(GlassWeather.of(code, 6.0, day).let { it.fog > 0f && it.moves })
+        // Z całej listy kodów na szkle może nic nie być tylko przy zwykłych chmurach.
+        val all = listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)
+        assertEquals(listOf(3), all.filter { GlassWeather.of(it, 6.0, true).isEmpty })
     }
 
     @Test
