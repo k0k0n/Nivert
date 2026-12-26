@@ -351,7 +351,9 @@ private fun StartStage.HomePager(
         val pageSeen: () -> Boolean = remember(pagerState, page) {
             { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page).absoluteValue < 0.999f && !anyOverlayOpen && !islandExpanded.value }
         }
-        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides listOverscroll) {
+        // Biblioteka i Dzisiaj dociągają się w całości (pullBack), bo rozciągana lista odjeżdżała od ramek kart.
+        val stretch = if (page == 0 || page == appLibraryPageIndex) null else listOverscroll
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides stretch) {
             when (page) {
                 0 -> TodayPage(page, widgetExtras)
                 appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions)
@@ -382,6 +384,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras) {
         modifier = Modifier
             .fillMaxSize()
             .sidePageMotion(pagerState, page)
+            .pullBack()
     ) {
         val isTodayVisible by remember(pagerState) {
             derivedStateOf {
@@ -461,6 +464,7 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
         modifier = Modifier
             .fillMaxSize()
             .sidePageMotion(pagerState, page)
+            .pullBack()
     ) {
         val isCurrent by remember(pagerState, page) { derivedStateOf { pagerState.currentPage == page } }
         AppLibraryPage(

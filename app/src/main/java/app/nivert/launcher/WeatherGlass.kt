@@ -112,7 +112,7 @@ internal class WeatherPen(private val photo: Bitmap?, private val shader: Runtim
         shader.setInputShader("photo", image)
     }
 
-    fun draw(scope: DrawScope, card: Rect, corner: Float, root: Offset, screen: Size, zoomIn: Float, time: Float, sky: GlassWeather, strength: Float) = with(scope) {
+    fun draw(scope: DrawScope, card: Rect, corner: Float, root: Offset, screen: Size, zoomIn: Float, time: Float, sky: GlassWeather, strength: Float, wipe: FloatArray? = null) = with(scope) {
         if (sky.isEmpty || strength <= 0.01f || card.width < 8f || card.height < 8f) return@with
         val fits = photo != null && WallpaperFit.matches(photo.width, photo.height, screen.width, screen.height)
         shader.setFloatUniform("card", card.center.x, card.center.y, card.width / 2f, card.height / 2f)
@@ -126,12 +126,16 @@ internal class WeatherPen(private val photo: Bitmap?, private val shader: Runtim
         shader.setFloatUniform("time", time)
         shader.setFloatUniform("sky", sky.rain, sky.snow, sky.frost, sky.sun)
         shader.setFloatUniform("fog", sky.fog)
+        shader.setFloatUniform("wipe", wipe ?: NoWipe)
+        shader.setFloatUniform("wiped", if (wipe != null) 1f else 0f)
         shader.setFloatUniform("storm", sky.cloud, sky.storm * GlassClock.flash(time), GlassClock.luck(time))
         paint.shader = shader
         paint.alpha = (strength * 255f).toInt().coerceIn(0, 255)
         drawIntoCanvas { it.nativeCanvas.drawRect(card.left, card.top, card.right, card.bottom, paint) }
     }
 }
+
+private val NoWipe = FloatArray(GlassTouch.SPOTS * 3)
 
 /** Null bez Płynnego szkła, przy oszczędzaniu baterii i na telefonach bez shaderów. */
 @Composable
@@ -185,7 +189,7 @@ internal fun rememberGlassWeather(target: GlassWeather, ms: Int = 450): () -> Gl
 
 /** Pogoda na karcie widżetu, pod napisami. */
 @Composable
-internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: Boolean): Modifier {
+internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: Boolean, touch: WeatherTouch? = null): Modifier {
     val target = weather?.let { GlassWeather.of(it.weatherCode, it.tempC, it.isDay) } ?: GlassWeather.Dry
     if (target.isEmpty) return this
     val pen = rememberWeatherPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo) ?: return this
@@ -194,7 +198,9 @@ internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: 
     return onGloballyPositioned { place.moved(it) }.drawBehind {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
         val at = place.read() ?: return@drawBehind
-        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), at.origin, at.screen, CARD_ZOOM, time, target, 1f)
+        // Odczyt klatki każe narysować ślad od nowa także wtedy, gdy krople już stoją.
+        val wipe = touch?.takeIf { it.frame >= 0 && it.glass.spotsInto(it.spots) }?.spots
+        pen.draw(this, Rect(Offset.Zero, size), corner.toPx(), at.origin, at.screen, CARD_ZOOM, time, target, 1f, wipe)
     }.graphicsLayer() // Napisy osobno, żeby spływające krople ich nie rysowały.
 }
 
@@ -211,6 +217,8 @@ uniform float seen;
 uniform float time;
 uniform float4 sky;
 uniform float fog;
+uniform float3 wipe[48];
+uniform float wiped;
 uniform float3 storm;
 
 float3 chance(float2 p) {
@@ -321,6 +329,16 @@ half4 main(float2 p) {
         float low = smoothstep(-0.1, 1.1, local.y / (2.0 * card.w));
         float bank = smoothstep(0.12, 0.92, 0.50 * a1 + 0.36 * a2 + 0.14 * a3 + 0.14 * low);
         float a = fog * (0.18 + 0.66 * bank * (0.62 + 0.38 * low));
+        if (wiped > 0.0) {
+            // Ślad palca: brzeg lekko poszarpany, bo para nie schodzi równo.
+            float ragged = 9.0 * dp * (soft(local / (11.0 * dp)) - 0.5);
+            float gone = 0.0;
+            for (int i = 0; i < 48; i++) {
+                float3 w = wipe[i];
+                gone = max(gone, w.z * (1.0 - smoothstep(14.0 * dp, 30.0 * dp, length(local - w.xy) + ragged)));
+            }
+            a *= 1.0 - 0.94 * gone;
+        }
         ink = float4(float3(0.80, 0.84, 0.89) * a, a) + ink * (1.0 - a);
     }
 

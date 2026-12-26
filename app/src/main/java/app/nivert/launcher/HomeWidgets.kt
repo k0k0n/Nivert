@@ -943,6 +943,9 @@ fun WidgetCard(
 
     val musicPlace = localMediaData?.let { rememberMusicPlace(it, active = !isEditMode) } ?: remember { MusicPlace() }
 
+    val skyWeather = if (widgetType in WEATHER_WIDGETS) WeatherHub.weather.collectAsStateWithLifecycle().value else null
+    val weatherTouch = rememberWeatherTouch(skyWeather, enabled = !isEditMode)
+
     val dayArc = if (widgetType == WidgetType.DAY_ARC_WIDE) rememberDayArcState(active = !isEditMode, scale = LocalWidgetScale.current) else null
 
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
@@ -970,6 +973,7 @@ fun WidgetCard(
         // cards as a dark inner rectangle that resizes during 3D tilt and pager motion.
         Modifier
             .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, strength = rimStrength)
+            .then(if (weatherTouch != null) Modifier.weatherTouch(weatherTouch, widgetCornerRadius(widgetType)) else Modifier)
             .clip(shape)
             .then(
                 if (classic != null && widgetType in WEATHER_WIDGETS) Modifier.background(classic.weather)
@@ -978,7 +982,7 @@ fun WidgetCard(
             .then(if (musicGlowBrush != null && (localMediaData?.durationMs ?: 0L) <= 0L && tonal == null && classic == null && glassPalette.lightGlass == null) Modifier.background(musicGlowBrush) else Modifier)
             .background(fill)
             .liquidFrostGlassSurface(glass.glassFrost)
-            .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(WeatherHub.weather.collectAsStateWithLifecycle().value, widgetCornerRadius(widgetType), moving = !isEditMode) else Modifier)
+            .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(skyWeather, widgetCornerRadius(widgetType), moving = !isEditMode, touch = weatherTouch) else Modifier)
             .then(water)
             .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
             .lightGlassEdge(shape, glass)
@@ -999,7 +1003,7 @@ fun WidgetCard(
         else -> PaddingValues(14.dp)
     }
 
-    InkShaded {
+    InkShaded { WipeTiming(weatherTouch) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -1325,7 +1329,7 @@ fun WidgetCard(
                 }
             }
         } }
-    }
+    } }
 }
 
 /** Napisy i ikony karty powiększonej palcem rosną razem z nią. */
