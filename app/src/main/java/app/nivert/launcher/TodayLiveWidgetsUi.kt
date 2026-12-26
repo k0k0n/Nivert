@@ -70,11 +70,75 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Minuty z włączonym ekranem w każdej z 24 godzin. */
+@Composable
+internal fun HourBars(hourly: List<Int>, progress: () -> Float, modifier: Modifier = Modifier) {
+    val maxVal = (hourly.maxOrNull() ?: 1).coerceAtLeast(15)
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+    ) {
+        val count = 24
+        val gap = 3.dp.toPx()
+        val barW = ((size.width - gap * (count - 1)) / count).coerceAtLeast(2f)
+        val baselineY = size.height
+
+        drawLine(
+            color = LiquidColors.ink(alpha = 0.12f),
+            start = Offset(0f, size.height * 0.5f),
+            end = Offset(size.width, size.height * 0.5f),
+            strokeWidth = 0.8.dp.toPx()
+        )
+        drawLine(
+            color = LiquidColors.ink(alpha = 0.16f),
+            start = Offset(0f, baselineY),
+            end = Offset(size.width, baselineY),
+            strokeWidth = 0.8.dp.toPx()
+        )
+
+        for (i in 0 until count) {
+            val mins = hourly.getOrElse(i) { 0 }
+            val rawNorm = (mins.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
+            val barH = if (mins > 0) {
+                (size.height * rawNorm * progress()).coerceAtLeast(4.dp.toPx())
+            } else {
+                2.5.dp.toPx()
+            }
+            val left = i * (barW + gap)
+            val top = size.height - barH
+
+            if (mins > 0) {
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            LiquidColors.Accent,
+                            Color(0xFF5CA4FF).copy(alpha = 0.88f)
+                        )
+                    ),
+                    topLeft = Offset(left, top),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                )
+            } else {
+                drawRoundRect(
+                    color = LiquidColors.ink(alpha = 0.16f),
+                    topLeft = Offset(left, top),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScreenTimeWideWidget(
     screenTime: ScreenTimeData,
+    limit: Int,
     isEditMode: Boolean,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -95,7 +159,7 @@ fun ScreenTimeWideWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = { WidgetAppLauncher.openDigitalWellbeing(context) },
+                onClick = onOpen,
                 onLongClick = onLongClick
             )
     ) {
@@ -115,7 +179,7 @@ fun ScreenTimeWideWidget(
                 Text(
                     text = (if (screenTime.isSystemExact) "" else "~ ") + ScreenTimeHub.formatDuration(screenTime.totalMinutes),
                     style = TextStyle(
-                        color = LiquidColors.Ink,
+                        color = if (limit > 0 && screenTime.totalMinutes >= limit) LiquidColors.Danger else LiquidColors.Ink,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Light,
                         shadow = GlassStyle.labelShadow
@@ -141,7 +205,7 @@ fun ScreenTimeWideWidget(
                 }
             } else {
                 Text(
-                    text = str(R.string.since_midnight),
+                    text = if (limit > 0) str(R.string.of_limit, ScreenTimeHub.formatDuration(limit)) else str(R.string.since_midnight),
                     color = LiquidColors.ink(alpha = 0.65f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -149,64 +213,7 @@ fun ScreenTimeWideWidget(
             }
         }
 
-        val maxVal = (screenTime.hourlyMinutes.maxOrNull() ?: 1).coerceAtLeast(15)
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .padding(vertical = 2.dp)
-        ) {
-            val count = 24
-            val gap = 3.dp.toPx()
-            val barW = ((size.width - gap * (count - 1)) / count).coerceAtLeast(2f)
-            val baselineY = size.height
-
-            drawLine(
-                color = LiquidColors.ink(alpha = 0.12f),
-                start = Offset(0f, size.height * 0.5f),
-                end = Offset(size.width, size.height * 0.5f),
-                strokeWidth = 0.8.dp.toPx()
-            )
-            drawLine(
-                color = LiquidColors.ink(alpha = 0.16f),
-                start = Offset(0f, baselineY),
-                end = Offset(size.width, baselineY),
-                strokeWidth = 0.8.dp.toPx()
-            )
-
-            for (i in 0 until count) {
-                val mins = screenTime.hourlyMinutes.getOrElse(i) { 0 }
-                val rawNorm = (mins.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
-                val barH = if (mins > 0) {
-                    (size.height * rawNorm * barProgress).coerceAtLeast(4.dp.toPx())
-                } else {
-                    2.5.dp.toPx()
-                }
-                val left = i * (barW + gap)
-                val top = size.height - barH
-
-                if (mins > 0) {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                LiquidColors.Accent,
-                                Color(0xFF5CA4FF).copy(alpha = 0.88f)
-                            )
-                        ),
-                        topLeft = Offset(left, top),
-                        size = Size(barW, barH),
-                        cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                    )
-                } else {
-                    drawRoundRect(
-                        color = LiquidColors.ink(alpha = 0.16f),
-                        topLeft = Offset(left, top),
-                        size = Size(barW, barH),
-                        cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                    )
-                }
-            }
-        }
+        HourBars(screenTime.hourlyMinutes, { barProgress }, Modifier.height(38.dp))
 
         if (screenTime.topCategories.isNotEmpty()) {
             Row(

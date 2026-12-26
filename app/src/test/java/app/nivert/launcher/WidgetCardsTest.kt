@@ -98,6 +98,46 @@ class WidgetCardsTest {
     }
 
     @Test
+    fun ramChartKeepsOneMinute() {
+        val minute = RamMinute()
+        assertEquals(listOf(50), minute.add(50, 10_000))
+        assertNull("drugi widżet pyta w tej samej chwili", minute.add(51, 10_100))
+        assertEquals(listOf(50, 52), minute.add(52, 12_000))
+        repeat(60) { minute.add(60, 14_000L + it * 2_000) }
+        assertEquals(RamMinute.POINTS, minute.add(61, 134_000)!!.size)
+        assertEquals("po przerwie od nowa", listOf(70), minute.add(70, 200_000))
+    }
+
+    @Test
+    fun screenTimeComparesTheSameHours() {
+        val h = 3_600_000L
+        val moves = listOf(ScreenMove("film", "A", 22 * h, true), ScreenMove("app.nivert.launcher", "D", 25 * h, true), ScreenMove("film", "A", 25 * h, false))
+        val switches = listOf(ScreenSwitch(h, true), ScreenSwitch(2 * h, false), ScreenSwitch(22 * h, true), ScreenSwitch(26 * h, false))
+        val (_, yesterday) = ScreenSessions.day(moves, switches, 0, 24 * h, "app.nivert.launcher")
+        assertEquals("do północy", 3 * h, ScreenSessions.before(yesterday, 24 * h))
+        assertEquals("do tej samej godziny", h, ScreenSessions.before(yesterday, 5 * h))
+        val (apps, whole) = ScreenSessions.day(moves, switches, 24 * h, 29 * h, "app.nivert.launcher")
+        assertEquals("ekran świecił od północy", 2 * h, ScreenSessions.before(whole, 29 * h))
+        assertTrue(apps.none { it.pkg == "app.nivert.launcher" })
+
+        assertEquals("o 40 min mniej niż wczoraj o tej porze", againstYesterday(60, 100))
+        assertNull(againstYesterday(60, null))
+        assertEquals(180, ScreenLimit.moved(0, ScreenLimit.STEP))
+        assertEquals(0, ScreenLimit.moved(15, -ScreenLimit.STEP))
+        assertEquals("Dziś zostało 1h", ScreenLimit.note(120, 180))
+        assertEquals("Limit przekroczony o 5 min", ScreenLimit.note(185, 180))
+    }
+
+    @Test
+    fun batterySaysOnlyWhatMatters() {
+        assertEquals("Pełna za ~40 min", batteryNote(60, true, 40))
+        assertEquals("Ładowanie", batteryNote(60, true, null))
+        assertEquals("Naładowana", batteryNote(100, true, null))
+        assertEquals("Niski poziom", batteryNote(20, false, null))
+        assertNull(batteryNote(60, false, null))
+    }
+
+    @Test
     fun stepsRememberFinishedDays() {
         val days = StepHistory.with(StepHistory.with(emptyMap(), today.minusDays(80), 5), today.minusDays(1), 9_000)
         assertEquals("starsze niż dwa miesiące znikają", mapOf(today.minusDays(1) to 9_000), days)

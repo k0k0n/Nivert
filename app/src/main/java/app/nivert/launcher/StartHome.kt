@@ -816,6 +816,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
         settings.photoWidgetAutoRotate,
         settings.photoWidgetSeconds,
         state.stepGoal,
+        state.screenLimitMin,
         state.habits,
         state.countdowns,
         state.quickContacts
@@ -841,6 +842,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
                 launchers.widgetPhotos.launch(ONLY_PHOTOS)
             },
             stepGoal = state.stepGoal,
+            screenLimitMin = state.screenLimitMin,
             habits = state.habits,
             countdowns = state.countdowns,
             quickContacts = state.quickContacts,
@@ -866,10 +868,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             onOpenHabitsEditor = { showHabitsEditor = true },
             onOpenCard = { kind, from -> overlays.open(StartOverlay.Card(kind, from)) },
             onOpenQuickContactsEditor = { showQuickContactsEditor = true },
-            onOpenSearchFromWidget = { showSearch = true },
-            onRefreshSystemMonitor = {
-                SystemMonitorHub.refresh(context)
-            }
+            onOpenSearchFromWidget = { showSearch = true }
         )
     }
 }

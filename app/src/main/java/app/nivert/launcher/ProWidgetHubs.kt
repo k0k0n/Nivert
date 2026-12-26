@@ -4,8 +4,10 @@ import android.util.Log
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,10 +22,17 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.provider.Settings
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -38,6 +47,8 @@ data class BluetoothBatterySnapshot(
     val phoneLevel: Int = 100,
     val isCharging: Boolean = false,
     val phoneTempC: Float = 0f,
+    /** Ile do pełna. Null, gdy telefon się nie ładuje albo jeszcze tego nie wie. */
+    val fullInMin: Int? = null,
     val hasBluetoothPermission: Boolean = true,
     val devices: List<BtBatteryDevice> = emptyList()
 )
@@ -52,6 +63,48 @@ object BluetoothBatteryHub {
             context,
             Manifest.permission.BLUETOOTH_CONNECT
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Tego sygnału nie ma w SDK, ale Android wysyła go przy każdej zmianie baterii słuchawek. */
+    private const val DEVICE_BATTERY = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+
+    /** Świeżo podłączone słuchawki podają baterię dopiero po chwili. */
+    private const val LEVEL_COMES_MS = 3_000L
+
+    fun fullIn(context: Context): Int? = try {
+        context.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining()?.takeIf { it > 0L }?.let { ((it + 59_999L) / 60_000L).toInt() }
+    } catch (e: Exception) {
+        Log.w("Nivert/ProHubs", "Telefon nie podał czasu ładowania", e)
+        null
+    }
+
+    /** Dopóki trwa, każda zmiana baterii i podłączenie urządzenia od razu odświeża dane. */
+    suspend fun follow(context: Context) {
+        val appCtx = context.applicationContext
+        val news = Channel<Boolean>(Channel.CONFLATED)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                news.trySend(intent?.action == BluetoothDevice.ACTION_ACL_CONNECTED)
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(DEVICE_BATTERY)
+        }
+        ContextCompat.registerReceiver(appCtx, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        try {
+            for (justConnected in news) {
+                withContext(Dispatchers.Default) { refresh(appCtx) }
+                if (justConnected) {
+                    delay(LEVEL_COMES_MS)
+                    news.trySend(false)
+                }
+            }
+        } finally {
+            appCtx.unregisterReceiver(receiver)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -107,6 +160,7 @@ object BluetoothBatteryHub {
             phoneLevel = phonePct,
             isCharging = charging,
             phoneTempC = tempC,
+            fullInMin = if (charging && phonePct < 100) fullIn(appCtx) else null,
             hasBluetoothPermission = perm,
             devices = sorted
         )
@@ -289,12 +343,59 @@ data class SystemMonitorSnapshot(
     val storageUsedPercent: Int = 0,
     val storageFreeGb: Float = 0f,
     val batteryTempC: Float = 0f,
-    val networkLabel: String = "Offline"
+    val networkLabel: String = "Offline",
+    /** System sam zgłasza, że brakuje mu pamięci. */
+    val ramIsLow: Boolean = false
 )
+
+/** Zużycie RAM z ostatniej minuty, od najstarszego. Po przerwie wykres zaczyna się od nowa. */
+internal class RamMinute {
+    private var last = 0L
+    private var seen = emptyList<Int>()
+
+    /** Null, gdy ktoś zapytał przed chwilą, np. drugi taki widżet. */
+    fun add(percent: Int, nowMs: Long): List<Int>? {
+        if (seen.isNotEmpty() && nowMs - last < STEP_MS * 3 / 4) return null
+        if (nowMs - last > STEP_MS * 4) seen = emptyList()
+        last = nowMs
+        seen = (seen + percent).takeLast(POINTS)
+        return seen
+    }
+
+    companion object {
+        const val STEP_MS = 2_000L
+        const val POINTS = 31
+    }
+}
 
 object SystemMonitorHub {
     private val _snapshot = MutableStateFlow(SystemMonitorSnapshot())
     val snapshot: StateFlow<SystemMonitorSnapshot> = _snapshot.asStateFlow()
+
+    private val minute = RamMinute()
+    private val _ram = MutableStateFlow<List<Int>>(emptyList())
+    val ram: StateFlow<List<Int>> = _ram.asStateFlow()
+
+    /** Odczyt co 2 sekundy. Wołać tylko, gdy ktoś na to patrzy. */
+    suspend fun watch(context: Context) {
+        while (true) {
+            withContext(Dispatchers.Default) { refresh(context) }
+            minute.add(_snapshot.value.ramUsedPercent, SystemClock.elapsedRealtime())?.let { _ram.value = it }
+            delay(RamMinute.STEP_MS)
+        }
+    }
+
+    /** Systemowy ekran ze sprzątaniem plików. */
+    fun openStorage(context: Context) {
+        for (action in listOf(StorageManager.ACTION_MANAGE_STORAGE, Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS)) {
+            try {
+                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (e: Exception) {
+                Log.w("Nivert/ProHubs", "Nie udało się otworzyć $action", e)
+            }
+        }
+    }
 
     @SuppressLint("MissingPermission")
     fun refresh(context: Context) {
@@ -302,11 +403,13 @@ object SystemMonitorHub {
         var ramPct = 0
         var ramAvail = 0f
         var ramTotal = 0f
+        var ramLow = false
         try {
             val am = appCtx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             if (am != null) {
                 val mi = ActivityManager.MemoryInfo()
                 am.getMemoryInfo(mi)
+                ramLow = mi.lowMemory
                 val gb = 1024f * 1024f * 1024f
                 ramTotal = mi.totalMem / gb
                 ramAvail = mi.availMem / gb
@@ -363,7 +466,8 @@ object SystemMonitorHub {
             storageUsedPercent = stPct,
             storageFreeGb = stFree,
             batteryTempC = tempC,
-            networkLabel = net
+            networkLabel = net,
+            ramIsLow = ramLow
         )
     }
 }

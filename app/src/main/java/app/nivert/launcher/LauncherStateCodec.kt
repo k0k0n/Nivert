@@ -249,6 +249,7 @@ object LauncherStateCodec {
                 )
             },
             stepGoal = stepGoal,
+            screenLimitMin = screenLimitMin,
             habits = habits.map { h ->
                 HabitDto(
                     id = h.id,
@@ -597,6 +598,7 @@ object LauncherStateCodec {
             countdowns = parsedCountdowns,
             quickContacts = parsedContacts,
             stepGoal = stepGoal.coerceIn(1000, 50000),
+            screenLimitMin = screenLimitMin.coerceIn(0, ScreenLimit.MOST),
             libraryCategoryOverrides = libraryCategoryOverrides.filter { (k, v) -> k.isNotBlank() && v.isNotBlank() },
             libraryCategoryOrder = libraryCategoryOrder.filter { it.isNotBlank() }.distinct(),
             hiddenLibraryCategories = hiddenLibraryCategories.filter { it.isNotBlank() }.toSet(),
@@ -621,6 +623,7 @@ private data class LauncherStateDto(
     val autoProfileScheduleEnabled: Boolean = false,
     val focusProfiles: List<FocusProfileDto>? = null,
     val stepGoal: Int = 8000,
+    val screenLimitMin: Int = 0,
     val habits: List<HabitDto>? = null,
     val countdowns: List<CountdownDto> = emptyList(),
     val quickContacts: List<QuickContactDto> = emptyList(),

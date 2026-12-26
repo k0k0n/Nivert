@@ -1163,12 +1163,23 @@ fun WidgetCard(
                     val screenTimeData by ScreenTimeHub.data.collectAsStateWithLifecycle()
                     ScreenTimeWideWidget(
                         screenTime = screenTimeData,
+                        limit = widgetExtras.screenLimitMin,
                         isEditMode = isEditMode,
+                        onOpen = { openCard(CardKind.SCREEN_TIME) },
                         onLongClick = onEnterEditMode
                     )
                 }
                 WidgetType.LOCATION_COMPASS_WIDE -> {
                     val locationData by LocationCompassHub.location.collectAsStateWithLifecycle()
+                    val owner = LocalLifecycleOwner.current
+                    val context = LocalContext.current
+                    val latest by rememberUpdatedState(settings)
+                    LaunchedEffect(owner, isLiveActive) {
+                        if (isLiveActive) owner.whileOnTop {
+                            delay(AFTER_RETURN_MS)
+                            LocationCompassHub.refreshIfOld(context, latest)
+                        }
+                    }
                     LocationCompassWideWidget(
                         locationData = locationData,
                         isEditMode = isEditMode,
@@ -1295,7 +1306,8 @@ fun WidgetCard(
                         snapshot = systemMonitorData,
                         isWide = false,
                         isEditMode = isEditMode,
-                        onRefresh = widgetExtras.onRefreshSystemMonitor,
+                        isLiveActive = isLiveActive,
+                        onOpen = { openCard(CardKind.SYSTEM) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1305,7 +1317,8 @@ fun WidgetCard(
                         snapshot = systemMonitorData,
                         isWide = true,
                         isEditMode = isEditMode,
-                        onRefresh = widgetExtras.onRefreshSystemMonitor,
+                        isLiveActive = isLiveActive,
+                        onOpen = { openCard(CardKind.SYSTEM) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1645,7 +1658,20 @@ private fun ClockWideWidget(
     }
 }
 
-internal data class PhoneBattery(val level: Int, val isCharging: Boolean)
+internal data class PhoneBattery(val level: Int, val isCharging: Boolean, val fullInMin: Int? = null) {
+    val isLow: Boolean get() = level <= 20 && !isCharging
+
+    /** Krótko, co się dzieje z baterią. Null, gdy nic wartego napisania. */
+    val note: String? get() = batteryNote(level, isCharging, fullInMin)
+}
+
+internal fun batteryNote(level: Int, isCharging: Boolean, fullInMin: Int?): String? = when {
+    isCharging && level >= 100 -> str(R.string.battery_full)
+    isCharging && fullInMin != null -> str(R.string.battery_full_in, ScreenTimeHub.formatDuration(fullInMin))
+    isCharging -> str(R.string.charging)
+    level <= 20 -> str(R.string.battery_low)
+    else -> null
+}
 
 @Composable
 internal fun rememberPhoneBattery(): PhoneBattery {
@@ -1660,7 +1686,11 @@ internal fun rememberPhoneBattery(): PhoneBattery {
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL
-            battery = PhoneBattery(if (rawLevel >= 0 && scale > 0) (rawLevel * 100) / scale else battery.level, charging)
+            battery = PhoneBattery(
+                if (rawLevel >= 0 && scale > 0) (rawLevel * 100) / scale else battery.level,
+                charging,
+                if (charging) BluetoothBatteryHub.fullIn(context) else null
+            )
         }
 
         val receiver = object : BroadcastReceiver() {
@@ -1687,7 +1717,8 @@ private fun BatterySmallWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val (level, isCharging) = rememberPhoneBattery()
+    val battery = rememberPhoneBattery()
+    val (level, isCharging) = battery
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1720,7 +1751,7 @@ private fun BatterySmallWidget(
                 drawRingTrack(strokePx, alpha = 0.18f)
                 drawArc(
                     color = if (isCharging) LiquidColors.SuccessLight.copy(alpha = ringAlpha)
-                    else LiquidColors.ink(alpha = ringAlpha),
+                    else if (battery.isLow) LiquidColors.Danger else LiquidColors.ink(alpha = ringAlpha),
                     startAngle = -90f,
                     sweepAngle = animatedSweep,
                     useCenter = false,
@@ -1742,10 +1773,12 @@ private fun BatterySmallWidget(
         }
 
         Text(
-            text = if (isCharging) str(R.string.charging) else str(R.string.battery),
+            text = battery.note ?: str(R.string.battery),
             color = LiquidColors.ink(alpha = 0.72f),
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

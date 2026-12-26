@@ -174,6 +174,14 @@ internal fun StartStage.KeepDataFresh() {
 
     LaunchedEffect(Unit) { TimerHub.restore(context) }
 
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.whileOnTop {
+            delay(AFTER_RETURN_MS)
+            BluetoothBatteryHub.follow(context)
+        }
+    }
+
     DisposableEffect(context) {
         StepCounterHub.start(context)
         onDispose {
@@ -341,7 +349,6 @@ internal fun StartStage.KeepSystemBars(
                     QuickControlsHub.refreshRadios(context)
                     CalendarHub.refreshEvents(context)
                     WeatherHub.refreshIfNeeded(settings)
-                    BluetoothBatteryHub.refresh(context)
                     SystemMonitorHub.refresh(context)
                     StepCounterHub.start(context)
                     maybeRefreshAutoGpsWeather(force = false)

@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 // Otwarty widżet: karta wyrasta z miejsca, w którym stoi widżet, i tam wraca.
 
-enum class CardKind { WEATHER, CALENDAR, STEPS, TASKS }
+enum class CardKind { WEATHER, CALENDAR, STEPS, TASKS, SCREEN_TIME, SYSTEM }
 
 internal const val CARD_GROW_MS = 380
 internal const val CARD_SHRINK_MS = 280
@@ -74,6 +74,7 @@ internal fun StartStage.WidgetCardWindow() {
     LaunchedEffect(overlay) {
         if (overlay != null) last = overlay else keyboard?.hide()
         if (overlay?.kind == CardKind.WEATHER) WeatherHub.refreshIfNeeded(settings)
+        if (overlay?.kind == CardKind.SCREEN_TIME || overlay?.kind == CardKind.SYSTEM) ScreenTimeHub.refresh(context, apps, state.usageCounts)
     }
     val close = { overlays.close(StartOverlay.Card::class) }
     AnimatedVisibility(
@@ -121,6 +122,19 @@ internal fun StartStage.WidgetCardWindow() {
                         goal = state.stepGoal,
                         onGoal = { updateState(state.copy(stepGoal = it)) },
                         onAskAccess = { launchers.steps.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
+                        onClose = close
+                    )
+                    CardKind.SCREEN_TIME -> ScreenTimeCard(
+                        appsByPackage = appsByPackage,
+                        hidden = state.lockedPackages + state.hiddenLockedPackages,
+                        limit = state.screenLimitMin,
+                        onLimit = { updateState(state.copy(screenLimitMin = it)) },
+                        onClose = close
+                    )
+                    CardKind.SYSTEM -> SystemCard(
+                        appsByPackage = appsByPackage,
+                        hidden = state.lockedPackages + state.hiddenLockedPackages,
+                        onAppDetails = { openAppDetails(it) },
                         onClose = close
                     )
                     CardKind.TASKS -> TasksCard(

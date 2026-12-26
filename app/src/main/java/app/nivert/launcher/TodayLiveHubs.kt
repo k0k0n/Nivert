@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
@@ -46,8 +47,18 @@ data class ScreenTimeData(
     val totalMinutes: Int = 0,
     val hourlyMinutes: List<Int> = List(24) { 0 },
     val topCategories: List<ScreenTimeCategoryStat> = emptyList(),
-    val isSystemExact: Boolean = false
-)
+    val isSystemExact: Boolean = false,
+    /** Dzisiejsze aplikacje, od najdłużej używanej. Bez Nivert, czyli bez ekranu głównego. */
+    val apps: List<ScreenTimeApp> = emptyList(),
+    /** Wczoraj do tej samej godziny i przez cały dzień. Null, gdy telefon nie ma wczorajszych danych. */
+    val yesterdayByNow: Int? = null,
+    val yesterday: Int? = null
+) {
+    /** Ekran główny, blokada i reszta czasu, którego nie zajęła żadna aplikacja. */
+    val outsideApps: Int get() = (totalMinutes - apps.sumOf { it.minutes }).coerceAtLeast(0)
+}
+
+data class ScreenTimeApp(val pkg: String, val minutes: Int, val lastUsedMs: Long)
 
 /** Ekran aplikacji pojawił się albo zniknął. */
 internal data class ScreenMove(val pkg: String, val screen: String, val atMs: Long, val shown: Boolean)
@@ -110,6 +121,20 @@ internal object ScreenSessions {
     /** Części [sessions], w których ekran świecił. */
     fun whileLit(sessions: List<ScreenSession>, lit: List<ScreenSession>): List<ScreenSession> = sessions.flatMap { s ->
         lit.mapNotNull { l -> ScreenSession(s.pkg, maxOf(s.fromMs, l.fromMs), minOf(s.toMs, l.toMs)).takeIf { it.toMs > it.fromMs } }
+    }
+
+    /** Ile milisekund z [sessions] minęło przed [untilMs]. */
+    fun before(sessions: List<ScreenSession>, untilMs: Long): Long = sessions.sumOf { (minOf(it.toMs, untilMs) - it.fromMs).coerceAtLeast(0L) }
+
+    /** Jeden dzień: używanie aplikacji (tylko przy włączonym ekranie) i całe świecenie ekranu. */
+    fun day(moves: List<ScreenMove>, switches: List<ScreenSwitch>, fromMs: Long, toMs: Long, own: String): Pair<List<ScreenSession>, List<ScreenSession>> {
+        val lit = lit(switches.filter { it.atMs in fromMs until toMs }, fromMs, toMs)
+        val dayMoves = moves.filter { it.atMs in fromMs until toMs }
+        // Gdy wiemy, kiedy ekran świecił, długiego filmu nie trzeba ucinać na oko.
+        val open = if (lit.isEmpty()) of(dayMoves, fromMs, toMs)
+        else whileLit(of(dayMoves, fromMs, toMs, longestOpenMs = toMs - fromMs), lit)
+        val apps = open.filter { it.pkg != own }
+        return apps to lit.ifEmpty { apps }
     }
 
     fun byHour(sessions: List<ScreenSession>, dayStartMs: Long): LongArray {
@@ -232,7 +257,8 @@ object ScreenTimeHub {
             val nowMs = System.currentTimeMillis()
             if (nowMs <= startOfDayMs) return null
 
-            val events = usm.queryEvents(startOfDayMs, nowMs) ?: return null
+            val yesterdayMs = LocalDate.now(zone).minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val events = usm.queryEvents(yesterdayMs, nowMs) ?: return null
             val event = UsageEvents.Event()
             val moves = mutableListOf<ScreenMove>()
             val switches = mutableListOf<ScreenSwitch>()
@@ -251,12 +277,10 @@ object ScreenTimeHub {
                 }
                 moves += ScreenMove(pkg, event.className.orEmpty(), event.timeStamp, shown)
             }
-            val lit = ScreenSessions.lit(switches, startOfDayMs, nowMs)
-            // Gdy wiemy, kiedy ekran świecił, długiego filmu nie trzeba już ucinać na oko.
-            val open = if (lit.isEmpty()) ScreenSessions.of(moves, startOfDayMs, nowMs)
-            else ScreenSessions.whileLit(ScreenSessions.of(moves, startOfDayMs, nowMs, longestOpenMs = nowMs - startOfDayMs), lit)
-            val sessions = open.filter { it.pkg != context.packageName }
-            val whole = lit.ifEmpty { sessions }
+            val (sessions, whole) = ScreenSessions.day(moves, switches, startOfDayMs, nowMs, context.packageName)
+            val (_, before) = ScreenSessions.day(moves, switches, yesterdayMs, startOfDayMs, context.packageName)
+            val sameHourMs = LocalDateTime.now(zone).minusDays(1).atZone(zone).toInstant().toEpochMilli()
+            val used = pkgTimes(sessions)
             val pkgDurationMs = sessions.groupingBy { it.pkg }.fold(0L) { sum, one -> sum + one.toMs - one.fromMs }
             val hourlyMs = ScreenSessions.byHour(whole, startOfDayMs)
 
@@ -284,12 +308,19 @@ object ScreenTimeHub {
                 totalMinutes = totalMin,
                 hourlyMinutes = hourlyMin,
                 topCategories = topCats,
-                isSystemExact = true
+                isSystemExact = true,
+                apps = used,
+                yesterdayByNow = if (before.isEmpty()) null else (ScreenSessions.before(before, sameHourMs) / 60_000L).toInt(),
+                yesterday = if (before.isEmpty()) null else (ScreenSessions.before(before, startOfDayMs) / 60_000L).toInt()
             )
         } catch (_: Exception) {
             null
         }
     }
+
+    private fun pkgTimes(sessions: List<ScreenSession>): List<ScreenTimeApp> = sessions.groupBy { it.pkg }
+        .map { (pkg, list) -> ScreenTimeApp(pkg, (list.sumOf { it.toMs - it.fromMs } / 60_000L).toInt(), list.maxOf { it.toMs }) }
+        .sortedByDescending { it.minutes }
 
     private fun buildEstimatedFromLaunches(
         context: Context,
@@ -392,6 +423,15 @@ object LocationCompassHub {
     private val _location = MutableStateFlow(LocationCompassData())
     val location: StateFlow<LocationCompassData> = _location.asStateFlow()
 
+    private var refreshedMs = 0L
+
+    /** Po powrocie na pulpit, ale nie częściej niż co [PLACE_AGE_MS], bo szukanie miejsca zużywa baterię. */
+    suspend fun refreshIfOld(context: Context, settings: LauncherSettings) {
+        if (android.os.SystemClock.elapsedRealtime() - refreshedMs >= PLACE_AGE_MS) refreshLocation(context, settings)
+    }
+
+    private const val PLACE_AGE_MS = 5 * 60_000L
+
     @SuppressLint("MissingPermission")
     suspend fun refreshLocation(
         context: Context,
@@ -402,6 +442,7 @@ object LocationCompassHub {
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
+        refreshedMs = android.os.SystemClock.elapsedRealtime()
         var bestLoc: Location? = null
         if (hasPerm) {
             bestLoc = WeatherHub.fetchFreshDeviceLocation(context)
@@ -425,16 +466,10 @@ object LocationCompassHub {
                     .getFromLocation(lat, lon, 1)
                 val addr = addresses?.firstOrNull()
                 if (addr != null) {
-                    val street = listOfNotNull(addr.thoroughfare, addr.subThoroughfare)
-                        .joinToString(" ")
-                        .trim()
+                    // Mamy zgodę tylko na przybliżone miejsce, z dokładnością do ok. 2 km, więc ulica byłaby zgadywaniem.
                     val area = addr.subLocality ?: addr.locality ?: cityTitle(settings.weatherCity)
-                    if (street.isNotBlank()) {
-                        title = street
-                        sub = area
-                    } else if (area.isNotBlank()) {
-                        title = area
-                    }
+                    if (area.isNotBlank()) title = area
+                    sub = listOfNotNull(addr.locality?.takeIf { it != area }, str(R.string.approximate_location)).joinToString(" • ")
                 }
             } catch (e: Exception) {
                 Log.w("Nivert/TodayHubs", "Nieoczekiwany błąd operacji", e)

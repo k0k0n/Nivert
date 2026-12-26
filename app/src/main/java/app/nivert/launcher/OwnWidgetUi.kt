@@ -384,7 +384,7 @@ private fun blockFace(
         }
         BlockKind.BATTERY -> {
             val battery = rememberPhoneBattery()
-            BlockFace("${battery.level}%", if (battery.isCharging) str(R.string.charging) else name)
+            BlockFace("${battery.level}%", battery.note ?: name)
         }
         BlockKind.HEADPHONES -> {
             val found by BluetoothBatteryHub.snapshot.collectAsStateWithLifecycle()
@@ -505,7 +505,7 @@ private fun blockTap(
         BlockKind.HEADPHONES -> ({ if (BluetoothBatteryHub.snapshot.value.hasBluetoothPermission) extras.onRefreshBluetoothBattery() else extras.onRequestBluetoothPermission() })
         BlockKind.TASKS -> ({ onOpenCard(CardKind.TASKS) })
         BlockKind.HABITS, BlockKind.COUNTDOWN -> extras.onOpenHabitsEditor
-        BlockKind.SCREEN_TIME -> ({ WidgetAppLauncher.openDigitalWellbeing(context) })
+        BlockKind.SCREEN_TIME -> ({ onOpenCard(CardKind.SCREEN_TIME) })
         BlockKind.MUSIC -> ({ if (access.notifications) MediaHub.togglePlayPause(context, onLaunchApp) else onOpenNotificationSettings() })
         BlockKind.TEXT -> null
     }

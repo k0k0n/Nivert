@@ -83,13 +83,14 @@ fun BluetoothBatteryWideWidget(
         ) {
             Text(text = str(R.string.device_batteries), style = ProHeaderStyle)
             Text(
-                text = if (snapshot.phoneTempC > 0f) {
-                    "${Degrees.precise(snapshot.phoneTempC)} • ${if (snapshot.isCharging) str(R.string.charging_2) else str(R.string.phone)}"
-                } else if (snapshot.isCharging) {
-                    str(R.string.charging_2)
-                } else {
-                    str(R.string.phone)
-                },
+                text = listOfNotNull(
+                    if (snapshot.phoneTempC > 0f) Degrees.precise(snapshot.phoneTempC) else null,
+                    batteryNote(snapshot.phoneLevel, snapshot.isCharging, snapshot.fullInMin) ?: str(R.string.phone)
+                ).joinToString(" • "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
                 style = TextStyle(
                     color = LiquidColors.ink(alpha = 0.86f),
                     fontSize = 10.5.sp,
@@ -114,7 +115,7 @@ fun BluetoothBatteryWideWidget(
                 MiniRingGauge(
                     percent = snapshot.phoneLevel,
                     label = str(R.string.phone),
-                    accent = if (snapshot.isCharging) LiquidColors.Success else LiquidColors.Accent,
+                    accent = if (snapshot.isCharging) LiquidColors.Success else if (snapshot.phoneLevel <= 20) LiquidColors.Danger else LiquidColors.Accent,
                     size = 62.dp
                 )
 
@@ -839,9 +840,19 @@ fun SystemMonitorWidget(
     snapshot: SystemMonitorSnapshot,
     isWide: Boolean,
     isEditMode: Boolean,
-    onRefresh: () -> Unit,
+    isLiveActive: Boolean,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val seen = LocalPageSeen.current
+    LaunchedEffect(owner, seen, isLiveActive, isEditMode) {
+        if (isLiveActive && !isEditMode) owner.whileSeen(seen) {
+            delay(AFTER_RETURN_MS)
+            SystemMonitorHub.watch(context)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -850,7 +861,7 @@ fun SystemMonitorWidget(
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onRefresh,
+                        onClick = onOpen,
                         onLongClick = onLongClick
                     )
                 } else Modifier
@@ -863,8 +874,8 @@ fun SystemMonitorWidget(
         ) {
             Text(text = "SYSTEM", style = ProHeaderStyle)
             Text(
-                text = snapshot.networkLabel,
-                style = ProAccentHeaderStyle,
+                text = if (snapshot.ramIsLow) str(R.string.memory_is_low) else snapshot.networkLabel,
+                style = if (snapshot.ramIsLow) ProAccentHeaderStyle.copy(color = LiquidColors.Danger) else ProAccentHeaderStyle,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

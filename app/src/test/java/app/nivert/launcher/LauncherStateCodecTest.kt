@@ -154,6 +154,7 @@ class LauncherStateCodecTest {
         countdowns = listOf(CountdownItem(id = "cd1", title = "Urlop", targetDateIso = "2027-07-01")),
         quickContacts = listOf(QuickContactEntry(id = "qc1", name = "Ania", phone = "+48500600700")),
         stepGoal = 12000,
+        screenLimitMin = 150,
         libraryCategoryOverrides = mapOf("com.spotify.music" to "Rozrywka"),
         libraryCategoryOrder = listOf("cat_Rozrywka", "cat_suggestions"),
         hiddenLibraryCategories = setOf("cat_recent"),
@@ -185,7 +186,7 @@ class LauncherStateCodecTest {
         assertFalse("stara kopia nie zna tego przełącznika", s.lightOnBatterySaver)
         // Reszta jest taka sama jak w nowym zapisie tego samego stanu.
         val now = sampleRichState().let {
-            it.copy(settings = it.settings.copy(themeStyle = ThemeStyle.CLASSIC, swipeUpAction = GestureAction.NONE, lightOnBatterySaver = false))
+            it.copy(settings = it.settings.copy(themeStyle = ThemeStyle.CLASSIC, swipeUpAction = GestureAction.NONE, lightOnBatterySaver = false), screenLimitMin = 0)
         }
         val again = LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(now, includeNativeWidgetIds = false, includeCustomFiles = false))
         assertEquals(again, restored)

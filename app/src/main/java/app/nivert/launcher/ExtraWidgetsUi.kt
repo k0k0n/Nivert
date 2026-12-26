@@ -49,6 +49,8 @@ data class WidgetExtras(
     val photoSeconds: Int = PhotoPace.DEFAULT,
     val onPickPhotoWidgetImages: () -> Unit = {},
     val stepGoal: Int = 8000,
+    /** Własny limit czasu przed ekranem w minutach. 0 = bez limitu. */
+    val screenLimitMin: Int = 0,
     val habits: List<HabitItem> = emptyList(),
     val countdowns: List<CountdownItem> = emptyList(),
     val quickContacts: List<QuickContactEntry> = emptyList(),
@@ -60,7 +62,6 @@ data class WidgetExtras(
     val onOpenHabitsEditor: () -> Unit = {},
     val onOpenQuickContactsEditor: () -> Unit = {},
     val onOpenSearchFromWidget: () -> Unit = {},
-    val onRefreshSystemMonitor: () -> Unit = {},
     /** Dotknięty widżet rośnie w kartę. [Rect] to jego miejsce na ekranie. */
     val onOpenCard: (CardKind, Rect?) -> Unit = { _, _ -> }
 )
