@@ -258,7 +258,7 @@ float4 running(float2 p, float seed, float amount) {
     float at = 0.70 + 0.16 * sin(time * (0.5 + 0.5 * k.x) + 6.28 * k.y);
     float sway = 2.2 * dp * sin(p.y / (23.0 * dp) + 6.28 * k.x);
     float2 c = float2((lane + 0.30 + 0.40 * k.x) * wide + sway, (row + at) * tall);
-    float r = dp * (3.7 + 3.0 * k.y);
+    float r = dp * (4.8 + 3.8 * k.y);
     float2 s = float2(p.x, c.y + (y - c.y) * (y < c.y ? 0.72 : 0.95));
     float4 d = drop(s, c, r);
     float behind = c.y - y;
@@ -277,7 +277,7 @@ float flakes(float2 p, float cell, float seed, float speed, float amount) {
     float2 q = float2(p.x + sin(p.y / (70.0 * dp) + time * 0.35 + seed) * 7.0 * dp, p.y - time * speed * dp);
     float2 id = floor(q / cell);
     float3 n = chance(id + seed);
-    float r = dp * (1.1 + 1.9 * n.z);
+    float r = dp * (1.6 + 2.6 * n.z);
     float d = length(q - (id + 0.2 + 0.6 * n.xy) * cell);
     return (1.0 - smoothstep(r * 0.35, r, d)) * step(fract(n.z * 7.3), amount);
 }
@@ -295,19 +295,19 @@ half4 main(float2 p) {
         float2 bend = 34.0 * float2(soft(u / 110.0 + time * 0.03), soft(u / 96.0 + 50.0));
         float big = soft((float2(u.x - time * 9.0, u.y * 1.5) + bend) / 120.0 + 5.0);
         float small = soft((float2(u.x * 0.95 + u.y * 0.30 - time * 12.0, u.y * 1.7 - u.x * 0.25) + bend) / 58.0 + 33.0);
-        float a = storm.x * 0.54 * smoothstep(0.30, 0.78, 0.68 * big + 0.32 * small);
+        float a = storm.x * 0.74 * smoothstep(0.30, 0.78, 0.68 * big + 0.32 * small);
         ink = float4(float3(0.05, 0.08, 0.13) * a, a);
     }
 
     if (storm.y > 0.0) {
         float2 g = (local - float2((0.15 + 0.70 * storm.z) * 2.0 * card.z, -0.10 * card.w)) / (float2(190.0, 130.0) * dp);
-        float a = storm.y * (0.12 + 0.52 * exp(-1.6 * dot(g, g)));
+        float a = storm.y * (0.18 + 0.70 * exp(-1.6 * dot(g, g)));
         ink = float4(float3(0.86, 0.91, 1.0) * a, a) + ink * (1.0 - a);
     }
 
     if (sky.w > 0.0) {
         float2 g = (p - float2(card.x + card.z * 0.86, card.y - card.w * 0.92)) / (300.0 * dp);
-        float a = 0.44 * sky.w * exp(-2.5 * dot(g, g));
+        float a = 0.66 * sky.w * exp(-1.9 * dot(g, g));
         ink = float4(float3(1.0, 0.86, 0.60) * a, a) + ink * (1.0 - a);
     }
 
@@ -320,14 +320,14 @@ half4 main(float2 p) {
         float a3 = soft((float2(u.x * 0.97 - u.y * 0.24 - time * 2.5, u.y * 2.2 + u.x * 0.18) + bend) / 40.0 + 63.0);
         float low = smoothstep(-0.1, 1.1, local.y / (2.0 * card.w));
         float bank = smoothstep(0.12, 0.92, 0.50 * a1 + 0.36 * a2 + 0.14 * a3 + 0.14 * low);
-        float a = fog * (0.11 + 0.54 * bank * (0.62 + 0.38 * low));
+        float a = fog * (0.18 + 0.66 * bank * (0.62 + 0.38 * low));
         ink = float4(float3(0.80, 0.84, 0.89) * a, a) + ink * (1.0 - a);
     }
 
     if (sky.z > 0.0) {
         float in_ = -d / dp;
         float wave = soft(local / (26.0 * dp));
-        float deep = (10.0 + 26.0 * wave) * sky.z;
+        float deep = (15.0 + 36.0 * wave) * sky.z;
         if (in_ < deep * 1.25) {
             // Igiełki: szum ściśnięty w dwóch skośnych kierunkach.
             // Lekko pofalowany, bo proste igły układały się w kratkę.
@@ -336,20 +336,21 @@ half4 main(float2 p) {
             float a2 = 1.0 - abs(2.0 * soft(float2(u.x * 0.50 - u.y * 0.86, (u.y * 0.50 + u.x * 0.86) * 0.20) * 0.42 + 9.0) - 1.0);
             float needles = pow(0.6 * max(a1, a2) + 0.4 * a1 * a2, 3.0);
             float near = 1.0 - smoothstep(0.0, deep, in_);
-            float a = near * (0.28 + 0.66 * needles * smoothstep(0.0, 0.35, near)) * sky.z;
+            float a = near * (0.38 + 0.60 * needles * smoothstep(0.0, 0.35, near)) * sky.z;
             ink = float4(float3(0.95, 0.98, 1.0) * a, a) + ink * (1.0 - a);
         }
     }
 
     if (sky.y > 0.0) {
-        float a = 0.90 * max(flakes(local, 46.0 * dp, 3.0, 15.0, sky.y * 0.98), 0.75 * flakes(local, 31.0 * dp, 17.0, 9.0, sky.y * 0.82));
+        float a = max(flakes(local, 40.0 * dp, 3.0, 17.0, sky.y), 0.85 * flakes(local, 27.0 * dp, 17.0, 11.0, sky.y));
+        a = max(a, 0.6 * flakes(local + 13.0 * dp, 19.0 * dp, 41.0, 7.0, sky.y * 0.7));
         ink = float4(a) + ink * (1.0 - a);
     }
 
     if (sky.x > 0.0) {
-        float4 b = running(local, 5.0, 0.22 + 0.62 * sky.x);
-        if (b.w <= 0.0) b = beads(local, 25.0 * dp, 11.0, 0.24 + 0.48 * sky.x);
-        if (b.w <= 0.0) b = beads(local + 7.0 * dp, 12.0 * dp, 29.0, 0.16 + 0.36 * sky.x);
+        float4 b = running(local, 5.0, 0.40 + 0.60 * sky.x);
+        if (b.w <= 0.0) b = beads(local, 22.0 * dp, 11.0, 0.40 + 0.55 * sky.x);
+        if (b.w <= 0.0) b = beads(local + 7.0 * dp, 11.0 * dp, 29.0, 0.30 + 0.50 * sky.x);
         if (b.w > 0.0) {
             float far = length(b.xy);
             // W kropli świat jest odwrócony i zmniejszony: przeciwny brzeg pokazuje to, co leży obok niej.

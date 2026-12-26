@@ -1,6 +1,3 @@
 ### Updated
-- Updating lives in one card on the Updates screen, with progress and a single button
-- The popup on the home screen only invites you to update and takes you to that card
-
-### Added
-- A "Check in the background" switch on the Updates screen
+- Weather effects on glass are much stronger: bigger and denser drops and snow, clearer clouds, fog, frost and sun
+- The main button on the update card is bright and easy to spot

@@ -118,7 +118,7 @@ internal fun UpdateCard(ota: OtaUiState) {
                 }
                 words.button?.let { label ->
                     Spacer(Modifier.height(12.dp))
-                    WideButton(label, Modifier.fillMaxWidth(), strong = true) {
+                    WideButton(label, Modifier.fillMaxWidth(), strong = true, primary = ota.status != OtaStatus.DOWNLOADING) {
                         when (ota.status) {
                             OtaStatus.IDLE, OtaStatus.UP_TO_DATE -> OtaHub.startCheckForUpdate(context)
                             OtaStatus.DOWNLOADING -> OtaHub.cancelActiveOperation(context)

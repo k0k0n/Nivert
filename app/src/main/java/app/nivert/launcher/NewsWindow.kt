@@ -83,19 +83,23 @@ private fun NewsFrame(
 }
 
 @Composable
-internal fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun WideButton(label: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit) {
     val shape = CircleShape
+    // Główny przycisk ma być widać od razu: na ciemnym szkle biały, na jasnym niebieski jak w Nivertype.
+    val light = ActiveTheme.isLight
+    val fill = if (!primary) LiquidColors.ink(alpha = if (strong) 0.26f else 0.13f) else if (light) Color(0xFF007AFF) else Color.White.copy(alpha = 0.92f)
+    val ink = if (!primary) LiquidColors.ink(alpha = if (enabled) 1f else 0.45f) else if (light) Color.White else Color(0xFF111111)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(shape)
-            .background(LiquidColors.ink(alpha = if (strong) 0.26f else 0.13f))
+            .background(fill)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 13.dp)
     ) {
         Text(
             text = label,
-            color = LiquidColors.ink(alpha = if (enabled) 1f else 0.45f),
+            color = ink,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
