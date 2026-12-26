@@ -168,9 +168,6 @@ object OtaHub {
         _state.value = state
     }
 
-    fun releasePage(release: OtaReleaseInfo?): String =
-        if (release == null) "$PROJECT_PAGE/releases" else "$PROJECT_PAGE/releases/tag/${release.tagName}"
-
     /** Czy powiadomienie o wydaniu naprawdę się pokaże: zgoda, przełącznik aplikacji i jej kanał. */
     fun canNotify(context: Context): Boolean {
         if (!hasNotificationsPermission(context)) return false
@@ -179,7 +176,7 @@ object OtaHub {
             nm.getNotificationChannel(NOTIF_CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    /** Okno aktualizacji proponuje powiadomienia raz. Później zostaje wiersz w Ustawieniach. */
+    /** Lista zmian po aktualizacji proponuje powiadomienia raz. Później zostaje wiersz w Ustawieniach. */
     fun wasNotifyOffered(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_NOTIFY_OFFERED, false)
 

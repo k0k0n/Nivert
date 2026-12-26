@@ -2,7 +2,6 @@ package app.nivert.launcher
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,17 +31,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.awaitCancellation
@@ -102,8 +98,8 @@ internal fun StartStage.UpdatePopupHost() {
     var expanded by remember { mutableStateOf(false) }
     var hushed by hushedOffer
     var held by remember { mutableStateOf(false) }
-    var before by remember { mutableStateOf<OtaStatus?>(null) }
     val key = "${ota.availableRelease?.tagName}_${ota.status}"
+    val hasReason = PopupWords(ota).note.isNotEmpty()
     val homeIsFree = !isLoading && !isEditMode && !isTodayEditMode && !overlays.anyOpenExcept(StartOverlay.Update::class)
 
     LaunchedEffect(key, hushed, homeIsFree, expanded) {
@@ -120,13 +116,11 @@ internal fun StartStage.UpdatePopupHost() {
             awaitCancellation()
         }
     }
-    LaunchedEffect(showUpdate, ota.status) {
-        val wasBusy = before == OtaStatus.DOWNLOADING || before == OtaStatus.INSTALLING
-        before = ota.status.takeIf { showUpdate }
+    LaunchedEffect(showUpdate, ota.status, hasReason) {
         if (showUpdate) {
             held = true
-            // Po anulowaniu zostaje sama pigułka, ale powód, dla którego coś nie wyszło, ma być widać bez stukania.
-            expanded = ota.status == OtaStatus.ERROR || ota.status in OFFERS && (!wasBusy || ota.installNote.isNotEmpty())
+            // Powód, dla którego coś nie wyszło, ma być widać bez stukania.
+            expanded = hasReason
             if (ota.status == OtaStatus.UP_TO_DATE) {
                 delay(LATEST_STAYS_MS)
                 showUpdate = false
@@ -152,11 +146,13 @@ internal fun StartStage.UpdatePopupHost() {
         ota = ota,
         settings = settings,
         expanded = expanded,
-        onAskForNotifications = { askForNotifications() }.takeIf { !hasPostNotificationsAccess && !OtaHub.wasNotifyOffered(context) },
-        onListSeen = { if (!hasPostNotificationsAccess) OtaHub.markNotifyOffered(context) },
         onTap = {
             if (expanded) expanded = false
-            else if (ota.status in OFFERS || ota.status == OtaStatus.ERROR) { showUpdate = true; expanded = true }
+            else if (hasReason || ota.status in OFFERS) {
+                // Stuknięta propozycja już sama nie znika.
+                showUpdate = true
+                expanded = hasReason
+            }
         },
         onButton = {
             if (ota.status == OtaStatus.DOWNLOADING) OtaHub.cancelActiveOperation(context)
@@ -166,7 +162,6 @@ internal fun StartStage.UpdatePopupHost() {
                 showUpdate = true
             }
         },
-        onOpenPage = { SystemActions.openPage(context, OtaHub.releasePage(ota.availableRelease)) },
         onClose = ::close
     )
 }
@@ -177,7 +172,6 @@ private val hushedOffer = mutableStateOf("")
 private const val OFFER_AFTER_MS = 900L
 private const val OFFER_STAYS_MS = 10_000L
 private const val LATEST_STAYS_MS = 2_800L
-private val CIRCLE = 48.dp
 private val PILL = 60.dp
 
 /** Widoczny kawałek karty. Nowy przy każdej zmianie, bo ten sam obiekt zostawiałby stary obrys. */
@@ -187,7 +181,8 @@ private class SeenShape(val seen: Rect, val corner: Float) : Shape {
 }
 
 /**
- * Spada jako kółko ze znakiem, rozsuwa się w pigułkę, a po stuknięciu pokazuje listę zmian. Pobieranie wypełnia go wodą.
+ * Pigułka zjeżdża z góry od razu cała. Pobieranie wypełnia ją wodą, a gdy coś nie wyjdzie, rozwija się i mówi dlaczego.
+ * O zmianach nie opowiada, bo to robi [TellWhatChanged] już po aktualizacji.
  * Karta ma od razu pełny rozmiar, a ruch zmienia tylko to, ile z niej widać, więc nic nie układa się od nowa.
  */
 @Composable
@@ -196,20 +191,14 @@ private fun UpdatePopup(
     ota: OtaUiState,
     settings: LauncherSettings,
     expanded: Boolean,
-    onAskForNotifications: (() -> Unit)?,
-    onListSeen: () -> Unit,
     onTap: () -> Unit,
     onButton: () -> Unit,
-    onOpenPage: () -> Unit,
     onClose: () -> Unit
 ) {
     /** 0 = nad ekranem, 1 = na miejscu. */
     val drop = remember { Animatable(0f) }
-    /** 0 = kółko, 1 = pigułka. */
-    val wide = remember { Animatable(0f) }
     val tall = remember { Animatable(0f) }
     val pulled = remember { Animatable(0f) }
-    val mark = remember { Animatable(1f) }
     var present by remember { mutableStateOf(false) }
     // Znikający popup dalej mówi to, co mówił, choć stan zdążył się już zmienić.
     var last by remember { mutableStateOf(ota) }
@@ -219,39 +208,29 @@ private fun UpdatePopup(
         if (shown) {
             present = true
             pulled.snapTo(0f)
-            launch { drop.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
-            if (wide.value < 1f) {
-                delay(260)
-                launch { mark.snapTo(0f); mark.animateTo(1f, tween(MARK_MS, easing = LinearEasing)) }
-                delay(620)
-                wide.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
-            }
+            drop.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
         } else if (present) {
             drop.animateTo(0f, tween(260, easing = FastOutLinearInEasing))
-            wide.snapTo(0f)
             tall.snapTo(0f)
             present = false
         }
     }
     if (!present) return
 
-    LaunchedEffect(last.status) {
-        if (wide.value >= 1f) { mark.snapTo(0f); mark.animateTo(1f, tween(MARK_MS, easing = LinearEasing)) }
+    LaunchedEffect(expanded) {
+        val goal = if (expanded) 1f else 0f
+        // Jeszcze nad ekranem: wjeżdża już rozwinięta, zamiast robić dwa ruchy naraz.
+        if (drop.value < 0.1f) tall.snapTo(goal)
+        else tall.animateTo(goal, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
     }
-    LaunchedEffect(expanded) { tall.animateTo(if (expanded) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) }
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val words = PopupWords(last)
     var full by remember { mutableStateOf(Size.Zero) }
-    val circlePx = with(density) { CIRCLE.toPx() }
     val pillPx = with(density) { PILL.toPx() }
-    fun low() = lerp(circlePx, pillPx, wide.value)
-    fun seen(): Rect {
-        val half = lerp(circlePx, full.width, wide.value) / 2f
-        return Rect(full.width / 2f - half, 0f, full.width / 2f + half, low() + (full.height - low()).coerceAtLeast(0f) * tall.value)
-    }
-    fun corner() = minOf(seen().height / 2f, pillPx / 2f)
+    fun seen() = Rect(0f, 0f, full.width, pillPx + (full.height - pillPx).coerceAtLeast(0f) * tall.value)
+    fun corner() = pillPx / 2f
 
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 14.dp, top = 6.dp, end = 14.dp), contentAlignment = Alignment.TopCenter) {
         Box(
@@ -277,7 +256,7 @@ private fun UpdatePopup(
                         scope.launch { pulled.snapTo((pulled.value + amount).coerceAtMost(0f)) }
                     }
                 }
-                .silentClick { if (wide.value > 0.95f) onTap() }
+                .silentClick(onTap)
         ) {
             if (last.status == OtaStatus.DOWNLOADING || last.status == OtaStatus.INSTALLING) PopupWater(last)
             Column(Modifier.fillMaxWidth()) {
@@ -286,9 +265,10 @@ private fun UpdatePopup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PILL)
-                        .graphicsLayer { alpha = ((wide.value - 0.45f) / 0.55f).coerceIn(0f, 1f) }
-                        .padding(start = CIRCLE + 14.dp, end = 11.dp)
+                        .padding(start = 6.dp, end = 11.dp)
                 ) {
+                    NivertMark(Modifier.size(44.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         PopupText(words.title, 15f, FontWeight.SemiBold, LiquidColors.Ink)
                         PopupText(words.subtitle, 12.5f, FontWeight.Medium, LiquidColors.ink(alpha = 0.78f))
@@ -307,17 +287,8 @@ private fun UpdatePopup(
                     }
                 }
                 val opens = expanded || tall.value > 0f
-                if (opens) PopupDetails(last, words, onAskForNotifications, onListSeen, onOpenPage) { ((tall.value - 0.3f) / 0.7f).coerceIn(0f, 1f) }
+                if (opens) PopupReason(words.note) { ((tall.value - 0.3f) / 0.7f).coerceIn(0f, 1f) }
             }
-            NivertMark(
-                { mark.value },
-                Modifier
-                    .size(CIRCLE - 4.dp)
-                    .graphicsLayer {
-                        translationX = seen().left + 2.dp.toPx() + 4.dp.toPx() * wide.value
-                        translationY = (low() - size.height) / 2f
-                    }
-            )
         }
     }
 }
@@ -326,45 +297,20 @@ private fun UpdatePopup(
 private fun PopupText(text: String, size: Float, weight: FontWeight, color: Color) =
     Text(text = text, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-/** Lista zmian albo powód, dla którego coś nie wyszło. */
+/** Dlaczego coś nie wyszło. */
 @Composable
-private fun PopupDetails(
-    ota: OtaUiState,
-    words: PopupWords,
-    onAskForNotifications: (() -> Unit)?,
-    onListSeen: () -> Unit,
-    onOpenPage: () -> Unit,
-    shown: () -> Float
-) {
-    // Propozycja zostaje do zamknięcia listy, choć od razu liczy się jako pokazana.
-    val ask = remember { onAskForNotifications }
-    Column(
-        Modifier
+private fun PopupReason(note: String, shown: () -> Float) {
+    if (note.isEmpty()) return
+    Text(
+        text = note,
+        color = LiquidColors.ink(alpha = 0.9f),
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = shown() }
-            .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
-    ) {
-        if (words.note.isNotEmpty()) {
-            Text(
-                text = words.note,
-                color = LiquidColors.ink(alpha = 0.9f),
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-            )
-        } else if (ota.status in OFFERS) {
-            LaunchedEffect(Unit) { onListSeen() }
-            val most = (LocalConfiguration.current.screenHeightDp * 0.42f).dp
-            ota.availableRelease?.let { ChangeList(it.changelog, Modifier.heightIn(max = most)) }
-            Spacer(Modifier.height(12.dp))
-            if (ask != null) {
-                WideButton(str(R.string.turn_on_update_notifications), Modifier.fillMaxWidth(), onClick = ask)
-                Spacer(Modifier.height(8.dp))
-            }
-            WideButton("GitHub", Modifier.fillMaxWidth(), onClick = onOpenPage)
-        }
-    }
+            .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 18.dp)
+    )
 }
 
 /** Woda pod napisami podnosi się razem z pobieraniem, a przy instalacji pigułka jest pełna. */
@@ -380,25 +326,19 @@ private fun PopupWater(ota: OtaUiState) {
 
 /** Tak spokojnie jak w minutniku. */
 private const val POPUP_FLOW = 0.42f
-private const val MARK_MS = 1_000
 
-/** Znak Nivert: dwa lodowe słupki wyrastają z dołu, a wstęga przepływa między nimi. */
+/** Znak Nivert: dwa lodowe słupki i wstęga między nimi. */
 @Composable
-private fun NivertMark(at: () -> Float, modifier: Modifier) {
+private fun NivertMark(modifier: Modifier) {
     Canvas(modifier) {
         val k = size.width / 108f
         fun p(x: Float, y: Float) = Offset(x * k, y * k)
-        fun part(from: Float, long: Float) = FastOut.transform(((at() - from) / long).coerceIn(0f, 1f))
         drawCircle(Color(0xFF10142B))
         val ice = Brush.linearGradient(0f to Color(0xFFC9F6FF), 0.45f to Color(0xFF8BE9FF), 1f to Color(0xFF1D7BFF), start = p(34f, 30f), end = p(56f, 78f))
         val ribbon = Brush.linearGradient(listOf(Color(0xF2F0B8FF), Color(0xD97A4DFF)), start = p(76f, 30f), end = p(50f, 78f))
-        fun bar(brush: Brush, x: Float, y: Float, x2: Float, y2: Float, grown: Float) {
-            if (grown > 0f) drawLine(brush, p(x, y), p(lerp(x, x2, grown), lerp(y, y2, grown)), 13f * k, StrokeCap.Round)
-        }
-        bar(ice, 39.5f, 70f, 39.5f, 38f, part(0f, 0.42f))
-        bar(ice, 68.5f, 70f, 68.5f, 38f, part(0.14f, 0.42f))
-        bar(ribbon, 39.5f, 38f, 68.5f, 70f, part(0.44f, 0.56f))
+        fun bar(brush: Brush, from: Offset, to: Offset) = drawLine(brush, from, to, 13f * k, StrokeCap.Round)
+        bar(ice, p(39.5f, 70f), p(39.5f, 38f))
+        bar(ice, p(68.5f, 70f), p(68.5f, 38f))
+        bar(ribbon, p(39.5f, 38f), p(68.5f, 70f))
     }
 }
-
-private val FastOut = LinearOutSlowInEasing

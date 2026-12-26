@@ -423,11 +423,18 @@ internal fun StartStage.WhatsNewWindow() {
     ) {
         val shown = open ?: last
         if (shown != null) {
+            // Zostaje do zamknięcia okna, choć od razu liczy się jako zaproponowane.
+            val offers = remember { shown.isFresh && !hasPostNotificationsAccess && !OtaHub.wasNotifyOffered(context) }
+            LaunchedEffect(Unit) { if (offers) OtaHub.markNotifyOffered(context) }
             SwipeDownToDismissContainer(
                 isVisible = whatsNewChangelog != null,
                 onDismiss = { whatsNewChangelog = null }
             ) {
-                WhatsNewOverlay(shown.changelog, settings, isFresh = shown.isFresh, onDismiss = { whatsNewChangelog = null })
+                WhatsNewOverlay(
+                    shown.changelog, settings, isFresh = shown.isFresh,
+                    onAskForNotifications = { askForNotifications() }.takeIf { offers && !hasPostNotificationsAccess },
+                    onDismiss = { whatsNewChangelog = null }
+                )
             }
         }
     }

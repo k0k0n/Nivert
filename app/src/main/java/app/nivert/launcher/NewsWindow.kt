@@ -29,12 +29,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Lista „Co nowego” zainstalowanej wersji. [isFresh] = sama się otworzyła zaraz po aktualizacji. */
+/**
+ * Lista „Co nowego” zainstalowanej wersji. [isFresh] = sama się otworzyła zaraz po aktualizacji.
+ * [onAskForNotifications] = nikt jeszcze nie zaproponował powiadomień o kolejnych wersjach.
+ */
 @Composable
-fun WhatsNewOverlay(changelog: ReleaseChangelog, settings: LauncherSettings, isFresh: Boolean = false, onDismiss: () -> Unit) {
+fun WhatsNewOverlay(
+    changelog: ReleaseChangelog,
+    settings: LauncherSettings,
+    isFresh: Boolean = false,
+    onAskForNotifications: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     NewsFrame(str(if (isFresh) R.string.nivert_has_been_updated else R.string.whats_new_in_nivert), str(R.string.version_2, changelog.versionLabel.removePrefix("v")), settings, onDismiss) {
         ChangeList(changelog, Modifier.weight(1f, fill = false))
         Spacer(Modifier.height(16.dp))
+        if (onAskForNotifications != null) {
+            WideButton(str(R.string.turn_on_update_notifications), Modifier.fillMaxWidth(), onClick = onAskForNotifications)
+            Spacer(Modifier.height(8.dp))
+        }
         WideButton(str(R.string.done), Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }

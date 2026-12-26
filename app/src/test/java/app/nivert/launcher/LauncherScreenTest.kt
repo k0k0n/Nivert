@@ -135,12 +135,14 @@ class LauncherScreenTest {
             pass(3_000)
             assertShown("Nivert 9.0", "Nowa wersja • 11,4 MB", "Aktualizuj")
             assertHidden("Nowy popup aktualizacji")
+            // O zmianach mówi dopiero okno po aktualizacji.
             tap("Nivert 9.0")
-            assertShown("Nowy popup aktualizacji", "Szybsza wyszukiwarka", "GitHub")
+            assertHidden("Nowy popup aktualizacji")
+            pass(12_000)
+            assertShown("Aktualizuj") // Stuknięta propozycja już sama nie znika.
             OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.DOWNLOADING, downloadProgress = 0.45f))
             pass(1_500)
             assertShown("Pobieram 45%", "5,1 MB z 11,4 MB", "Anuluj")
-            assertHidden("Nowy popup aktualizacji")
             OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.INSTALLING))
             pass(1_000)
             assertShown("Instalowanie…", "Nivert zniknie na chwilę i sam wróci")
@@ -214,7 +216,7 @@ class LauncherScreenTest {
             OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L)))
             pass(500)
             tap("Zobacz aktualizację")
-            assertShown("Aktualizuj", "GitHub")
+            assertShown("Aktualizuj")
             back()
             pass(1_500)
             assertHidden("Aktualizuj")
@@ -229,14 +231,14 @@ class LauncherScreenTest {
         assertHidden("Tryby pulpitu")
     }
 
-    /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc popup aktualizacji raz o nią prosi. */
-    @Test fun updatePopupOffersNotificationsOnce() {
+    /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc lista zmian po aktualizacji raz o nią prosi. */
+    @Test fun newsAfterAnUpdateOfferNotificationsOnce() {
         val offer = "Włącz powiadomienia o aktualizacjach"
-        fun openUpdate() {
-            OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L)))
-            pass(500)
-            tap("Zobacz aktualizację")
-            assertShown("Aktualizuj")
+        fun updated() {
+            context.getSharedPreferences("nivert_podpowiedzi", 0).edit().putInt("opisana_wersja", BuildConfig.VERSION_CODE - 1).commit()
+            FreshNews.load(context, isNew = false)
+            pass(2_000)
+            assertShown("Nivert jest zaktualizowany")
         }
         fun deny() {
             val asked = shadowOf(launcher.get()).lastRequestedPermission
@@ -246,13 +248,9 @@ class LauncherScreenTest {
         }
         fun openedSettings(): Boolean = generateSequence { shadowOf(context).nextStartedActivity }
             .any { it.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS }
-        repeat(2) { swipe(RIGHT, LEFT) }
-        tap("Ustawienia Nivert")
-        tap("Aktualizacje i co nowego")
         try {
-            openUpdate()
-            // W Ustawieniach pod spodem jest taki sam wiersz, więc liczymy oba.
-            assertEquals("propozycja w popupie", 2, count(hasText(offer)))
+            updated()
+            assertShown(offer)
             openedSettings()
             tap(offer)
             SystemClock.sleep(2_000)
@@ -261,16 +259,17 @@ class LauncherScreenTest {
             tap(offer)
             deny()
             assertTrue("bez pytania otwierają się ustawienia Androida", openedSettings())
-            back()
-            openUpdate()
-            assertEquals("druga propozycja", 1, count(hasText(offer)))
-            back()
             shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             launcher.pause().resume()
             pass(3_000)
             assertHidden(offer)
+            assertShown("Gotowe")
+            tap("Gotowe")
+            shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            launcher.pause().resume()
+            updated()
+            assertHidden(offer)
         } finally {
-            OtaHub.show(OtaUiState())
             shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

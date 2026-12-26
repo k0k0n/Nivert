@@ -1,7 +1,3 @@
 ### Zaktualizowano
-- Aktualizacje pobierają się tylko z serwerów GitHuba, także po przekierowaniu
-- Nivert łączy się z siecią tylko szyfrowanym połączeniem i ufa tylko certyfikatom systemu
-
-### Naprawiono
-- Aktualizacja przy zgaszonym ekranie nie urywa się już, gdy telefon zasypia
-- Gdy Android usunie pobraną aktualizację z braku miejsca, Nivert pobierze ją ponownie sam tylko na Wi-Fi
+- Okienko aktualizacji zjeżdża z góry jednym spokojnym ruchem, od razu całe
+- Lista zmian pokazuje się raz, po aktualizacji. Wcześniej widać tylko numer wersji i przycisk
