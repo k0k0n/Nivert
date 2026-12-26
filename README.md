@@ -6,10 +6,10 @@ An Android launcher with widgets and three themes: **Fluid glass**, **Palette** 
 This is a test version. The interface is in English or Polish, following your phone's language.
 
 <p align="center">
-  <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Home screen in the Fluid glass theme: weather, phone status, quick controls and icons">
-  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Today view: home screen mode, weather and checklist">
-  <img src="docs/zrzuty/motyw.jpg" width="24%" alt="Theme choice: Fluid glass, Palette, Classic">
-  <img src="docs/zrzuty/ustawienia.jpg" width="24%" alt="Nivert settings">
+  <img src="docs/zrzuty/home.jpg" width="24%" alt="Home screen in the Fluid glass theme: weather, phone status, quick controls and icons">
+  <img src="docs/zrzuty/today.jpg" width="24%" alt="Today view: home screen mode, weather, photos, checklist and screen time">
+  <img src="docs/zrzuty/theme.jpg" width="24%" alt="Theme choice: Fluid glass, Palette, Classic">
+  <img src="docs/zrzuty/settings.jpg" width="24%" alt="Nivert settings">
 </p>
 
 ## What it does

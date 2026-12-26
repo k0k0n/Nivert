@@ -7,7 +7,7 @@ Wersja testowa. Interfejs jest po polsku i po angielsku.
 
 <p align="center">
   <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Pulpit w motywie Płynne szkło: pogoda, stan telefonu, przełączniki i ikony">
-  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Widok Dzisiaj: tryb pulpitu, pogoda i checklista">
+  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Widok Dzisiaj: tryb pulpitu, pogoda, zdjęcia, checklista i czas przed ekranem">
   <img src="docs/zrzuty/motyw.jpg" width="24%" alt="Wybór motywu: Płynne szkło, Paleta, Klasyczny">
   <img src="docs/zrzuty/ustawienia.jpg" width="24%" alt="Ustawienia Nivert">
 </p>
