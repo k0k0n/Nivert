@@ -46,7 +46,7 @@ class LanguageTest {
 
     @Test
     fun englishHasNoPolishLetters() {
-        val left = File("src/main/res/values/strings.xml").readLines().filter { line -> line.any { it in "ąćęłńśźżĄĆĘŁŃŚŹŻ" } }
+        val left = File("src/main/res/values/strings.xml").readLines().filter { line -> line.any { it in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" } }
         assertEquals(emptyList<String>(), left)
     }
 

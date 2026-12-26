@@ -1,12 +1,7 @@
-### Dodano
-- Monitor systemu: RAM odświeża się co 2 sekundy, gdy na niego patrzysz. Po dotknięciu widżetu otwiera się karta z wykresem ostatniej minuty, przyciskiem „Zwolnij miejsce” i ostatnio używanymi aplikacjami
-- Czas przed ekranem: karta z listą aplikacji, porównaniem z wczoraj o tej porze i własnym dziennym limitem
-- Bateria: ile zostało do pełnego naładowania i ostrzeżenie o niskim poziomie
-
 ### Zaktualizowano
-- Pogoda na widżetach jest wyraźniejsza: więcej kropli i płatków, mocniejszy szron, mgła, słońce, chmury i błyski burzy
-- Po usunięciu ikony, folderu albo widżetu z pulpitu nie pojawia się już „Cofnij”. Kosz znika od razu
+- Nivert sprawdza nowe wersje co ok. 6 godzin zamiast co 15 minut i pobiera przy tym mniej danych. W ustawieniach dalej możesz sprawdzić od razu
+- Kopia zapasowa Androida nie przenosi już folderu kopii Nivert na nowy telefon, bo i tak nie miał tam dostępu. Po przesiadce wybierz go jeszcze raz
 
 ### Naprawiono
-- Słuchawki pojawiają się w widżecie baterii zaraz po podłączeniu
-- Lokalizacja odświeża się po powrocie na pulpit. Pokazuje okolicę zamiast ulicy, bo Nivert zna tylko przybliżone miejsce
+- Wiatr jest w milach na godzinę także w Wielkiej Brytanii, a stopnie zostają w °C
+- Dostęp do powiadomień ma w ustawieniach telefonu nazwę w Twoim języku

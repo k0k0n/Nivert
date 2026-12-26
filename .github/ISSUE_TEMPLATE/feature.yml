@@ -1,0 +1,10 @@
+name: Idea / Pomysł
+description: What is missing or could be better / Czego brakuje albo co można zrobić lepiej
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you change and why? / Co chcesz zmienić i po co?
+    validations:
+      required: true

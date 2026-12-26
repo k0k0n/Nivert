@@ -62,12 +62,18 @@ internal object Degrees {
     var fahrenheit by mutableStateOf(false)
         private set
 
-    fun use(context: Context, unit: TemperatureUnit) {
+    /** Wiatr idzie za krajem, a nie za stopniami: Brytyjczycy mają °C i mile. */
+    private var miles by mutableStateOf(false)
+
+    fun use(context: Context, unit: TemperatureUnit) = use(Region.locale(context), unit)
+
+    fun use(locale: Locale, unit: TemperatureUnit) {
         fahrenheit = when (unit) {
             TemperatureUnit.CELSIUS -> false
             TemperatureUnit.FAHRENHEIT -> true
-            TemperatureUnit.AUTO -> phoneUsesFahrenheit(Region.locale(context))
+            TemperatureUnit.AUTO -> phoneUsesFahrenheit(locale)
         }
+        miles = Region.usesMiles(locale)
     }
 
     /** Android 14 ma osobny wybór jednostki. Na starszych decyduje kraj. */
@@ -84,6 +90,5 @@ internal object Degrees {
         return "${"%.1f".format(Locale.US, shown)}°${if (fahrenheit) "F" else "C"}"
     }
 
-    /** Kto widzi Fahrenheity, ten liczy też wiatr w milach. */
-    fun wind(kmh: Int): String = if (fahrenheit) "${(kmh * 0.621371).roundToInt()} mph" else "$kmh km/h"
+    fun wind(kmh: Int): String = if (miles) "${(kmh * 0.621371).roundToInt()} mph" else "$kmh km/h"
 }

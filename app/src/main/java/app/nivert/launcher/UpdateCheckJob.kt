@@ -10,6 +10,10 @@ import android.content.Context
 /** Sprawdza wydania także wtedy, gdy na ekranie jest inna aplikacja. O nowej wersji mówi powiadomienie. */
 class UpdateCheckJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
+        if (params.jobId == READY_JOB_ID) {
+            OtaHub.installIfScreenIsOff(this) { jobFinished(params, false) }
+            return true
+        }
         // System uruchamia zadanie co do minuty różnie, więc nie wymagamy pełnego odstępu od ostatniego razu.
         OtaHub.checkSilentlyIfDue(this, minAgeMs = OtaHub.CHECK_INTERVAL_MS / 2) { jobFinished(params, false) }
         return true
@@ -20,6 +24,18 @@ class UpdateCheckJob : JobService() {
 
     companion object {
         private const val JOB_ID = 2302
+        private const val READY_JOB_ID = 2303
+        private const val LOOK_AGAIN_MS = 15L * 60L * 1000L
+
+        /** Pobrana wersja czeka na zgaszony ekran, więc zagląda do niej częściej niż do GitHuba. */
+        fun lookAgainSoon(context: Context) {
+            context.getSystemService(JobScheduler::class.java)?.schedule(
+                JobInfo.Builder(READY_JOB_ID, ComponentName(context, UpdateCheckJob::class.java))
+                    .setMinimumLatency(LOOK_AGAIN_MS)
+                    .setRequiresBatteryNotLow(true)
+                    .build()
+            )
+        }
 
         /** Launcher startuje razem z telefonem, więc zadanie nie musi samo przetrwać wyłączenia. */
         fun schedule(context: Context) {

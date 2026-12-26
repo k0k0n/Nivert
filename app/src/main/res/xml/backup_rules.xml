@@ -3,4 +3,6 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="nivert_ota_prefs.xml" />
     <exclude domain="sharedpref" path="nivert_crash_log_prefs.xml" />
+    <!-- Zgoda na folder kopii działa tylko na telefonie, na którym ją wydano. -->
+    <exclude domain="sharedpref" path="nivert_auto_backup_prefs.xml" />
 </full-backup-content>

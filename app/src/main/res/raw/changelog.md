@@ -1,12 +1,7 @@
-### Added
-- System monitor: RAM refreshes every 2 seconds while you look at it. Tap the widget for a card with the last minute as a chart, a “Free up space” button and recently used apps
-- Screen time: a card with a list of apps, a comparison with yesterday by this time and your own daily limit
-- Battery: time left until fully charged and a low battery warning
-
 ### Updated
-- Weather on widgets stands out more: more drops and flakes, stronger frost, fog, sun, clouds and storm flashes
-- “Undo” no longer appears after you remove an icon, folder or widget from the home screen. The trash goes away right away
+- Nivert checks for new versions about every 6 hours instead of every 15 minutes, and uses less data to do it. You can still check right away in the settings
+- Android backup no longer carries the Nivert backup folder over to a new phone, as it had no access to it there. Choose the folder again after you switch
 
 ### Fixed
-- Headphones show up in the battery widget as soon as they connect
-- Location refreshes when you return to the home screen. It shows the area instead of a street, because Nivert only knows your approximate location
+- Wind is in miles per hour in the United Kingdom too, while degrees stay in °C
+- Notification access has a name in your language in the phone settings

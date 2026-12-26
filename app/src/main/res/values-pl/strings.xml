@@ -513,7 +513,7 @@
     <string name="swipe_down">Przesunięcie w dół</string>
     <string name="hold_an_app_icon_and_choose">Przytrzymaj ikonę aplikacji i wybierz: „Ukryj” — znika z pulpitu i Biblioteki, ale jest w karcie „Ukryte” na dole Biblioteki i w wyszukiwarce; „Zablokuj” — trafia do folderu „Zablokowane” otwieranego odciskiem palca i znika z wyszukiwarki; „Wymagaj biometrii” — zostaje na miejscu, ale pyta o odcisk przy otwarciu.</string>
     <string name="require_biometrics">Wymagają biometrii</string>
-    <string name="packs_your_layout_dock_folders_profiles">Pakuje układ, foldery w Docku, profile, ustawienia, własne ikony i zdjęcia z Ramki do jednego pliku z opcjonalnym szyfrowaniem AES-256. Import obsługuje też starsze pliki .liquidbackup i .json.</string>
+    <string name="packs_your_layout_dock_folders_profiles">Pakuje układ, foldery w Docku, profile, ustawienia, własne ikony i zdjęcia z Ramki do jednego pliku z opcjonalnym szyfrowaniem AES-256. Import obsługuje też starsze pliki kopii i .json.</string>
     <string name="export_backup">Eksportuj kopię</string>
     <string name="import_backup">Importuj kopię</string>
     <string name="save_from_before_the_update">Zapis sprzed aktualizacji</string>
@@ -840,6 +840,7 @@
     <string name="recently_used_apps">Ostatnio używane aplikacje</string>
     <string name="android_frees_memory_itself">Android sam zwalnia pamięć. Gdy aplikacja się zacina, dotknij jej i wybierz „Wymuś zatrzymanie”.</string>
     <string name="ram_chart">RAM z ostatniej minuty, teraz %1$d%%</string>
+    <string name="notification_listener_label">Nivert Powiadomienia</string>
     <string name="since_midnight">od północy</string>
     <string name="screen_time_2">CZAS PRZED EKRANEM</string>
     <string name="exact_time">Dokładny czas →</string>

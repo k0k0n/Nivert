@@ -1,70 +1,70 @@
 # Nivert
 
-Launcher na Androida z widżetami i trzema motywami: **Płynne szkło**, **Paleta** i **Klasyczny**.
-Wersja testowa. Interfejs jest po polsku i po angielsku.
+[Polska wersja: README.pl.md](README.pl.md)
 
-*Nivert is an Android home screen with widgets and three themes. The interface is in English or Polish, following your phone's language.*
+An Android launcher with widgets and three themes: **Fluid glass**, **Palette** and **Classic**.
+This is a test version. The interface is in English or Polish, following your phone's language.
 
 <p align="center">
-  <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Pulpit w motywie Płynne szkło: pogoda, stan telefonu, przełączniki i ikony">
-  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Widok Dzisiaj: tryb pulpitu, sugestie, pogoda i checklista">
-  <img src="docs/zrzuty/motyw.jpg" width="24%" alt="Wybór motywu: Płynne szkło, Paleta, Klasyczny">
-  <img src="docs/zrzuty/ustawienia.jpg" width="24%" alt="Ustawienia Nivert">
+  <img src="docs/zrzuty/pulpit.jpg" width="24%" alt="Home screen in the Fluid glass theme: weather, phone status, quick controls and icons">
+  <img src="docs/zrzuty/dzisiaj.jpg" width="24%" alt="Today view: home screen mode, weather and checklist">
+  <img src="docs/zrzuty/motyw.jpg" width="24%" alt="Theme choice: Fluid glass, Palette, Classic">
+  <img src="docs/zrzuty/ustawienia.jpg" width="24%" alt="Nivert settings">
 </p>
 
-## Co potrafi
-- Kreator widżetów: własna karta z klocków, np. godziny, pogody, kroków i baterii
-- Widżety: pogoda, kalendarz, checklista, nawyki, kroki, bateria, zdjęcia, muzyka, stosy widżetów i widżety innych aplikacji
-- Biblioteka aplikacji z kategoriami, foldery, dock, profile skupienia
-- Wyszukiwarka aplikacji i kontaktów z kalkulatorem oraz przelicznikiem walut i jednostek
-- Style ikon: Kolor, Ciemny, Barwiony i Szkło, a do tego paczki ikon
-- Kopia zapasowa do pliku, opcjonalnie szyfrowana hasłem
+## What it does
+- Widget creator: your own card made of blocks, such as the time, weather, steps and battery
+- Widgets: weather, calendar, checklist, habits, steps, battery, photos, music, widget stacks and widgets from other apps
+- App library with categories, folders, dock and focus profiles
+- Search for apps and contacts, with a calculator and a currency and unit converter
+- Icon styles: Colour, Dark, Tinted and Glass, plus icon packs
+- Backup to a file, with optional password encryption
 
-## Instalacja
-Android 10 lub nowszy. Pełny efekt szkła wymaga Androida 13.
+## Installation
+Android 10 or newer. The full glass effect needs Android 13.
 
-1. Pobierz `Nivert.apk` z [ostatniego wydania](https://github.com/k0k0n/nivert/releases/latest).
-2. Otwórz plik i pozwól przeglądarce albo menedżerowi plików instalować aplikacje.
-3. Naciśnij przycisk ekranu głównego i wybierz **Nivert**.
+1. Download `Nivert.apk` from the [latest release](https://github.com/k0k0n/nivert/releases/latest).
+2. Open the file and allow your browser or file manager to install apps.
+3. Press the home button and choose **Nivert**.
 
-Kolejne wersje Nivert znajduje sam, w **Ustawienia Nivert → Aktualizacje i co nowego**.
+Nivert finds later versions on its own, in **Nivert settings → Updates and what's new**.
 
-### Android blokuje dostęp do powiadomień
-Aplikacje spoza sklepu mają na nowszych Androidach tę zgodę na początku zablokowaną.
+### Android blocks notification access
+On Android 13 and newer, this access can be blocked at first for apps installed from outside a store (*Restricted settings*).
 
-1. Spróbuj włączyć dostęp do powiadomień dla Nivert. System pokaże, że ustawienie jest ograniczone.
-2. Otwórz **Ustawienia telefonu → Aplikacje → Nivert**.
-3. Dotknij menu z trzema kropkami i wybierz **Zezwól na ustawienia z ograniczeniami**.
-4. Włącz dostęp jeszcze raz.
+1. Try to turn on notification access for Nivert. The system will say that the setting is restricted.
+2. Open **your phone's Settings → Apps → Nivert**.
+3. Tap the three-dot menu and choose **Allow restricted settings**.
+4. Turn the access on again.
 
-Na telefonach Samsung instalację może zatrzymać **Automatyczna blokada** (Ustawienia → Bezpieczeństwo i prywatność).
+On Samsung phones, **Auto Blocker** may stop the installation (Settings → Security and privacy → Auto Blocker). Turn it off to install Nivert.
 
-## Prywatność
-Bez konta, reklam i śledzenia. Wszystkie zgody są opcjonalne. Szczegóły: [PRIVACY.md](PRIVACY.md).
+## Privacy
+No account, no ads, no tracking. Every permission is optional. Details: [PRIVACY.md](PRIVACY.md).
 
-## Zgłaszanie błędów
-Załóż [zgłoszenie](https://github.com/k0k0n/nivert/issues/new/choose) i podaj model telefonu, wersję Androida i wersję Nivert.
-Zgłoszenia są publiczne, więc zasłoń na zrzutach prywatne rzeczy.
+## Reporting bugs
+Open an [issue](https://github.com/k0k0n/nivert/issues/new/choose) in English or Polish, with your phone model, Android version and Nivert version.
+Issues are public, so cover anything private in your screenshots.
 
-## Dla programistów
-Kotlin 2.0 i Jetpack Compose, jedna aktywność, `minSdk 29`, `targetSdk 35`, Java 17.
+## For developers
+Kotlin 2.0 and Jetpack Compose, one activity, `minSdk 29`, `targetSdk 35`, Java 17. Code comments are in Polish.
 
 ```bash
-./gradlew testReleaseUnitTest   # testy, w tym cały launcher bez emulatora
+./gradlew testReleaseUnitTest   # tests, including the whole launcher without an emulator
 ./gradlew lintRelease           # Android Lint
-./gradlew assembleDebug         # APK do testów
+./gradlew assembleDebug         # APK for testing
 ```
 
-- `app/src/main/java/app/nivert/launcher/`: cały kod
-  - `StartScreen.kt`: kolejność warstw ekranu głównego. Stan jest w `StartStage.kt`, a jego opis mówi, co leży w plikach `Start*.kt`
-  - `LauncherViewModel.kt`: układ pulpitu, lista aplikacji i zapis
-  - `LauncherStateCodec.kt`: format zapisu i kopii zapasowych
-- `app/src/main/res/raw/changelog.md`: lista zmian bieżącej wersji, także opis wydania
+- `app/src/main/java/app/nivert/launcher/`: all of the code
+  - `StartScreen.kt`: the order of home screen layers. The state is in `StartStage.kt`, whose description says what is in the `Start*.kt` files
+  - `LauncherViewModel.kt`: home screen layout, app list and saving
+  - `LauncherStateCodec.kt`: format of the saved state and backups
+- `app/src/main/res/raw/changelog.md`: changes in the current version, also used as the release notes
 
-Każdy push na `main` uruchamia testy i lint, a potem buduje podpisany APK i publikuje wydanie `v<versionName>-b<versionCode>`.
-Wydanie powstaje tylko wtedy, gdy w `app/build.gradle.kts` jest nowy `versionCode` i `versionName`.
+Every push to `main` runs the tests and lint, then builds a signed APK and publishes the release `v<versionName>-b<versionCode>`.
+A release is created only when `app/build.gradle.kts` has a new `versionCode` and `versionName`.
 
-## Licencja
-[GPL-3.0](LICENSE). Możesz używać, zmieniać i udostępniać Nivert, ale zmienione wersje też muszą mieć otwarty kod na tej licencji.
+## License
+[GPL-3.0](LICENSE). You may use, change and share Nivert, but changed versions you share must also be open source under this license.
 
-Dane pogodowe: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Kursy walut: [NBP](https://api.nbp.pl/).
+Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com), and [NBP](https://api.nbp.pl/) in Poland.

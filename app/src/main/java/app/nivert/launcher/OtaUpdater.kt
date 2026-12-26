@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.net.ConnectivityManager
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -103,8 +105,12 @@ object OtaHub {
     /** Publiczne repo z wydaniami. Odczyt bez konta, więc GitHub liczy zapytania na adres sieci (60 na godzinę). */
     private const val REPO = "k0k0n/nivert"
     const val PROJECT_PAGE = "https://github.com/$REPO"
-    /** Częściej się nie da: to najkrótszy odstęp zadań w tle, a GitHub liczy zapytania. */
-    const val CHECK_INTERVAL_MS = 15L * 60L * 1000L
+    /** W jednej sieci może być wiele telefonów, a GitHub liczy im zapytania wspólnie. */
+    const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+    /** Nieudane sprawdzenie, np. bez sieci, nie może czekać na następne tak długo jak udane. */
+    private const val RETRY_MS = 30L * 60L * 1000L
+    private const val KEY_RELEASE_ETAG = "ota_release_etag"
+    private const val KEY_RELEASE_JSON = "ota_release_json"
     private const val NOTIF_CHANNEL_ID = "nivert_ota_updates_v2"
     private const val NOTIF_ID = 2301
     const val EXTRA_RUN_UPDATE = "extra_run_update"
@@ -126,6 +132,9 @@ object OtaHub {
 
     @VisibleForTesting
     internal var installThread: CoroutineDispatcher = Dispatchers.IO
+
+    @VisibleForTesting
+    internal var latestReleaseUrl = "https://api.github.com/repos/$REPO/releases/latest"
 
     private val _state = MutableStateFlow(OtaUiState())
     val state: StateFlow<OtaUiState> = _state.asStateFlow()
@@ -168,6 +177,8 @@ object OtaHub {
         return cm.activeNetwork != null && !cm.isActiveNetworkMetered
     }
 
+    private fun willDownloadAlone(context: Context): Boolean = isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)
+
     fun isAutoDownloadEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_AUTO_DOWNLOAD, true)
@@ -197,12 +208,22 @@ object OtaHub {
         if (alone && inUse) {
             // Zainstaluje się sama, gdy ekran zgaśnie, więc nie ma o co zaczepiać powiadomieniem.
             Log.i(LOG_TAG, "${release.tagName} czeka na zgaszony ekran")
+            UpdateCheckJob.lookAgainSoon(context)
         } else if (alone) {
             prefs.edit().putString(KEY_ATTEMPTED_TAG, release.tagName).apply()
             installDownloadedApk(context, alone = true)
         } else {
             postSystemUpdateNotification(context, release, readyToInstall = true)
         }
+    }
+
+    /** Pobrana wersja sprawdza, czy ekran już zgasł. Nie pyta przy tym GitHuba. */
+    internal fun installIfScreenIsOff(context: Context, onDone: () -> Unit) {
+        val now = _state.value
+        val release = now.availableRelease
+        if (now.status != OtaStatus.READY_TO_INSTALL || release == null) return checkSilentlyIfDue(context, onDone = onDone)
+        onReady(context, release)
+        onDone()
     }
 
     private fun getCachedApkForTag(context: Context, release: OtaReleaseInfo): File? {
@@ -388,8 +409,15 @@ object OtaHub {
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
         // Zegar cofnięty ręcznie nie może wstrzymać sprawdzania.
-        if (System.currentTimeMillis() - lastCheck in 0 until minAgeMs) return onDone()
-        startCheckForUpdate(appCtx, silent = true)
+        val due = System.currentTimeMillis() - lastCheck !in 0 until minAgeMs
+        if (due) startCheckForUpdate(appCtx, silent = true)
+        // Po restarcie launchera albo powrocie na Wi-Fi bierzemy się za znaną już wersję, bez pytania GitHuba.
+        else if (_state.value.status == OtaStatus.IDLE || _state.value.status == OtaStatus.UPDATE_AVAILABLE && willDownloadAlone(appCtx)) {
+            activeJob = otaScope.launch {
+                val known = withContext(Dispatchers.IO) { knownRelease(prefs) } ?: return@launch
+                onRelease(appCtx, known, silent = true)
+            }
+        } else return onDone()
         activeJob?.invokeOnCompletion { onDone() } ?: onDone()
     }
 
@@ -426,7 +454,7 @@ object OtaHub {
         val result = try {
             withTimeout(20_000L) {
                 withContext(Dispatchers.IO) {
-                    fetchLatestRelease()
+                    fetchLatestRelease(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
                 }
             }
         } catch (_: TimeoutCancellationException) {
@@ -443,52 +471,11 @@ object OtaHub {
 
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+            .putLong(KEY_LAST_CHECK, System.currentTimeMillis() - if (result.isSuccess) 0L else CHECK_INTERVAL_MS - RETRY_MS)
             .apply()
 
         result.fold(
-            onSuccess = { release ->
-                val isNewer = release.versionCode > curCode ||
-                    (release.versionCode == 0L && OtaReleaseParsing.compareSemver(release.versionName, curName) > 0)
-
-                if (isNewer) {
-                    val cachedApk = getCachedApkForTag(context, release)
-                    if (cachedApk != null) {
-                        _state.value = OtaUiState(
-                            status = OtaStatus.READY_TO_INSTALL,
-                            currentVersionName = curName,
-                            currentVersionCode = curCode,
-                            availableRelease = release,
-                            downloadProgress = 1f,
-                            downloadedApkPath = cachedApk.absolutePath,
-                            message = str(R.string.ready_to_install_v_build, release.versionName, release.versionCode)
-                        )
-                        if (installWhenDownloaded) installDownloadedApk(context) else onReady(context, release)
-                    } else {
-                        _state.value = OtaUiState(
-                            status = OtaStatus.UPDATE_AVAILABLE,
-                            currentVersionName = curName,
-                            currentVersionCode = curCode,
-                            availableRelease = release,
-                            message = str(R.string.new_version_available_v_build, release.versionName, release.versionCode)
-                        )
-                        if (installWhenDownloaded || isAutoDownloadEnabled(context) && isOnUnmeteredNetwork(context)) {
-                            downloadInternal(context)
-                        } else {
-                            postSystemUpdateNotification(context, release, readyToInstall = false)
-                        }
-                    }
-                } else if (!silent) {
-                    installWhenDownloaded = false
-                    _state.value = OtaUiState(
-                        status = OtaStatus.UP_TO_DATE,
-                        currentVersionName = curName,
-                        currentVersionCode = curCode,
-                        availableRelease = release,
-                        message = str(R.string.you_have_the_latest_version_v, curName, curCode)
-                    )
-                }
-            },
+            onSuccess = { release -> onRelease(context, release, silent) },
             onFailure = { err ->
                 if (!silent) {
                     installWhenDownloaded = false
@@ -501,6 +488,50 @@ object OtaHub {
                 }
             }
         )
+    }
+
+    private suspend fun onRelease(context: Context, release: OtaReleaseInfo, silent: Boolean) {
+        val (curName, curCode) = getInstalledVersion(context)
+        val isNewer = release.versionCode > curCode ||
+            (release.versionCode == 0L && OtaReleaseParsing.compareSemver(release.versionName, curName) > 0)
+
+        if (isNewer) {
+            val cachedApk = getCachedApkForTag(context, release)
+            if (cachedApk != null) {
+                _state.value = OtaUiState(
+                    status = OtaStatus.READY_TO_INSTALL,
+                    currentVersionName = curName,
+                    currentVersionCode = curCode,
+                    availableRelease = release,
+                    downloadProgress = 1f,
+                    downloadedApkPath = cachedApk.absolutePath,
+                    message = str(R.string.ready_to_install_v_build, release.versionName, release.versionCode)
+                )
+                if (installWhenDownloaded) installDownloadedApk(context) else onReady(context, release)
+            } else {
+                _state.value = OtaUiState(
+                    status = OtaStatus.UPDATE_AVAILABLE,
+                    currentVersionName = curName,
+                    currentVersionCode = curCode,
+                    availableRelease = release,
+                    message = str(R.string.new_version_available_v_build, release.versionName, release.versionCode)
+                )
+                if (installWhenDownloaded || willDownloadAlone(context)) {
+                    downloadInternal(context)
+                } else {
+                    postSystemUpdateNotification(context, release, readyToInstall = false)
+                }
+            }
+        } else if (!silent) {
+            installWhenDownloaded = false
+            _state.value = OtaUiState(
+                status = OtaStatus.UP_TO_DATE,
+                currentVersionName = curName,
+                currentVersionCode = curCode,
+                availableRelease = release,
+                message = str(R.string.you_have_the_latest_version_v, curName, curCode)
+            )
+        }
     }
 
     private suspend fun downloadInternal(context: Context) {
@@ -674,10 +705,24 @@ object OtaHub {
         }
     }
 
-    private fun fetchLatestRelease(): Result<OtaReleaseInfo> {
+    /** Ostatnia odpowiedź GitHuba. Trzymamy całą, bo lista zmian zależy od języka, a ten można przełączyć. */
+    private fun knownRelease(prefs: SharedPreferences): OtaReleaseInfo? {
+        val json = prefs.getString(KEY_RELEASE_JSON, null) ?: return null
+        return try {
+            parseRelease(json).getOrNull()
+        } catch (e: JSONException) {
+            Log.w(LOG_TAG, "zapisane wydanie jest uszkodzone", e)
+            null
+        }
+    }
+
+    @VisibleForTesting
+    internal fun fetchLatestRelease(prefs: SharedPreferences): Result<OtaReleaseInfo> {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL("https://api.github.com/repos/$REPO/releases/latest")
+            val known = knownRelease(prefs)
+            val etag = prefs.getString(KEY_RELEASE_ETAG, null).takeIf { known != null }
+            val url = URL(latestReleaseUrl)
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
@@ -685,10 +730,11 @@ object OtaHub {
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 setRequestProperty("User-Agent", "Nivert-Updater")
-                setRequestProperty("Cache-Control", "no-cache")
+                if (etag != null) setRequestProperty("If-None-Match", etag)
             }
 
             val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED && known != null) return Result.success(known)
             if (code == 403 || code == 429) {
                 return Result.failure(Exception(str(R.string.github_is_limiting_requests_for_now)))
             }
@@ -698,55 +744,61 @@ object OtaHub {
             }
 
             val rawJson = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(rawJson)
-            val tagName = json.optString("tag_name", "").trim()
-            val body = json.optString("body", "")
-            val assets = json.optJSONArray("assets")
-
-            var assetUrl = ""
-            var assetName = ""
-            var assetSize = 0L
-            var assetSha256: String? = null
-            if (assets != null) {
-                for (i in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(i) ?: continue
-                    val name = asset.optString("name", "")
-                    if (name.endsWith(".apk", ignoreCase = true)) {
-                        assetUrl = asset.optString("browser_download_url", "")
-                        assetName = name
-                        assetSize = asset.optLong("size", 0L)
-                        assetSha256 = OtaReleaseParsing.parseSha256Digest(asset.optString("digest", ""))
-                        break
-                    }
-                }
+            parseRelease(rawJson).onSuccess {
+                prefs.edit().putString(KEY_RELEASE_ETAG, conn.getHeaderField("ETag")).putString(KEY_RELEASE_JSON, rawJson).apply()
             }
-
-            if (assetUrl.isBlank()) {
-                return Result.failure(Exception(str(R.string.the_latest_release_has_no_apk, tagName)))
-            }
-
-            val parsedCode = OtaReleaseParsing.parseVersionCode(tagName, body)
-            val parsedName = OtaReleaseParsing.parseVersionName(tagName, body)
-            val parsedChangelog = parseChangelog("v$parsedName", OtaReleaseParsing.notesFor(AppText.isPolish, body))
-
-            Result.success(
-                OtaReleaseInfo(
-                    tagName = tagName,
-                    versionName = parsedName,
-                    versionCode = parsedCode,
-                    assetUrl = assetUrl,
-                    assetName = assetName,
-                    assetSizeBytes = assetSize,
-                    assetSha256 = assetSha256,
-                    rawNotes = body,
-                    changelog = parsedChangelog
-                )
-            )
         } catch (e: Exception) {
             Result.failure(Exception(str(R.string.connection_error, e.message ?: str(R.string.no_network))))
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private fun parseRelease(rawJson: String): Result<OtaReleaseInfo> {
+        val json = JSONObject(rawJson)
+        val tagName = json.optString("tag_name", "").trim()
+        val body = json.optString("body", "")
+        val assets = json.optJSONArray("assets")
+
+        var assetUrl = ""
+        var assetName = ""
+        var assetSize = 0L
+        var assetSha256: String? = null
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                val name = asset.optString("name", "")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    assetUrl = asset.optString("browser_download_url", "")
+                    assetName = name
+                    assetSize = asset.optLong("size", 0L)
+                    assetSha256 = OtaReleaseParsing.parseSha256Digest(asset.optString("digest", ""))
+                    break
+                }
+            }
+        }
+
+        if (assetUrl.isBlank()) {
+            return Result.failure(Exception(str(R.string.the_latest_release_has_no_apk, tagName)))
+        }
+
+        val parsedCode = OtaReleaseParsing.parseVersionCode(tagName, body)
+        val parsedName = OtaReleaseParsing.parseVersionName(tagName, body)
+        val parsedChangelog = parseChangelog("v$parsedName", OtaReleaseParsing.notesFor(AppText.isPolish, body))
+
+        return Result.success(
+            OtaReleaseInfo(
+                tagName = tagName,
+                versionName = parsedName,
+                versionCode = parsedCode,
+                assetUrl = assetUrl,
+                assetName = assetName,
+                assetSizeBytes = assetSize,
+                assetSha256 = assetSha256,
+                rawNotes = body,
+                changelog = parsedChangelog
+            )
+        )
     }
 
     private fun downloadAssetApk(

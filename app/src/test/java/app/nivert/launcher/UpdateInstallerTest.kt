@@ -111,8 +111,12 @@ class UpdateInstallerTest {
         OtaHub.onReady(context, ready)
         assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
         assertEquals("cisza, bo zainstaluje się sama", 0, notes.size())
+        val waiting = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
+        assertEquals("zagląda bez pytania GitHuba", 15 * 60_000L to false, waiting.minLatencyMillis to waiting.isPeriodic)
         power.setIsInteractive(false)
-        OtaHub.onReady(context, ready)
+        var done = false
+        OtaHub.installIfScreenIsOff(context) { done = true }
+        assertTrue(done)
         assertEquals(OtaStatus.INSTALLING, OtaHub.state.value.status)
         OtaHub.onInstallStopped("nie wyszło")
         OtaHub.onReady(context, ready)
@@ -120,10 +124,10 @@ class UpdateInstallerTest {
         assertEquals(1, notes.size())
     }
 
-    @Test fun checksEveryQuarterAndOnlyOnce() {
+    @Test fun checksEverySixHoursAndIsScheduledOnce() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         repeat(2) { UpdateCheckJob.schedule(context) }
-        assertEquals(15 * 60_000L, scheduler.allPendingJobs.single().intervalMillis)
+        assertEquals(6 * 3_600_000L, scheduler.allPendingJobs.single().intervalMillis)
     }
 
     @Test fun recentCheckEndsTheJobAtOnce() {

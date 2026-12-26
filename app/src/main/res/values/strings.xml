@@ -514,7 +514,7 @@
     <string name="swipe_down">Swipe down</string>
     <string name="hold_an_app_icon_and_choose">Hold an app icon and choose: “Hide” — it disappears from the home screen and the library, but stays on the “Hidden” card at the bottom of the library and in search; “Lock” — it goes to the “Locked” folder opened with your fingerprint and disappears from search; “Require biometrics” — it stays in place but asks for your fingerprint when opened.</string>
     <string name="require_biometrics">Require biometrics</string>
-    <string name="packs_your_layout_dock_folders_profiles">Packs your layout, dock folders, profiles, settings, custom icons and photo frame pictures into a single file with optional AES-256 encryption. Import also supports older .liquidbackup and .json files.</string>
+    <string name="packs_your_layout_dock_folders_profiles">Packs your layout, dock folders, profiles, settings, custom icons and photo frame pictures into a single file with optional AES-256 encryption. Import also supports older backup and .json files.</string>
     <string name="export_backup">Export backup</string>
     <string name="import_backup">Import backup</string>
     <string name="save_from_before_the_update">Save from before the update</string>
@@ -841,6 +841,7 @@
     <string name="recently_used_apps">Recently used apps</string>
     <string name="android_frees_memory_itself">Android frees memory on its own. If an app misbehaves, tap it and choose “Force stop”.</string>
     <string name="ram_chart">RAM over the last minute, now %1$d%%</string>
+    <string name="notification_listener_label">Nivert Notifications</string>
     <string name="since_midnight">since midnight</string>
     <string name="screen_time_2">SCREEN TIME</string>
     <string name="exact_time">Exact time →</string>

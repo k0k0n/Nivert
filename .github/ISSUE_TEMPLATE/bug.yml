@@ -1,0 +1,41 @@
+name: Bug / Błąd
+description: Something does not work or looks wrong / Coś nie działa albo wygląda źle
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Polish. Issues are public, so cover notifications, contacts and other private things in your screenshots.
+
+        Pisz po polsku albo po angielsku. Zgłoszenia są publiczne, więc zasłoń na zrzutach powiadomienia, kontakty i inne prywatne rzeczy.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens? / Co się dzieje?
+      description: How to see it and how it should be. / Co zrobić, żeby to zobaczyć, i jak powinno być.
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version / Telefon i wersja Androida
+      placeholder: Galaxy S23, Android 16
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Nivert version / Wersja Nivert
+      description: Nivert settings → Updates and what's new / Ustawienia Nivert → Aktualizacje i co nowego
+      placeholder: 7.9.10 (build 159)
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme / Motyw
+      options: [Fluid glass / Płynne szkło, Palette / Paleta, Classic / Klasyczny]
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot, recording or crash report / Zrzut ekranu, nagranie albo zapis awarii

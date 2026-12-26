@@ -52,10 +52,20 @@ class StartPlaceTest {
         Degrees.use(app, TemperatureUnit.FAHRENHEIT)
         assertEquals("69°", Degrees.text(20.4))
         assertEquals("89.6°F", Degrees.precise(32f))
-        assertEquals("25 mph", Degrees.wind(40))
         Degrees.use(app, TemperatureUnit.CELSIUS)
         assertEquals("20°", Degrees.text(20.4))
         assertEquals("32.0°C", Degrees.precise(32f))
-        assertEquals("40 km/h", Degrees.wind(40))
+    }
+
+    @Test
+    fun windFollowsTheCountryNotTheDegrees() {
+        fun shown(tag: String, unit: TemperatureUnit = TemperatureUnit.AUTO): String {
+            Degrees.use(Locale.forLanguageTag(tag), unit)
+            return "${Degrees.precise(20f)}, ${Degrees.wind(40)}"
+        }
+        assertEquals("68.0°F, 25 mph", shown("en-US"))
+        assertEquals("20.0°C, 25 mph", shown("en-GB"))
+        assertEquals("20.0°C, 40 km/h", shown("pl-PL"))
+        assertEquals("ręczny wybór stopni nie rusza wiatru", "68.0°F, 40 km/h", shown("de-DE", TemperatureUnit.FAHRENHEIT))
     }
 }
