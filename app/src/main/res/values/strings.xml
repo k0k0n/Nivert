@@ -816,6 +816,7 @@
     <string name="weather_2">weather %1$s</string>
     <string name="clock_app_not_found">Clock app not found</string>
     <string name="could_not_open_usage_statistics">Could not open usage statistics</string>
+    <string name="since_midnight">since midnight</string>
     <string name="screen_time_2">SCREEN TIME</string>
     <string name="exact_time">Exact time →</string>
     <string name="today_3">Today</string>

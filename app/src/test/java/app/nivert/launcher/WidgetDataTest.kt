@@ -147,9 +147,34 @@ class WidgetDataTest {
         assertEquals(0f, GlassWeather.of(0, 24.0, false).sun)
         // Zgłoszone z telefonu: mgła miała napis i ikonę, ale na szkle nic.
         for (code in listOf(45, 48)) for (day in listOf(true, false)) assertTrue(GlassWeather.of(code, 6.0, day).let { it.fog > 0f && it.moves })
-        // Z całej listy kodów na szkle może nic nie być tylko przy zwykłych chmurach.
+        // Każda pogoda w dzień coś zostawia na szkle.
         val all = listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)
-        assertEquals(listOf(3), all.filter { GlassWeather.of(it, 6.0, true).isEmpty })
+        assertEquals(emptyList<Int>(), all.filter { GlassWeather.of(it, 6.0, true).isEmpty })
+        assertEquals(listOf(95, 96, 99), all.filter { GlassWeather.of(it, 6.0, true).storm > 0f })
+    }
+
+    @Test
+    fun lightningIsRareAndNeverFreezesOnTheWidget() {
+        val lights = (0 until 6000).map { GlassClock.flash(it / 100f) }
+        assertTrue(lights.max() > 0.9f)
+        // Najwyżej dwa rozjaśnienia na 6 sekund.
+        val starts = lights.zipWithNext().count { (a, b) -> a < 0.3f && b >= 0.3f }
+        assertTrue("$starts", starts in 10..20)
+        // Na pulpicie czas staje po 12 s od startu w 40. sekundzie, a po każdym powrocie o następne 12.
+        for (n in 1..40) for (off in listOf(-0.3f, 0f, 0.3f)) assertEquals(0f, GlassClock.flash(40f + 12f * n + off))
+    }
+
+    /** Zgłoszone z telefonu: 42 min w widżecie, a ponad godzina w ustawieniach baterii. */
+    @Test
+    fun screenTimeCountsEveryLitMinute() {
+        val min = 60_000L
+        val switches = listOf(ScreenSwitch(10 * min, false), ScreenSwitch(20 * min, true), ScreenSwitch(21 * min, true), ScreenSwitch(50 * min, false), ScreenSwitch(60 * min, true))
+        val lit = ScreenSessions.lit(switches, 0, 75 * min)
+        assertEquals(listOf(0L to 10L, 20L to 50L, 60L to 75L), lit.map { it.fromMs / min to it.toMs / min })
+        // Aplikacja nie dostaje minut, w których ekran był zgaszony.
+        val app = ScreenSessions.whileLit(listOf(ScreenSession("film", 5 * min, 30 * min)), lit)
+        assertEquals(15 * min, app.sumOf { it.toMs - it.fromMs })
+        assertTrue(ScreenSessions.lit(emptyList(), 0, min).isEmpty())
     }
 
     @Test

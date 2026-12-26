@@ -52,6 +52,9 @@ data class ScreenTimeData(
 /** Ekran aplikacji pojawił się albo zniknął. */
 internal data class ScreenMove(val pkg: String, val screen: String, val atMs: Long, val shown: Boolean)
 
+/** Ekran telefonu włączył się albo zgasł. */
+internal data class ScreenSwitch(val atMs: Long, val on: Boolean)
+
 internal data class ScreenSession(val pkg: String, val fromMs: Long, val toMs: Long)
 
 internal object ScreenSessions {
@@ -62,7 +65,7 @@ internal object ScreenSessions {
      * Ciągi używania aplikacji. Przejście między dwoma ekranami tej samej aplikacji kończy stary ekran
      * dopiero po otwarciu nowego, dlatego aplikacja jest używana, dopóki został jej choć jeden ekran.
      */
-    fun of(moves: List<ScreenMove>, dayStartMs: Long, nowMs: Long): List<ScreenSession> {
+    fun of(moves: List<ScreenMove>, dayStartMs: Long, nowMs: Long, longestOpenMs: Long = LONGEST_OPEN_MS): List<ScreenSession> {
         val screens = mutableMapOf<String, MutableSet<String>>()
         val since = mutableMapOf<String, Long>()
         val done = mutableListOf<ScreenSession>()
@@ -83,9 +86,30 @@ internal object ScreenSessions {
         for ((pkg, open) in screens) {
             if (open.isEmpty()) continue
             val from = since.getValue(pkg)
-            done += ScreenSession(pkg, from, minOf(nowMs, from + LONGEST_OPEN_MS))
+            done += ScreenSession(pkg, from, minOf(nowMs, from + longestOpenMs))
         }
         return done.filter { it.toMs > it.fromMs }
+    }
+
+    /**
+     * Kiedy ekran świecił, z ekranem głównym i blokadą włącznie: tak samo liczy ustawienia baterii.
+     * Pusta lista, gdy telefon nie podał żadnego włączenia ani zgaszenia.
+     */
+    fun lit(switches: List<ScreenSwitch>, dayStartMs: Long, nowMs: Long): List<ScreenSession> {
+        val done = mutableListOf<ScreenSession>()
+        // Pierwsze jest zgaszenie: ekran świecił jeszcze przed północą.
+        var since: Long? = if (switches.firstOrNull()?.on == false) dayStartMs else null
+        for (one in switches) {
+            if (one.on) { if (since == null) since = one.atMs }
+            else since?.let { done += ScreenSession("", it, one.atMs); since = null }
+        }
+        since?.let { done += ScreenSession("", it, nowMs) }
+        return done.filter { it.toMs > it.fromMs }
+    }
+
+    /** Części [sessions], w których ekran świecił. */
+    fun whileLit(sessions: List<ScreenSession>, lit: List<ScreenSession>): List<ScreenSession> = sessions.flatMap { s ->
+        lit.mapNotNull { l -> ScreenSession(s.pkg, maxOf(s.fromMs, l.fromMs), minOf(s.toMs, l.toMs)).takeIf { it.toMs > it.fromMs } }
     }
 
     fun byHour(sessions: List<ScreenSession>, dayStartMs: Long): LongArray {
@@ -211,9 +235,14 @@ object ScreenTimeHub {
             val events = usm.queryEvents(startOfDayMs, nowMs) ?: return null
             val event = UsageEvents.Event()
             val moves = mutableListOf<ScreenMove>()
+            val switches = mutableListOf<ScreenSwitch>()
 
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
+                when (event.eventType) {
+                    UsageEvents.Event.SCREEN_INTERACTIVE -> { switches += ScreenSwitch(event.timeStamp, on = true); continue }
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> { switches += ScreenSwitch(event.timeStamp, on = false); continue }
+                }
                 val pkg = event.packageName ?: continue
                 val shown = when (event.eventType) {
                     UsageEvents.Event.ACTIVITY_RESUMED -> true
@@ -222,9 +251,14 @@ object ScreenTimeHub {
                 }
                 moves += ScreenMove(pkg, event.className.orEmpty(), event.timeStamp, shown)
             }
-            val sessions = ScreenSessions.of(moves, startOfDayMs, nowMs).filter { it.pkg != context.packageName }
+            val lit = ScreenSessions.lit(switches, startOfDayMs, nowMs)
+            // Gdy wiemy, kiedy ekran świecił, długiego filmu nie trzeba już ucinać na oko.
+            val open = if (lit.isEmpty()) ScreenSessions.of(moves, startOfDayMs, nowMs)
+            else ScreenSessions.whileLit(ScreenSessions.of(moves, startOfDayMs, nowMs, longestOpenMs = nowMs - startOfDayMs), lit)
+            val sessions = open.filter { it.pkg != context.packageName }
+            val whole = lit.ifEmpty { sessions }
             val pkgDurationMs = sessions.groupingBy { it.pkg }.fold(0L) { sum, one -> sum + one.toMs - one.fromMs }
-            val hourlyMs = ScreenSessions.byHour(sessions, startOfDayMs)
+            val hourlyMs = ScreenSessions.byHour(whole, startOfDayMs)
 
             val appsByPkg = apps.associateBy { it.packageName }
             val catMs = mutableMapOf<String, Long>()
@@ -233,7 +267,7 @@ object ScreenTimeHub {
                 catMs[cat] = (catMs[cat] ?: 0L) + ms
             }
 
-            val totalMin = (pkgDurationMs.values.sum() / 60_000L).toInt()
+            val totalMin = (whole.sumOf { it.toMs - it.fromMs } / 60_000L).toInt()
             val hourlyMin = hourlyMs.map { (it / 60_000L).toInt().coerceIn(0, 60) }
             val topCats = catMs.entries
                 .sortedByDescending { it.value }

@@ -815,6 +815,7 @@
     <string name="weather_2">pogoda %1$s</string>
     <string name="clock_app_not_found">Nie znaleziono aplikacji Zegar</string>
     <string name="could_not_open_usage_statistics">Nie można otworzyć statystyk użycia</string>
+    <string name="since_midnight">od północy</string>
     <string name="screen_time_2">CZAS PRZED EKRANEM</string>
     <string name="exact_time">Dokładny czas →</string>
     <string name="today_3">Dzisiaj</string>

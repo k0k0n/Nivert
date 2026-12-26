@@ -141,7 +141,7 @@ fun ScreenTimeWideWidget(
                 }
             } else {
                 Text(
-                    text = str(R.string.today_3),
+                    text = str(R.string.since_midnight),
                     color = LiquidColors.ink(alpha = 0.65f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
