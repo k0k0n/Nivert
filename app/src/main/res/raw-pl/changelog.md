@@ -1,3 +1,3 @@
 ### Naprawiono
-- Ramka zdjęć: gdy wybierzesz folder, ustawienia pokazują liczbę zdjęć z tego folderu, a nie z „Mojego albumu”
-- Biblioteka aplikacji: pierwsze stuknięcie ustawień, edycji i szukania działa od razu po przejściu na stronę. Wcześniej przepadało, dopóki strona dojeżdżała na miejsce
+- Stos widżetów: do stosu o zmienionym rozmiarze, np. 5×2, znowu dodasz kolejne widżety. Wcześniej przyciski nic nie robiły
+- Przeciągnięcie widżetu na powiększony stos też je łączy

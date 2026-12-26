@@ -314,7 +314,7 @@ internal fun ItemEditDialog(
                 val primary = item.primaryWidget!!
                 val currentWidgets = item.effectiveWidgets
                 val compatibleToAdd = WidgetType.entries.filter {
-                    it != WidgetType.OWN && it.sameSizeAs(primary) && it !in currentWidgets
+                    it != WidgetType.OWN && item.stacksWith(it) && it !in currentWidgets
                 }
 
                 if (currentWidgets.size > 1) {

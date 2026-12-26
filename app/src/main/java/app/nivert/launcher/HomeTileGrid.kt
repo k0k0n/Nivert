@@ -182,9 +182,7 @@ internal fun HomePageGrid(
                 item.isBuiltInWidget && dx < 0.42f && dy < 0.42f -> {
                     pageItems.find { other ->
                         other.id != item.id &&
-                            other.isBuiltInWidget && (other.own == null || item.own == null) &&
-                            other.colSpan == item.colSpan &&
-                            other.rowSpan == item.rowSpan &&
+                            other.stacksWith(item) &&
                             other.col == targetCol &&
                             other.row == targetRow
                     }?.id

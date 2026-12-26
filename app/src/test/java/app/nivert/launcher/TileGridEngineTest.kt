@@ -177,4 +177,29 @@ class TileGridEngineTest {
         assertEquals(setOf("pkg.hidden", "pkg.locked"), restored.hiddenFromHomePackages)
         assertEquals(setOf("pkg.hidden"), restored.hiddenAppPackages)
     }
+
+    /** Zgłoszone z filmem: stos powiększony do 5×2 po cichu odmawiał dodania kalendarza. */
+    @Test
+    fun enlargedStackStillTakesWidgets() {
+        val stack = HomeItem(
+            id = "stos", page = 0, col = 0, row = 0,
+            widgetType = WidgetType.WEATHER_WIDE, widgetStack = listOf(WidgetType.WEATHER_WIDE, WidgetType.MUSIC_WIDE),
+            customColSpan = 5, customRowSpan = 2
+        )
+        val added = TileGridEngine.addWidgetToStack(state(listOf(stack)), "stos", WidgetType.CALENDAR_WIDE).items.single()
+        assertEquals(listOf(WidgetType.WEATHER_WIDE, WidgetType.MUSIC_WIDE, WidgetType.CALENDAR_WIDE), added.effectiveWidgets)
+        assertEquals(5 to 2, added.colSpan to added.rowSpan)
+        // Wszystko, co okno edycji proponuje, musi dać się dodać.
+        for (type in WidgetType.entries) if (type !in stack.effectiveWidgets) {
+            val now = TileGridEngine.addWidgetToStack(state(listOf(stack)), "stos", type).items.single()
+            assertEquals(type.name, stack.stacksWith(type), type in now.effectiveWidgets)
+        }
+        // Przeciągnięcie zwykłego 4×2 na powiększony stos też łączy.
+        val calendar = HomeItem(id = "kal", page = 0, col = 0, row = 3, widgetType = WidgetType.CALENDAR_WIDE)
+        val merged = TileGridEngine.mergeIntoWidgetStack(state(listOf(stack, calendar)), "kal", "stos").items.single()
+        assertEquals(3, merged.effectiveWidgets.size)
+        assertEquals(5 to 2, merged.colSpan to merged.rowSpan)
+        // Mały widżet dalej nie pasuje do szerokiego.
+        assertFalse(stack.stacksWith(WidgetType.CALENDAR_SMALL))
+    }
 }

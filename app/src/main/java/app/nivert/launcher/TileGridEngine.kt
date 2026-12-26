@@ -404,11 +404,8 @@ object TileGridEngine {
         val dragged = state.items.find { it.id == draggedId } ?: return state
         val target = state.items.find { it.id == targetId } ?: return state
 
-        if (!dragged.isBuiltInWidget || !target.isBuiltInWidget || dragged.id == target.id) return state
-        if (dragged.colSpan != target.colSpan || dragged.rowSpan != target.rowSpan) return state
-
-        // Dwa własne widżety w jednym stosie: drugi by przepadł.
-        if (dragged.own != null && target.own != null) return state
+        // Dwa własne widżety w jednym stosie też odpadają: drugi by przepadł.
+        if (dragged.id == target.id || !target.stacksWith(dragged)) return state
 
         val merged = (target.effectiveWidgets + dragged.effectiveWidgets).distinct()
         val updatedTarget = target.copy(
@@ -430,7 +427,7 @@ object TileGridEngine {
         widgetType: WidgetType
     ): LauncherState {
         val target = state.items.find { it.id == itemId && it.isBuiltInWidget } ?: return state
-        if (target.colSpan != widgetType.colSpan || target.rowSpan != widgetType.rowSpan) return state
+        if (!target.stacksWith(widgetType)) return state
 
         val merged = (target.effectiveWidgets + widgetType).distinct()
         return state.copy(

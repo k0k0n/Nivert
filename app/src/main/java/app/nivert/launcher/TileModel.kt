@@ -418,6 +418,15 @@ data class HomeItem(
     val isApp: Boolean get() = !isWidget && !isFolder && packageName != null
     val colSpan: Int get() = customColSpan ?: primaryWidget?.colSpan ?: 1
     val rowSpan: Int get() = customRowSpan ?: primaryWidget?.rowSpan ?: 1
+
+    /** Czy [type] może wejść do tego stosu. Powiększony stos (5×2) dalej przyjmuje widżety 4×2: dostają jego rozmiar. */
+    fun stacksWith(type: WidgetType): Boolean =
+        isBuiltInWidget && (primaryWidget?.sameSizeAs(type) == true || colSpan == type.colSpan && rowSpan == type.rowSpan)
+
+    /** To samo dla przeciąganego widżetu albo stosu. */
+    fun stacksWith(other: HomeItem): Boolean =
+        isBuiltInWidget && other.isBuiltInWidget && (own == null || other.own == null) &&
+            (colSpan == other.colSpan && rowSpan == other.rowSpan || other.primaryWidget?.let { primaryWidget?.sameSizeAs(it) } == true)
 }
 
 fun defaultTodayWidgets(): List<TodayWidgetEntry> = listOf(
