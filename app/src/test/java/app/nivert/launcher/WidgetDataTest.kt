@@ -196,4 +196,14 @@ class WidgetDataTest {
         // Szczyt i dołek mają poziomą styczną, więc linia nie wychodzi poza dane.
         assertEquals(listOf(2f, 0f, -1f), smoothSlopes(listOf(0f, 2f, 1f)))
     }
+
+    @Test
+    fun `transmisja na zywo nie ma dlugosci`() {
+        val godzina = 3_600_000L
+        assertEquals(0L, MediaClock.duration(7170 * godzina + 30 * 60_000L + 14_000L))
+        assertEquals(0L, MediaClock.duration(Long.MAX_VALUE))
+        assertEquals(0L, MediaClock.duration(-1L))
+        assertEquals(225_000L, MediaClock.duration(225_000L))
+        assertEquals("długi audiobook", 60 * godzina, MediaClock.duration(60 * godzina))
+    }
 }

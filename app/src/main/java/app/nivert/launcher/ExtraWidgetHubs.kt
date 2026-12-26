@@ -77,6 +77,12 @@ internal object MediaClock {
         val passed = if (playing && reportedAtMs > 0L) (nowMs - reportedAtMs).coerceAtLeast(0L) else 0L
         return (reportedMs + (passed * speed).toLong()).coerceAtLeast(0L)
     }
+
+    /** Transmisje na żywo nie mają końca, a odtwarzacze wpisują wtedy setki godzin. Zero znaczy: długość nieznana. */
+    fun duration(reportedMs: Long): Long = if (reportedMs in 1..LONGEST_MS) reportedMs else 0L
+
+    // Audiobook w jednym pliku potrafi mieć kilkadziesiąt godzin.
+    private const val LONGEST_MS = 100 * 3_600_000L
 }
 
 object MediaHub {
@@ -241,7 +247,7 @@ object MediaHub {
         }
         val ambientColors = rawArt?.let { extractAmbientColors(it) }
         val pbState = controller.playbackState
-        val durationMs = (metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L).coerceAtLeast(0L)
+        val durationMs = MediaClock.duration(metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
         val posMs = pbState?.let(::positionNow) ?: 0L
 
         _playback.value = MediaPlaybackData(
