@@ -216,6 +216,7 @@
     <string name="no_network">no network</string>
     <string name="download_from_github_failed_code">Download from GitHub failed (code %1$s)</string>
     <string name="the_downloaded_apk_has_the_wrong">The downloaded APK has the wrong size (%1$s instead of %2$s B)</string>
+    <string name="the_update_leads_to_an_unknown">The update leads to an unknown address, so it was not downloaded</string>
     <string name="the_apk_checksum_does_not_match">The APK checksum does not match — file rejected</string>
     <string name="the_downloaded_apk_is_incomplete">The downloaded APK is incomplete</string>
     <string name="download_error">Download error: %1$s</string>

@@ -215,6 +215,7 @@
     <string name="no_network">brak sieci</string>
     <string name="download_from_github_failed_code">Błąd pobierania z GitHub (kod %1$s)</string>
     <string name="the_downloaded_apk_has_the_wrong">Pobrany plik APK ma zły rozmiar (%1$s zamiast %2$s B)</string>
+    <string name="the_update_leads_to_an_unknown">Aktualizacja prowadzi pod nieznany adres, więc nie została pobrana</string>
     <string name="the_apk_checksum_does_not_match">Suma kontrolna APK się nie zgadza — plik odrzucony</string>
     <string name="the_downloaded_apk_is_incomplete">Pobrany plik APK jest niekompletny</string>
     <string name="download_error">Błąd pobierania: %1$s</string>

@@ -24,6 +24,7 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +45,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.security.MessageDigest
 
 enum class OtaStatus {
@@ -89,6 +91,22 @@ data class OtaUiState(
 private val UPDATE_IN_PROGRESS =
     setOf(OtaStatus.UPDATE_AVAILABLE, OtaStatus.DOWNLOADING, OtaStatus.READY_TO_INSTALL, OtaStatus.INSTALLING)
 
+/** Skąd wolno pobrać aktualizację: tylko HTTPS i tylko serwery, z których GitHub wydaje pliki wydań. */
+internal object OtaAddress {
+    val REDIRECTS = setOf(301, 302, 303, 307, 308)
+    const val MAX_HOPS = 5
+
+    private val hosts = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com"
+    )
+
+    fun isAllowed(url: URL): Boolean =
+        url.protocol == "https" && url.userInfo == null && (url.port == -1 || url.port == 443) && url.host.lowercase(Locale.ROOT) in hosts
+}
+
 object OtaHub {
     private const val PREFS_NAME = "nivert_ota_prefs"
     private const val KEY_LAST_CHECK = "ota_last_check_ms"
@@ -130,8 +148,14 @@ object OtaHub {
     private var unattended = false
     private var installJob: Job? = null
 
+    /** Trwa zapis pliku do sesji. Koniec znaczy, że system ma już całą wersję albo jej odmówił. */
+    private var handover: CompletableJob? = null
+
     @VisibleForTesting
     internal var installThread: CoroutineDispatcher = Dispatchers.IO
+
+    @VisibleForTesting
+    internal var openDownload: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 
     @VisibleForTesting
     internal var latestReleaseUrl = "https://api.github.com/repos/$REPO/releases/latest"
@@ -223,7 +247,12 @@ object OtaHub {
         val release = now.availableRelease
         if (now.status != OtaStatus.READY_TO_INSTALL || release == null) return checkSilentlyIfDue(context, onDone = onDone)
         onReady(context, release)
-        onDone()
+        afterHandover(onDone)
+    }
+
+    /** Zadanie w tle kończy się dopiero po oddaniu pliku systemowi: bez niego telefon może uśpić zapis w połowie. */
+    private fun afterHandover(onDone: () -> Unit) {
+        handover?.invokeOnCompletion { onDone() } ?: onDone()
     }
 
     private fun getCachedApkForTag(context: Context, release: OtaReleaseInfo): File? {
@@ -405,7 +434,7 @@ object OtaHub {
     fun checkSilentlyIfDue(context: Context, minAgeMs: Long = CHECK_INTERVAL_MS, onDone: () -> Unit = {}) {
         val appCtx = context.applicationContext
         refreshInstalledVersion(appCtx)
-        if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return onDone()
+        if (activeJob?.isActive == true || _state.value.status == OtaStatus.INSTALLING) return afterHandover(onDone)
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
         // Zegar cofnięty ręcznie nie może wstrzymać sprawdzania.
@@ -418,7 +447,7 @@ object OtaHub {
                 onRelease(appCtx, known, silent = true)
             }
         } else return onDone()
-        activeJob?.invokeOnCompletion { onDone() } ?: onDone()
+        activeJob?.invokeOnCompletion { afterHandover(onDone) } ?: onDone()
     }
 
     fun startCheckForUpdate(context: Context, silent: Boolean = false) {
@@ -612,6 +641,13 @@ object OtaHub {
         val apkFile = _state.value.downloadedApkPath?.let(::File)
         if (apkFile == null || !apkFile.exists()) {
             // System czyści pamięć podręczną, gdy brakuje miejsca.
+            if (alone) {
+                // Nikt o to teraz nie prosił, więc pobierze się przy następnym sprawdzeniu na Wi-Fi.
+                unattended = false
+                appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().remove(KEY_ATTEMPTED_TAG).apply()
+                _state.update { it.copy(status = OtaStatus.UPDATE_AVAILABLE, downloadProgress = 0f, downloadedApkPath = null) }
+                return
+            }
             startDownloadAndInstall(appCtx)
             return
         }
@@ -622,12 +658,15 @@ object OtaHub {
 
         _state.update { it.copy(status = OtaStatus.INSTALLING, installNote = "", message = str(R.string.installing)) }
         installJob?.cancel()
+        val given = Job()
+        handover = given
         installJob = otaScope.launch {
             try {
                 appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putLong(KEY_UPDATING_FROM, getInstalledVersion(appCtx).second)
                     .apply()
                 withContext(installThread) { UpdateInstaller.install(appCtx, apkFile) }
+                given.complete()
                 delay(INSTALL_ANSWER_MS)
                 onInstallStopped(str(R.string.the_system_did_not_finish_the))
             } catch (e: CancellationException) {
@@ -637,6 +676,7 @@ object OtaHub {
                 onSessionRefused(appCtx)
             }
         }
+        installJob?.invokeOnCompletion { given.complete() }
     }
 
     private fun askForInstallPermission(context: Context) {
@@ -801,20 +841,33 @@ object OtaHub {
         )
     }
 
-    private fun downloadAssetApk(
+    @VisibleForTesting
+    internal fun downloadAssetApk(
         context: Context,
         release: OtaReleaseInfo,
         onProgress: (Float) -> Unit
     ): Result<File> {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(release.assetUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 60_000
-                setRequestProperty("User-Agent", "Nivert-Updater")
+            var url = URL(release.assetUrl)
+            var hops = 0
+            var code: Int
+            while (true) {
+                // Każdy przystanek osobno: przekierowanie nie może wyprowadzić pobierania poza GitHuba.
+                if (!OtaAddress.isAllowed(url)) return Result.failure(Exception(str(R.string.the_update_leads_to_an_unknown)))
+                conn = openDownload(url).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    setRequestProperty("User-Agent", "Nivert-Updater")
+                }
+                code = conn.responseCode
+                val next = conn.getHeaderField("Location")
+                if (code !in OtaAddress.REDIRECTS || next.isNullOrBlank() || hops++ >= OtaAddress.MAX_HOPS) break
+                conn.disconnect()
+                url = URL(url, next)
             }
-            val code = conn.responseCode
             if (code !in 200..299) {
                 return Result.failure(Exception(str(R.string.download_from_github_failed_code, code)))
             }

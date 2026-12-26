@@ -4,9 +4,11 @@ import android.app.Application
 import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Intent
+import android.os.Looper
 import android.os.PowerManager
 import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,6 +23,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 
 /** Instalacja aktualizacji od przycisku do odpowiedzi systemu. */
 @RunWith(RobolectricTestRunner::class)
@@ -122,6 +125,85 @@ class UpdateInstallerTest {
         OtaHub.onReady(context, ready)
         assertEquals("druga próba czeka na palec", OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
         assertEquals(1, notes.size())
+    }
+
+    /** Zapis do sesji, który rusza dopiero po [run]. */
+    private class SlowDisk : CoroutineDispatcher() {
+        private val waiting = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val busy get() = waiting.isNotEmpty()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+        fun run() { while (true) (waiting.poll() ?: break).run() }
+    }
+
+    private fun until(what: String, ready: () -> Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (!ready()) {
+            assertTrue("nie doczekałem się: $what", System.currentTimeMillis() < end)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+    }
+
+    private fun screenOff() = shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+
+    @Config(sdk = [35], qualifiers = "pl")
+    @Test fun jobWaitsUntilTheSystemHasTheFile() {
+        val disk = SlowDisk()
+        OtaHub.installThread = disk
+        screenOff()
+        var done = 0
+        OtaHub.installIfScreenIsOff(context) { done++ }
+        until("zapis") { disk.busy }
+        assertEquals("zapis jeszcze trwa", 0, done)
+        // Drugie zadanie w tym samym czasie też czeka.
+        OtaHub.checkSilentlyIfDue(context) { done++ }
+        assertEquals(0, done)
+        disk.run()
+        until("koniec zadań") { done == 2 }
+        assertEquals("bez czekania na odpowiedź systemu", OtaStatus.INSTALLING, OtaHub.state.value.status)
+        assertEquals(1, installer.mySessions.size)
+    }
+
+    @Config(sdk = [35], qualifiers = "pl")
+    @Test fun periodicCheckWaitsForTheInstallToo() {
+        context.getSharedPreferences("nivert_ota_prefs", 0).edit()
+            .putLong("ota_last_check_ms", System.currentTimeMillis())
+            .putString("ota_downloaded_tag", "v9.0-b999")
+            .putString("ota_release_json", """{"tag_name":"v9.0-b999","body":"","assets":[{"name":"Nivert.apk","browser_download_url":"https://github.com/a","size":200000}]}""")
+            .commit()
+        val disk = SlowDisk()
+        OtaHub.installThread = disk
+        OtaHub.show(OtaUiState())
+        screenOff()
+        var done = false
+        OtaHub.checkSilentlyIfDue(context) { done = true }
+        until("zapis") { disk.busy }
+        assertFalse(done)
+        disk.run()
+        until("koniec zadania") { done }
+        assertEquals(1, installer.mySessions.size)
+    }
+
+    @Config(sdk = [35], qualifiers = "pl")
+    @Test fun failedInstallEndsTheJob() {
+        OtaHub.installThread = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = throw IllegalStateException("dysk")
+        }
+        screenOff()
+        var done = false
+        OtaHub.installIfScreenIsOff(context) { done = true }
+        until("koniec zadania") { done }
+    }
+
+    @Config(sdk = [35], qualifiers = "pl")
+    @Test fun missingFileIsNotDownloadedBehindYourBack() {
+        File(OtaHub.state.value.downloadedApkPath!!).delete()
+        screenOff()
+        var done = false
+        OtaHub.installIfScreenIsOff(context) { done = true }
+        assertTrue(done)
+        assertEquals("czeka na Wi-Fi", OtaStatus.UPDATE_AVAILABLE, OtaHub.state.value.status)
+        assertEquals(0, installer.mySessions.size)
     }
 
     @Test fun checksEverySixHoursAndIsScheduledOnce() {
