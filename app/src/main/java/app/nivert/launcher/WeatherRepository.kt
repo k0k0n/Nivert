@@ -384,7 +384,7 @@ object WeatherHub {
                 requestMethod = "GET"
             }
             if (conn.responseCode == 200) {
-                conn.inputStream.bufferedReader().use { it.readText() }
+                BackupLimits.readText(conn.inputStream, BackupLimits.MAX_ANSWER_BYTES)
             } else {
                 null
             }

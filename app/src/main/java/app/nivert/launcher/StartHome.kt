@@ -444,9 +444,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, edgePull
             },
             onLaunchApp = { launchTrackedApp(it) },
             onOpenNotificationSettings = {
-                context.startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                )
+                openSystemActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             },
             onRefreshWeather = {
                 scope.launch { WeatherHub.refreshIfNeeded(settings, force = true) }
@@ -593,9 +591,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                     openFolderId = folder.id
                 },
                 onOpenNotificationSettings = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    )
+                    openSystemActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 },
                 onRefreshWeather = {
                     scope.launch { WeatherHub.refreshIfNeeded(settings, force = true) }

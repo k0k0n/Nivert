@@ -5,7 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class WeatherTouchTest {
     private val out = FloatArray(GlassTouch.SPOTS * 3)
 
@@ -22,6 +27,23 @@ class WeatherTouchTest {
         touch.wipe(Offset(0f, 0f), Offset(10_000f, 0f), step = 10f)
         touch.spotsInto(out)
         assertEquals(GlassTouch.SPOTS, count())
+    }
+
+    /** Kształt śniegu powstaje raz na zmianę, a nie przy każdym rysowaniu. */
+    @Test
+    fun czapaLiczySieTylkoPoZmianie() {
+        val touch = WeatherTouch(1f)
+        val shape = touch.shape
+        assertTrue(shape.update(touch, 320f, 24f, 1f))
+        val full = shape.path.getBounds()
+        assertTrue("śnieg leży nad krawędzią: $full", full.top < 0f && full.width > 250f)
+        touch.glass.brush(Offset(160f, 0f), width = 320f, reach = 400f)
+        shape.update(touch, 320f, 24f, 1f)
+        assertEquals("ta sama klatka", full, shape.path.getBounds())
+        touch.tick(0.01f)
+        shape.update(touch, 320f, 24f, 1f)
+        assertTrue("strącony śnieg znika", shape.path.getBounds().top > full.top)
+        assertFalse("za wąska karta", shape.update(touch, 10f, 24f, 1f))
     }
 
     @Test

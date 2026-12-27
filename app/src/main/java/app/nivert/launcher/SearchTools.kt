@@ -2,6 +2,7 @@ package app.nivert.launcher
 
 import android.util.Log
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -104,6 +105,23 @@ object ClipboardHelper {
             Log.w("Nivert/Search", "Nieoczekiwany błąd operacji", e)
         }
     }
+}
+
+/** Nie każdy telefon ma każdy ekran ustawień. Zamiast wywrócić launcher, mówi o tym i zwraca fałsz. */
+internal fun openSystemActivity(context: Context, intent: Intent, @StringRes failure: Int = R.string.could_not_open_this_screen): Boolean =
+    try {
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        noScreen(context, intent, failure, e)
+    } catch (e: SecurityException) {
+        noScreen(context, intent, failure, e)
+    }
+
+private fun noScreen(context: Context, intent: Intent, @StringRes failure: Int, why: Exception): Boolean {
+    Log.w("Nivert/System", "nie da się otworzyć ${intent.action}", why)
+    LiquidToast.show(context, str(failure), Toast.LENGTH_SHORT)
+    return false
 }
 
 object SystemActions {

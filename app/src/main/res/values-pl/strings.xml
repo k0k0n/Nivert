@@ -1228,4 +1228,11 @@
     <string name="guide_broken">Coś nie działa?</string>
     <string name="guide_broken_text">Zgłoś to w Ustawieniach, pod numerem wersji</string>
     <string name="samsung_auto_blocker">Jeśli instalację zatrzymał telefon, wyłącz na chwilę Automatyczną blokadę: Ustawienia → Bezpieczeństwo i prywatność. Po aktualizacji włącz ją ponownie.</string>
+    <string name="could_not_open_this_screen">Nie udało się tego otworzyć na tym telefonie</string>
+    <string name="the_answer_is_too_large">odpowiedź jest za duża</string>
+    <string name="the_apk_is_too_large">Pobierany plik jest za duży, przerywam</string>
+    <string name="the_apk_is_not_nivert">Pobrany plik nie jest Nivertem — plik odrzucony</string>
+    <string name="the_apk_is_too_old">Pobrany plik ma starszą wersję niż zapowiedziana — plik odrzucony</string>
+    <string name="the_apk_signature_does_not_match">Podpis pobranego pliku się nie zgadza — plik odrzucony</string>
+    <string name="decrypting">Odszyfrowuję…</string>
 </resources>

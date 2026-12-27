@@ -47,7 +47,7 @@ Załóż [zgłoszenie](https://github.com/k0k0n/nivert/issues/new/choose) i poda
 Zgłoszenia są publiczne, więc zasłoń na zrzutach prywatne rzeczy.
 
 ## Dla programistów
-Kotlin 2.0 i Jetpack Compose, jedna aktywność, `minSdk 29`, `targetSdk 35`, Java 17.
+Kotlin 2.0 i Jetpack Compose, jedna aktywność, `minSdk 29`, `targetSdk 36`, Java 17.
 
 ```bash
 ./gradlew testReleaseUnitTest   # testy, w tym cały launcher bez emulatora

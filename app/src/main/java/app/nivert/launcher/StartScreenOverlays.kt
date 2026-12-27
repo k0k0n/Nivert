@@ -566,6 +566,7 @@ internal fun StartScreenBackupAndProfileOverlays(
     showExportBackupDialog: Boolean,
     showImportPasswordDialog: Boolean,
     importPasswordError: String?,
+    isDecryptingBackup: Boolean,
     settings: LauncherSettings,
     onDismissProfileEditor: () -> Unit,
     onSaveProfile: (FocusProfile) -> Unit,
@@ -634,6 +635,7 @@ internal fun StartScreenBackupAndProfileOverlays(
             BackupPasswordDialog(
                 isExport = false,
                 errorMessage = importPasswordError,
+                isBusy = isDecryptingBackup,
                 settings = settings,
                 onDismiss = onDismissImportPassword,
                 onConfirm = onConfirmImportPassword

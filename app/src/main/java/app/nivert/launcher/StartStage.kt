@@ -114,6 +114,7 @@ internal class StartStage(
         { StartOverlay.ImportBackupPassword(it) }
     )
     var importPasswordError by mutableStateOf<String?>(null)
+    var isDecryptingBackup by mutableStateOf(false)
     var showHabitsEditor by overlays.flag(StartOverlay.HabitsEditor)
     var showQuickContactsEditor by overlays.flag(StartOverlay.QuickContactsEditor)
 

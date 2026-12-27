@@ -56,6 +56,8 @@ private const val DRIFT_MS = 5_600
 /** Żywy pokaz: szklany widżet płynie powoli nad obrazkiem i widać, jak go powiększa i wygina. To samo szkło co na pulpicie. */
 @Composable
 internal fun GlassShow() {
+    // Szkło potrzebuje Androida 13. Na starszym nie ma po co malować obrazka ani puszczać ruchu.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val pen by produceState<RimPen?>(null) { value = withContext(Dispatchers.Default) { rimPenOf(GlassShowPicture.paint(SHOW_WIDTH, (SHOW_WIDTH / SHOW_RATIO).roundToInt())) } }
     val shown by animateFloatAsState(if (pen == null) 0f else 1f, tween(220), label = "glassShow")
     val drift by rememberInfiniteTransition(label = "glassShow").animateFloat(
@@ -79,7 +81,6 @@ internal fun GlassShow() {
             .graphicsLayer { alpha = shown }
             .drawBehind {
                 val glass = pen ?: return@drawBehind
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
                 drawPicture(glass.photo)
                 val card = Size(minOf(172.dp.toPx(), size.width * 0.58f), 98.dp.toPx())
                 val side = 18.dp.toPx()

@@ -124,6 +124,7 @@ internal class GlassTouch {
 internal class WeatherTouch(private val snow: Float) {
     val glass = GlassTouch()
     val spots = FloatArray(GlassTouch.SPOTS * 3)
+    val shape = SnowShape()
     var frame by mutableIntStateOf(0)
         private set
     var busy by mutableStateOf(false)
@@ -237,46 +238,69 @@ private fun Modifier.wipeGesture(touch: WeatherTouch, haptics: HapticFeedback): 
     }
 }
 
+/** Jak nisko jest krawędź karty w miejscu [x]: przy bokach schodzi razem z zaokrąglonym rogiem. */
+private fun edgeAt(x: Float, width: Float, corner: Float): Float {
+    val d = minOf(x, width - x)
+    if (d >= corner) return 0f
+    val across = corner - d
+    return corner - sqrt((corner * corner - across * across).coerceAtLeast(0f))
+}
+
+/** Kształt czapy. Liczony od nowa tylko wtedy, gdy śnieg albo karta się zmieniły, i zawsze w tym samym miejscu pamięci. */
+internal class SnowShape {
+    val path = Path()
+    private val lower = FloatArray(SAMPLES + 1)
+    private var frame = -1
+    private var width = 0f
+    private var corner = 0f
+    private var dp = 0f
+
+    /** Fałsz, gdy na tak wąskiej karcie nie ma miejsca na śnieg. */
+    fun update(touch: WeatherTouch, width: Float, corner: Float, dp: Float): Boolean {
+        val from = corner * 0.22f
+        val to = width - from
+        if (to <= from) return false
+        if (frame == touch.frame && this.width == width && this.corner == corner && this.dp == dp) return true
+        frame = touch.frame
+        this.width = width
+        this.corner = corner
+        this.dp = dp
+        path.rewind()
+        for (i in 0..SAMPLES) {
+            val x = from + (to - from) * i / SAMPLES
+            val taper = (minOf(x - from, to - x) / (22f * dp)).coerceIn(0f, 1f)
+            val wide = 0.5f + 0.5f * sin(x / (19f * dp))
+            val fine = 0.5f + 0.5f * sin(x / (7.3f * dp) + 2f)
+            val level = touch.glass.levelAt(x / width) * taper * touch.depth * dp
+            val edge = edgeAt(x, width, corner)
+            val upper = edge - (2.5f + 3.5f * wide + 1.5f * fine) * level
+            if (i == 0) path.moveTo(x, upper) else path.lineTo(x, upper)
+            lower[i] = edge + (2f + 4f * (1f - wide) + 2f * fine * wide) * level
+        }
+        for (i in SAMPLES downTo 0) path.lineTo(from + (to - from) * i / SAMPLES, lower[i])
+        path.close()
+        return true
+    }
+
+    private companion object {
+        const val SAMPLES = 48
+    }
+}
+
 /** Czapa na górnej krawędzi, która idzie za zaokrąglonym rogiem, i bryłki, które z niej spadają. */
 private fun DrawScope.snowCap(touch: WeatherTouch, corner: Float) {
     val dp = density
-    fun edge(x: Float): Float {
-        val d = minOf(x, size.width - x)
-        if (d >= corner) return 0f
-        val across = corner - d
-        return corner - sqrt((corner * corner - across * across).coerceAtLeast(0f))
-    }
-    val from = corner * 0.22f
-    val to = size.width - from
-    if (to <= from) return
-    val upper = ArrayList<Offset>(SAMPLES + 1)
-    val lower = ArrayList<Offset>(SAMPLES + 1)
-    for (i in 0..SAMPLES) {
-        val x = from + (to - from) * i / SAMPLES
-        val taper = (minOf(x - from, to - x) / (22f * dp)).coerceIn(0f, 1f)
-        val wide = 0.5f + 0.5f * sin(x / (19f * dp))
-        val fine = 0.5f + 0.5f * sin(x / (7.3f * dp) + 2f)
-        val level = touch.glass.levelAt(x / size.width) * taper * touch.depth * dp
-        upper.add(Offset(x, edge(x) - (2.5f + 3.5f * wide + 1.5f * fine) * level))
-        lower.add(Offset(x, edge(x) + (2f + 4f * (1f - wide) + 2f * fine * wide) * level))
-    }
-    val snow = Path().apply {
-        moveTo(upper[0].x, upper[0].y)
-        upper.forEach { lineTo(it.x, it.y) }
-        lower.asReversed().forEach { lineTo(it.x, it.y) }
-        close()
-    }
+    if (!touch.shape.update(touch, size.width, corner, dp)) return
+    val snow = touch.shape.path
     translate(top = 2f * dp) { drawPath(snow, Color(0x3828406A)) }
     drawPath(snow, Color(0xF2FFFFFF))
 
     for (clump in touch.glass.clumps) {
         val age = touch.glass.age(clump)
         val left = (1f - age / GlassTouch.FALL_S).coerceIn(0f, 1f)
-        val at = Offset(clump.x + clump.drift * age * 60f * dp, edge(clump.x) + 450f * dp * age * age)
+        val at = Offset(clump.x + clump.drift * age * 60f * dp, edgeAt(clump.x, size.width, corner) + 450f * dp * age * age)
         val radius = (2f + 3f * clump.size) * dp
         drawCircle(Color.White.copy(alpha = 0.92f * left), radius, at)
         drawCircle(Color.White.copy(alpha = 0.75f * left), radius * 0.55f, at + Offset(radius, -radius * 0.7f))
     }
 }
-
-private const val SAMPLES = 48

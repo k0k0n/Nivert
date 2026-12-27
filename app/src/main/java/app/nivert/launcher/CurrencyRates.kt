@@ -91,7 +91,7 @@ internal object CurrencyHub {
         }
         return try {
             check(conn.responseCode in 200..299) { "HTTP ${conn.responseCode}" }
-            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            BackupLimits.readText(conn.inputStream, BackupLimits.MAX_RATES_BYTES)
         } finally {
             conn.disconnect()
         }

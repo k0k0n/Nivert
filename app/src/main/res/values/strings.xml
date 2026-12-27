@@ -1193,4 +1193,11 @@
     <string name="guide_broken">Something not working?</string>
     <string name="guide_broken_text">Report it in Settings, under the version number</string>
     <string name="samsung_auto_blocker">If your phone stopped the installation, turn off Auto Blocker for a moment: Settings → Security and privacy. Turn it back on after the update.</string>
+    <string name="could_not_open_this_screen">Could not open this on your phone</string>
+    <string name="the_answer_is_too_large">the answer is too large</string>
+    <string name="the_apk_is_too_large">The file is too large, download stopped</string>
+    <string name="the_apk_is_not_nivert">The downloaded file is not Nivert — file rejected</string>
+    <string name="the_apk_is_too_old">The downloaded file is older than announced — file rejected</string>
+    <string name="the_apk_signature_does_not_match">The signature of the downloaded file does not match — file rejected</string>
+    <string name="decrypting">Decrypting…</string>
 </resources>

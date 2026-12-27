@@ -2,6 +2,7 @@ package app.nivert.launcher
 
 import android.util.Log
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -131,6 +132,10 @@ object EncryptedBackupManager {
         return BackupImportResult.Success(restored, restoredAssetsCount = 0)
     }
 
+    /** Sama nazwa pliku, bez katalogów. Null, gdy to nie jest nazwa pliku. */
+    @VisibleForTesting
+    internal fun safeName(path: String): String? = File(path).name.takeUnless { it.isBlank() || it == "." || it == ".." }
+
     private fun importZipPayload(
         context: Context,
         zipBytes: ByteArray,
@@ -167,12 +172,10 @@ object EncryptedBackupManager {
                         when {
                             name == "state.json" -> stateJson = data.toString(Charsets.UTF_8)
                             name.startsWith("custom_icons/") -> {
-                                val safe = File(name.removePrefix("custom_icons/")).name
-                                if (safe.isNotBlank()) extractedIcons[safe] = data
+                                safeName(name.removePrefix("custom_icons/"))?.let { extractedIcons[it] = data }
                             }
                             name.startsWith("photo_widget/") -> {
-                                val safe = File(name.removePrefix("photo_widget/")).name
-                                if (safe.isNotBlank()) extractedPhotos[safe] = data
+                                safeName(name.removePrefix("photo_widget/"))?.let { extractedPhotos[it] = data }
                             }
                         }
                     }
@@ -218,6 +221,8 @@ object EncryptedBackupManager {
 fun BackupPasswordDialog(
     isExport: Boolean,
     errorMessage: String? = null,
+    /** Trwa odszyfrowywanie. Przy mocnym kluczu to na słabszym telefonie parę sekund. */
+    isBusy: Boolean = false,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
@@ -319,7 +324,7 @@ fun BackupPasswordDialog(
                     .clip(RoundedCornerShape(16.dp))
                     .background(LiquidColors.ink(alpha = 0.24f))
                     .border(1.1.dp, LiquidColors.inkLine(alpha = 0.65f), RoundedCornerShape(16.dp))
-                    .clickable {
+                    .clickable(enabled = !isBusy) {
                         if (isExport || password.isNotBlank()) {
                             onConfirm(password)
                         }
@@ -328,6 +333,7 @@ fun BackupPasswordDialog(
             ) {
                 Text(
                     text = when {
+                        isBusy -> str(R.string.decrypting)
                         isExport && password.isBlank() -> str(R.string.save_without_password_nivertbackup)
                         isExport -> str(R.string.encrypt_with_aes_256_and_save)
                         else -> str(R.string.decrypt_and_restore)

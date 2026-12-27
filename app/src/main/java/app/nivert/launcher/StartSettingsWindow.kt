@@ -96,10 +96,10 @@ internal fun StartStage.SettingsWindow() {
                 },
                 onOpenTour = { startTour() },
                 onOpenHomeSettings = {
-                    context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                    openSystemActivity(context, Intent(Settings.ACTION_HOME_SETTINGS))
                 },
                 onOpenNotificationSettings = {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    openSystemActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 },
                 onRequestContactsAccess = {
                     if (hasContactsAccess) {

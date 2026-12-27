@@ -1,6 +1,7 @@
 package app.nivert.launcher
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 
 /**
@@ -19,6 +20,14 @@ object BackupLimits {
     const val MAX_PHOTO_BYTES: Long = 40L * 1024 * 1024
     /** Najwięcej plików w kopii. */
     const val MAX_ENTRIES: Int = 2_000
+
+    /** Odpowiedzi serwerów są małe, zwykle kilkadziesiąt kB. Te granice chronią tylko pamięć telefonu. */
+    const val MAX_ANSWER_BYTES: Long = 2L * 1024 * 1024
+    const val MAX_RATES_BYTES: Long = 1024L * 1024
+
+    /** Tekst odpowiedzi z sieci. Za duża kończy się błędem, jak przerwane połączenie. */
+    fun readText(input: InputStream, maxBytes: Long): String =
+        input.use { readLimited(it, maxBytes) }?.toString(Charsets.UTF_8) ?: throw IOException(str(R.string.the_answer_is_too_large))
 
     /** Czyta cały strumień albo zwraca null, gdy ma więcej niż [maxBytes]. Nie zamyka strumienia. */
     fun readLimited(input: InputStream, maxBytes: Long): ByteArray? {

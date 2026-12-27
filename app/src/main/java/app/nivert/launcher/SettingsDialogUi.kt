@@ -964,7 +964,8 @@ private fun UpdatesPage(
                 SettingsActionRow(
                     label = str(R.string.allow_installing_updates),
                     onClick = {
-                        context.startActivity(
+                        openSystemActivity(
+                            context,
                             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                         )
                     }

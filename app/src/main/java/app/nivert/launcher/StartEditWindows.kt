@@ -425,6 +425,7 @@ internal fun StartStage.BackupAndProfileWindows() {
         showExportBackupDialog = showExportBackupDialog,
         showImportPasswordDialog = pendingEncryptedImportBytes != null,
         importPasswordError = importPasswordError,
+        isDecryptingBackup = isDecryptingBackup,
         settings = settings,
         onDismissProfileEditor = { editingFocusProfileId = null },
         onSaveProfile = { edited ->
@@ -455,10 +456,19 @@ internal fun StartStage.BackupAndProfileWindows() {
         },
         onConfirmImportPassword = { pwd ->
             val bytes = pendingEncryptedImportBytes ?: return@StartScreenBackupAndProfileOverlays
+            if (isDecryptingBackup) return@StartScreenBackupAndProfileOverlays
+            isDecryptingBackup = true
+            importPasswordError = null
             scope.launch {
-                val res = withContext(Dispatchers.IO) {
-                    EncryptedBackupManager.importBackupBytes(context, bytes, password = pwd, installedApps = apps)
+                val res = try {
+                    withContext(Dispatchers.IO) {
+                        EncryptedBackupManager.importBackupBytes(context, bytes, password = pwd, installedApps = apps)
+                    }
+                } finally {
+                    isDecryptingBackup = false
                 }
+                // Okno zamknięte w trakcie: kopia nie może się już wczytać sama.
+                if (pendingEncryptedImportBytes !== bytes) return@launch
                 when (res) {
                     is BackupImportResult.Success -> applyRestoredBackup(res.state, res.restoredAssetsCount)
                     BackupImportResult.WrongPassword -> {

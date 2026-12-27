@@ -4,7 +4,29 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.25 (174)
+## 7.9.26 (175)
+
+### Fixed
+- When you turn off background checks, a downloaded update no longer installs on its own either
+- If your phone does not have a settings screen, Nivert tells you instead of stopping
+
+### Updated
+- Updates: before installing, Nivert also checks the signature, version and size of the downloaded file
+- Backups with a password have stronger encryption. Older backups still open, but older versions of Nivert will not open new ones
+- Snow on weather cards takes less work to draw
+
+**Polski**
+
+### Naprawiono
+- Po wyłączeniu sprawdzania w tle pobrana aktualizacja też już nie zainstaluje się sama
+- Gdy telefon nie ma jakiegoś ekranu ustawień, Nivert o tym mówi, zamiast się zatrzymać
+
+### Zaktualizowano
+- Aktualizacje: przed instalacją Nivert sprawdza też podpis, wersję i rozmiar pobranego pliku
+- Kopie z hasłem mają mocniejsze szyfrowanie. Starsze kopie dalej się otwierają, ale starsze wersje Niverta nie otworzą nowych
+- Śnieg na kartach pogody rysuje się mniejszym kosztem
+
+## 7.9.25 (174) – 2026-12-27
 
 ### Fixed
 - The app library no longer shakes when you keep swiping left past the last page

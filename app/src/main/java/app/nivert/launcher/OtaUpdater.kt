@@ -121,6 +121,10 @@ object OtaHub {
     private const val KEY_DOWNLOADED_SHA256 = "ota_downloaded_sha256"
     private const val LOG_TAG = "OtaHub"
     private const val MIN_APK_BYTES = 100_000L
+
+    /** Nivert waży kilka MB. Większego pliku nie zapisujemy, nawet gdy GitHub nie poda rozmiaru. */
+    @VisibleForTesting
+    internal const val MAX_APK_BYTES = 80L * 1024 * 1024
     /** Publiczne repo z wydaniami. Odczyt bez konta, więc GitHub liczy zapytania na adres sieci (60 na godzinę). */
     private const val REPO = "k0k0n/nivert"
     const val PROJECT_PAGE = "https://github.com/$REPO"
@@ -797,7 +801,7 @@ object OtaHub {
                 return Result.failure(Exception(str(R.string.github_api_returned_code, code)))
             }
 
-            val rawJson = conn.inputStream.bufferedReader().use { it.readText() }
+            val rawJson = BackupLimits.readText(conn.inputStream, BackupLimits.MAX_ANSWER_BYTES)
             parseRelease(rawJson).onSuccess {
                 prefs.edit().putString(KEY_RELEASE_ETAG, conn.getHeaderField("ETag")).putString(KEY_RELEASE_JSON, rawJson).apply()
             }
@@ -901,6 +905,10 @@ object OtaHub {
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
+                        if (downloaded + read > MAX_APK_BYTES) {
+                            partFile.delete()
+                            return Result.failure(Exception(str(R.string.the_apk_is_too_large)))
+                        }
                         output.write(buffer, 0, read)
                         sha256.update(buffer, 0, read)
                         downloaded += read
@@ -930,7 +938,17 @@ object OtaHub {
                     return Result.failure(Exception(str(R.string.the_apk_checksum_does_not_match)))
                 }
             } else {
-                Log.i(LOG_TAG, "Release ${release.tagName} nie podaje sumy SHA-256 — pomijam weryfikację")
+                Log.i(LOG_TAG, "Release ${release.tagName} nie podaje sumy SHA-256, zostaje sprawdzenie podpisu")
+            }
+            if (partFile.length() < MIN_APK_BYTES) {
+                partFile.delete()
+                return Result.failure(Exception(str(R.string.the_downloaded_apk_is_incomplete)))
+            }
+            val problem = ApkCheck.problem(context, partFile, release.versionCode)
+            if (problem != null) {
+                partFile.delete()
+                Log.w(LOG_TAG, "plik odrzucony: $problem")
+                return Result.failure(Exception(problem))
             }
 
             if (outFile.exists()) outFile.delete()

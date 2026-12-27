@@ -140,12 +140,13 @@ internal fun StartStage.handleToggleHideOnly(pkg: String) {
     expandedLibraryCategory = null
 }
 
-internal fun StartStage.openAppDetails(pkg: String) {
+/** Fałsz, gdy telefon nie ma takiego ekranu. Wtedy sam o tym mówi słowami [failure]. */
+internal fun StartStage.openAppDetails(pkg: String, failure: Int = R.string.could_not_open_this_screen): Boolean {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.fromParts("package", pkg, null)
     )
-    context.startActivity(intent)
+    return openSystemActivity(context, intent, failure)
 }
 
 internal fun StartStage.uninstallPackage(pkg: String) {
@@ -155,11 +156,8 @@ internal fun StartStage.uninstallPackage(pkg: String) {
         }
         context.startActivity(intent)
     } catch (_: Exception) {
-        try {
-            openAppDetails(pkg)
+        if (openAppDetails(pkg, failure = R.string.this_app_cant_be_uninstalled)) {
             LiquidToast.show(context, str(R.string.opened_app_info), Toast.LENGTH_SHORT)
-        } catch (_: Exception) {
-            LiquidToast.show(context, str(R.string.this_app_cant_be_uninstalled), Toast.LENGTH_SHORT)
         }
     }
 }

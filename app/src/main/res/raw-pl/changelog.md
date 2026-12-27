@@ -1,5 +1,8 @@
 ### Naprawiono
-- Biblioteka aplikacji nie drga już, gdy przesuwasz palcem w lewo za ostatnią stronę
+- Po wyłączeniu sprawdzania w tle pobrana aktualizacja też już nie zainstaluje się sama
+- Gdy telefon nie ma jakiegoś ekranu ustawień, Nivert o tym mówi, zamiast się zatrzymać
 
-### Dodano
-- Na obu końcach pulpitu strona delikatnie ugina się za palcem i sprężyście wraca
+### Zaktualizowano
+- Aktualizacje: przed instalacją Nivert sprawdza też podpis, wersję i rozmiar pobranego pliku
+- Kopie z hasłem mają mocniejsze szyfrowanie. Starsze kopie dalej się otwierają, ale starsze wersje Niverta nie otworzą nowych
+- Śnieg na kartach pogody rysuje się mniejszym kosztem

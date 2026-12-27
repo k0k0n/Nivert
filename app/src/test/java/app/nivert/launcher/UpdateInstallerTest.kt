@@ -226,6 +226,17 @@ class UpdateInstallerTest {
         assertEquals(6 * 3_600_000L, scheduler.allPendingJobs.single().intervalMillis)
     }
 
+    @Test fun turningChecksOffStopsTheWaitingUpdateToo() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        UpdateCheckJob.schedule(context)
+        UpdateCheckJob.lookAgainSoon(context)
+        assertEquals(2, scheduler.allPendingJobs.size)
+        OtaHub.setAutoCheckEnabled(context, false)
+        assertEquals(0, scheduler.allPendingJobs.size)
+        OtaHub.setAutoCheckEnabled(context, true)
+        assertEquals(1, scheduler.allPendingJobs.size)
+    }
+
     @Test fun recentCheckEndsTheJobAtOnce() {
         context.getSharedPreferences("nivert_ota_prefs", 0).edit().putLong("ota_last_check_ms", System.currentTimeMillis()).commit()
         var done = 0

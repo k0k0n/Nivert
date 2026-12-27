@@ -389,7 +389,7 @@ private fun StartStage.HomeStep(visit: Int, onNext: () -> Unit, onBack: (() -> U
         title = str(R.string.guide_home_title),
         lead = str(R.string.guide_home_lead),
         primary = str(if (isDefault) R.string.guide_next else R.string.guide_home_set),
-        onPrimary = { if (isDefault) onNext() else openSafely(context, Intent(Settings.ACTION_HOME_SETTINGS)) },
+        onPrimary = { if (isDefault) onNext() else openSystemActivity(context, Intent(Settings.ACTION_HOME_SETTINGS)) },
         onBack = onBack,
         secondary = if (isDefault) null else str(R.string.not_now),
         onSecondary = onNext
@@ -533,7 +533,7 @@ private fun StartStage.AccessStep(visit: Int, onNext: () -> Unit, onBack: (() ->
         onBack = onBack
     ) {
         AccessRow(1, LiquidIconKind.BELL, str(R.string.notification_access), str(R.string.guide_access_notifications), notifications) {
-            openSafely(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            openSystemActivity(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
         AccessRow(2, LiquidIconKind.CALENDAR, str(R.string.guide_calendar), str(R.string.guide_access_calendar), calendar) {
             launchers.calendar.launch(Manifest.permission.READ_CALENDAR)
@@ -576,7 +576,7 @@ private fun StartStage.DoneStep(visit: Int, onBack: (() -> Unit)?) {
     ) {
         GuideRow(1, LiquidIconKind.MESSAGE, str(R.string.guide_keyboard), str(R.string.guide_keyboard_text)) {
             GuidePill(str(if (keyboard) R.string.guide_open else R.string.guide_see)) {
-                if (keyboard) onLaunchApp(KEYBOARD_PACKAGE) else openSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse(SITE)))
+                if (keyboard) onLaunchApp(KEYBOARD_PACKAGE) else openSystemActivity(context, Intent(Intent.ACTION_VIEW, Uri.parse(SITE)))
             }
         }
         GuideRow(2, LiquidIconKind.DOWNLOAD, str(R.string.updates), str(R.string.guide_updates_text), selected = notified) {
@@ -584,10 +584,4 @@ private fun StartStage.DoneStep(visit: Int, onBack: (() -> Unit)?) {
         }
         GuideRow(3, LiquidIconKind.INFO, str(R.string.guide_broken), str(R.string.guide_broken_text))
     }
-}
-
-/** Nie każdy telefon ma każdy ekran ustawień. */
-private fun openSafely(context: Context, intent: Intent) {
-    runCatching { context.startActivity(intent) }
-        .onFailure { LiquidToast.show(context, str(R.string.could_not_open_access_settings), android.widget.Toast.LENGTH_SHORT) }
 }
