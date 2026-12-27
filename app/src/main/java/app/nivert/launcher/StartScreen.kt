@@ -132,6 +132,7 @@ fun StartScreen(
                 HoldMenu()
                 LibraryCategoryPickerWindow()
                 UpdatePopupHost()
+                TourWindow()
                 // Nad wszystkimi oknami, ale pod komunikatami: te potwierdzają zgody udzielone w przewodniku.
                 GuideWindow()
                 ToastHost(settings, Modifier.align(Alignment.BottomCenter))

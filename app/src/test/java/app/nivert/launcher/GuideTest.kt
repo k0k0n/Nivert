@@ -21,9 +21,9 @@ class GuideTest {
     fun welcomeAndDoneHaveNoNumber() {
         assertNull(GuideRules.number(GuideStep.WELCOME, glassPhoto = true))
         assertNull(GuideRules.number(GuideStep.DONE, glassPhoto = true))
-        assertEquals(1 to 7, GuideRules.number(GuideStep.HOME, glassPhoto = true))
-        assertEquals(7 to 7, GuideRules.number(GuideStep.WIDGETS, glassPhoto = true))
-        assertEquals(6 to 6, GuideRules.number(GuideStep.WIDGETS, glassPhoto = false))
+        assertEquals(1 to 5, GuideRules.number(GuideStep.HOME, glassPhoto = true))
+        assertEquals(5 to 5, GuideRules.number(GuideStep.ACCESS, glassPhoto = true))
+        assertEquals(4 to 4, GuideRules.number(GuideStep.ACCESS, glassPhoto = false))
     }
 
     @Test

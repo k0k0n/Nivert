@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Kroki przewodnika w kolejności pokazywania. */
-internal enum class GuideStep { WELCOME, HOME, THEME, PHOTO, WEATHER, ACCESS, GESTURES, WIDGETS, DONE }
+internal enum class GuideStep { WELCOME, HOME, THEME, PHOTO, WEATHER, ACCESS, DONE }
 
 internal object GuideRules {
     /** Zdjęcie w szkle ma sens tylko tam, gdzie szkło je załamie, więc poza tym przypadkiem kroku nie ma. */
@@ -45,6 +45,7 @@ internal object Guide {
 
     /** [isNew] = na dysku nie było jeszcze żadnego pulpitu. */
     fun load(context: Context, isNew: Boolean) {
+        Tour.load(context)
         if (isNew) go(context, GuideStep.WELCOME)
         else _step.value = prefs(context).getString(KEY, null)?.let { saved -> GuideStep.entries.firstOrNull { it.name == saved } }
     }

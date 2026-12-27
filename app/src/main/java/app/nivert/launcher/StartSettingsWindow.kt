@@ -94,6 +94,7 @@ internal fun StartStage.SettingsWindow() {
                     showSettings = false
                     Guide.start(context)
                 },
+                onOpenTour = { startTour() },
                 onOpenHomeSettings = {
                     context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 },

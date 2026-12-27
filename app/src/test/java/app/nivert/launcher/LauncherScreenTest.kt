@@ -100,6 +100,8 @@ class LauncherScreenTest {
         TileStorage.saveState(storage, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
         while (TileStorage.loadState(storage)?.stepGoal != mark) Thread.sleep(5)
         FreshNews.done(context)
+        Guide.done(context)
+        Tour.go(context, null)
         launcher = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true)
         repeat(100) { if ("Apka 0" !in shown()) pass(100) } // Aplikacje wczytują się w tle.
         pass(1_500)
@@ -676,9 +678,9 @@ class LauncherScreenTest {
         assertShown("Cześć! To Twój nowy ekran główny", "Zaczynamy", "Pomiń przewodnik")
         tap("Zaczynamy")
         // W teście Nivert jest jedynym ekranem głównym, więc nie ma już czego ustawiać.
-        assertShown("Ustaw Nivert jako ekran główny", "Krok 1 z 7", "Teraz: Nivert", "Włączone")
+        assertShown("Ustaw Nivert jako ekran główny", "Krok 1 z 5", "Teraz: Nivert", "Włączone")
         tap("Dalej")
-        assertShown("Jak ma wyglądać?", "Krok 2 z 7", "Płynne szkło", "Paleta", "Klasyczny")
+        assertShown("Jak ma wyglądać?", "Krok 2 z 5", "Płynne szkło", "Paleta", "Klasyczny")
         tap("Dalej")
         assertShown("Twoje zdjęcie w szkle", "Wybierz zdjęcie", "Nie teraz")
         // Wybrane zdjęcie staje się tapetą i włącza szkło.
@@ -694,11 +696,7 @@ class LauncherScreenTest {
         tap("Dalej")
         assertShown("Zgody, tylko jeśli chcesz", "Kontakty", "Zezwól", "Włączone") // Kontakty dostał przed testem.
         tap("Dalej")
-        assertShown("Pięć gestów i już", "W górę", "W dół", "Biblioteka aplikacji")
-        tap("Dalej")
-        assertShown("Ułóż pulpit po swojemu", "Krok 7 z 7", "Zmień rozmiar")
-        tap("Dalej")
-        assertShown("Gotowe. Miłego używania", "Klawiatura Nivertype", "Przejdź do pulpitu")
+        assertShown("Gotowe. Miłego używania", "Klawiatura Nivertype", "Pokaż mi, jak to działa", "Przejdź do pulpitu")
         tap("Przejdź do pulpitu")
         assertHidden("Gotowe. Miłego używania")
         assertShown("Apka 0")
@@ -764,6 +762,86 @@ class LauncherScreenTest {
         tap("Pomiń przewodnik")
         tap("Przejdź do pulpitu")
         assertHidden("Przejdź do pulpitu")
+    }
+
+    /** Cała nauka na prawdziwym pulpicie: krok mija dopiero po wykonaniu, a karta nie przeszkadza w ćwiczeniu. */
+    @Test fun tourTeachesByDoing() {
+        Guide.go(context, GuideStep.DONE)
+        pass(2_000)
+        tap("Pokaż mi, jak to działa")
+        assertShown("Ćwiczenie 1 z 9", "Usuń zbędną ikonę")
+        pass(5_000)
+        assertShown("Ćwiczenie 1 z 9") // Samo nic nie przeskakuje.
+        hold("Apka 1")
+        assertTrue(shown().any { it.startsWith("Stuknij „Usuń z ekranu głównego”") })
+        tap("Usuń z ekranu głównego")
+        pass(1_500)
+        assertHidden("Apka 1")
+        assertShown("Znajdź wszystkie aplikacje")
+        repeat(2) { swipe(RIGHT, LEFT) }
+        pass(1_500)
+        assertShown("Dodaj ikonę na pulpit")
+
+        // Ktoś zabłądził: podpowiedź mówi, jak wrócić do Biblioteki.
+        swipe(LEFT, RIGHT)
+        assertTrue(shown().any { it.startsWith("Przesuwaj palcem w lewo") })
+        swipe(RIGHT, LEFT)
+        hold("Apka 1")
+        assertTrue(shown().any { it.startsWith("Stuknij „Dodaj do ekranu głównego”") })
+        tap("Dodaj do ekranu głównego")
+        pass(2_000)
+        assertShown("Wróć na pulpit")
+        swipe(LEFT, RIGHT)
+        pass(1_500)
+        assertShown("Ćwiczenie 5 z 9")
+        home()
+        assertShown("Zmień układ pulpitu")
+        editMode()
+        pass(1_500)
+        assertShown("Dodaj widżet")
+        Tour.load(context)
+        assertEquals("po restarcie dalej w tym samym miejscu", TourStep.WIDGET, Tour.step.value)
+        tap("Widżet")
+        assertTrue(shown().any { it.startsWith("Przesuwaj listę palcem") })
+        tap("Zegar analogowy")
+        pass(1_500)
+        assertShown("Przesuń ikonę lub widżet")
+        val from = place("Apka 0") - Offset(0f, 60f)
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        screen.performTouchInput { down(from) }
+        pass(900)
+        for (i in 1..20) {
+            screen.performTouchInput { moveTo(from - Offset(0f, 13f * i)) }
+            pass(32)
+        }
+        pass(500)
+        screen.performTouchInput { up() }
+        pass(2_000)
+        assertShown("Zapisz zmiany")
+        tap("Gotowe")
+        pass(1_500)
+        assertShown("Znajdź aplikację")
+        tap("Szukaj")
+        pass(1_500)
+        home()
+        assertShown("To już wszystko")
+        tap("Zamknij")
+        assertHidden("To już wszystko")
+        assertNull(Tour.step.value)
+    }
+
+    @Test fun tourCanBeEndedAndOpenedFromSettings() {
+        pass(3_000)
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("nauka")
+        pass(1_000)
+        tap("Nauka pulpitu")
+        pass(1_500)
+        assertShown("Ćwiczenie 1 z 9", "Apka 0")
+        tap("Zakończ naukę")
+        assertHidden("Ćwiczenie 1 z 9")
+        assertNull(Tour.step.value)
     }
 
     @Test fun homeMenusOpenTheirWindows() {

@@ -148,8 +148,6 @@ private fun StartStage.GuideScreen() {
                     GuideStep.PHOTO -> PhotoStep(forward, onBack)
                     GuideStep.WEATHER -> WeatherStep(forward, onBack)
                     GuideStep.ACCESS -> AccessStep(visit, forward, onBack)
-                    GuideStep.GESTURES -> GesturesStep(forward, onBack)
-                    GuideStep.WIDGETS -> WidgetsStep(powerSaving, forward, onBack)
                     GuideStep.DONE -> DoneStep(visit, onBack)
                 }
             }
@@ -183,7 +181,7 @@ private fun GuideProgress(number: Pair<Int, Int>?, onSkip: () -> Unit) {
     Column(Modifier.fillMaxWidth().height(58.dp)) {
         if (number == null) return@Column
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str(R.string.guide_step_of, number.first, number.second), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(str(R.string.guide_step_of, number.first, number.second), color = Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             GuideLink(str(R.string.guide_skip), Ink, onSkip)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}) {
@@ -219,7 +217,7 @@ private fun GuidePage(
             head?.invoke()
             Column(Modifier.rise(0), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, color = Ink, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text(lead, color = Muted, fontSize = 15.sp, lineHeight = 23.sp)
+                Text(lead, color = Muted, fontSize = 17.sp, lineHeight = 25.sp)
             }
             content()
         }
@@ -248,14 +246,14 @@ private fun GuideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Text(label, color = Night, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Night, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun GuideLink(label: String, color: Color, onClick: () -> Unit) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 6.dp)) {
-        Text(label, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -295,8 +293,8 @@ private fun GuideRow(
     ) {
         LiquidIcon(icon, iconModifier, size = 22.dp, tint = Ink)
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text(text, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(title, color = Ink, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
         }
         end?.invoke()
     }
@@ -308,7 +306,7 @@ private fun GuidePill(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = Modifier.clip(CircleShape).background(Ink).clickable(onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 14.dp)
     ) {
-        Text(label, color = Night, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = Night, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -334,7 +332,7 @@ private fun GuideTick(description: String) {
 private fun GuideNote(order: Int, text: String) {
     Row(Modifier.rise(order), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LiquidIcon(LiquidIconKind.INFO, size = 18.dp, tint = Color(0xFF9FC3FF))
-        Text(text, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text(text, color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
     }
 }
 
@@ -560,80 +558,20 @@ private fun AccessRow(order: Int, icon: LiquidIconKind, title: String, text: Str
 }
 
 @Composable
-private fun StartStage.GesturesStep(onNext: () -> Unit, onBack: (() -> Unit)?) {
-    // Strzałki lekko „popychają” w swoją stronę, żeby było widać ruch.
-    val nudge by rememberInfiniteTransition(label = "nudge").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "nudge"
-    )
-    fun towards(x: Float, y: Float, turn: Float) = Modifier.graphicsLayer {
-        translationX = x * nudge * 5.dp.toPx()
-        translationY = y * nudge * 5.dp.toPx()
-        rotationZ = turn
-    }
-    GuidePage(
-        title = str(R.string.guide_gestures_title),
-        lead = str(R.string.guide_gestures_lead),
-        primary = str(R.string.guide_next),
-        onPrimary = onNext,
-        onBack = onBack
-    ) {
-        GuideRow(1, LiquidIconKind.ARROW_UP, str(R.string.guide_swipe_up), settings.swipeUpAction.label, iconModifier = towards(0f, -1f, 0f))
-        GuideRow(2, LiquidIconKind.ARROW_UP, str(R.string.guide_swipe_down), settings.swipeDownAction.label, iconModifier = towards(0f, 1f, 180f))
-        GuideRow(3, LiquidIconKind.ARROW_UP, str(R.string.guide_swipe_right), str(R.string.today_page), iconModifier = towards(1f, 0f, 90f))
-        GuideRow(4, LiquidIconKind.ARROW_UP, str(R.string.guide_swipe_left), str(R.string.app_library), iconModifier = towards(-1f, 0f, -90f))
-        GuideRow(5, LiquidIconKind.PIN, str(R.string.guide_hold), str(R.string.edit_home_screen))
-    }
-}
-
-@Composable
-private fun WidgetsStep(powerSaving: Boolean, onNext: () -> Unit, onBack: (() -> Unit)?) {
-    GuidePage(
-        title = str(R.string.guide_widgets_title),
-        lead = str(R.string.guide_widgets_lead),
-        primary = str(R.string.guide_next),
-        onPrimary = onNext,
-        onBack = onBack
-    ) {
-        GuideRow(1, LiquidIconKind.PLUS, str(R.string.add_widget), str(R.string.guide_widgets_add))
-        GuideRow(2, LiquidIconKind.RESIZE, str(R.string.guide_widgets_resize), str(R.string.guide_widgets_resize_text))
-        GuideRow(3, LiquidIconKind.WIDGET_GRID, str(R.string.guide_widgets_move), str(R.string.guide_widgets_move_text))
-        GuideRow(4, LiquidIconKind.MINUS, str(R.string.guide_widgets_remove), str(R.string.guide_widgets_remove_text))
-        GuideRow(5, LiquidIconKind.CHECK, str(R.string.done), str(R.string.guide_widgets_done))
-        WidgetShow(powerSaving)
-    }
-}
-
-/** Mały pokaz: karta rozciąga się z 2×2 do 4×2 i wraca. */
-@Composable
-private fun WidgetShow(still: Boolean) {
-    val stretch = if (still) {
-        1f
-    } else {
-        val moving by rememberInfiniteTransition(label = "widget").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(1_700, delayMillis = 500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "stretch"
-        )
-        moving
-    }
-    Box(Modifier.rise(6).fillMaxWidth().height(86.dp).clearAndSetSemantics {}) {
-        Box(
-            contentAlignment = Alignment.BottomEnd,
-            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.48f + 0.52f * stretch).guideCard(selected = true).padding(8.dp)
-        ) {
-            Text(if (stretch > 0.5f) "4×2" else "2×2", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
 private fun StartStage.DoneStep(visit: Int, onBack: (() -> Unit)?) {
     val keyboard = remember(visit) { context.packageManager.getLaunchIntentForPackage(KEYBOARD_PACKAGE) != null }
     val notified = remember(visit, hasPostNotificationsAccess) { OtaHub.canNotify(context) }
     GuidePage(
         title = str(R.string.guide_done_title),
         lead = str(R.string.guide_done_lead),
-        primary = str(R.string.guide_finish),
-        onPrimary = { Guide.done(context) },
+        primary = str(R.string.guide_practice),
+        onPrimary = {
+            Guide.done(context)
+            startTour()
+        },
         onBack = onBack,
+        secondary = str(R.string.guide_finish),
+        onSecondary = { Guide.done(context) },
         head = { GuideLogo(null) }
     ) {
         GuideRow(1, LiquidIconKind.MESSAGE, str(R.string.guide_keyboard), str(R.string.guide_keyboard_text)) {

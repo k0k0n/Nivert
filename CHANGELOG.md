@@ -6,11 +6,23 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 
 ## 7.9.23 (172)
 
+### Added
+- Learn the home screen: 9 short exercises on your real home screen. They show how to remove and add an icon, add a widget, move things around and find an app. Start them after the guide or in Settings → Learn the home screen
+
+### Updated
+- The getting started guide is shorter and has larger text
+
 ### Fixed
 - When you go from search to Settings, the Settings card no longer shrinks to half for a moment while the keyboard goes away
 - The keyboard in search arrives without a small jump at the end and slides down more smoothly
 
 **Polski**
+
+### Dodano
+- Nauka pulpitu: 9 krótkich ćwiczeń na Twoim prawdziwym pulpicie. Pokazują, jak usunąć i dodać ikonę, dodać widżet, przesunąć elementy i znaleźć aplikację. Włączysz ją po przewodniku albo w Ustawieniach → Nauka pulpitu
+
+### Zaktualizowano
+- Przewodnik na start jest krótszy i ma większe litery
 
 ### Naprawiono
 - Przy przejściu z wyszukiwarki do Ustawień karta Ustawień nie kurczy się już na chwilę do połowy, gdy znika klawiatura

@@ -107,6 +107,7 @@ data class SettingsDialogActions(
     val onDetectGps: () -> Unit,
     val onOpenHomeSettings: () -> Unit,
     val onOpenGuide: () -> Unit,
+    val onOpenTour: () -> Unit,
     val onOpenNotificationSettings: () -> Unit,
     val onRequestContactsAccess: () -> Unit,
     val onRequestCalendarAccess: () -> Unit,
@@ -609,7 +610,8 @@ private fun SettingsRootPage(
                     foldForSearch(settingsSearchKeywords[r]?.let { str(it) }.orEmpty()).contains(query))
         }
         val guideMatches = foldForSearch(str(R.string.guide)).contains(query)
-        if (matches.isEmpty() && !guideMatches) {
+        val tourMatches = foldForSearch(str(R.string.tour)).contains(query)
+        if (matches.isEmpty() && !guideMatches && !tourMatches) {
             Text(
                 text = str(R.string.no_results_for, searchQuery.trim()),
                 color = SettingsTokens.Secondary,
@@ -627,6 +629,9 @@ private fun SettingsRootPage(
                 }
                 if (guideMatches) {
                     SettingsNavRow(label = str(R.string.guide), icon = LiquidIconKind.COMPASS, iconColor = SettingsTokens.Indigo, onClick = actions.onOpenGuide)
+                }
+                if (tourMatches) {
+                    SettingsNavRow(label = str(R.string.tour), icon = LiquidIconKind.PIN, iconColor = SettingsTokens.Indigo, onClick = actions.onOpenTour)
                 }
             }
         }
@@ -699,6 +704,12 @@ private fun SettingsRootPage(
             icon = LiquidIconKind.COMPASS,
             iconColor = SettingsTokens.Indigo,
             onClick = actions.onOpenGuide
+        )
+        SettingsNavRow(
+            label = str(R.string.tour),
+            icon = LiquidIconKind.PIN,
+            iconColor = SettingsTokens.Indigo,
+            onClick = actions.onOpenTour
         )
         SettingsNavRow(
             label = str(R.string.default_launcher),
