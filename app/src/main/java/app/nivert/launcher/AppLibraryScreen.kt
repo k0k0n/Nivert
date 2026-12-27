@@ -106,37 +106,7 @@ fun AppLibraryPage(
     val keyboardController = LocalSoftwareKeyboardController.current
     val glassPalette = LocalGlassPalette.current
 
-    val pullToListThresholdPx = with(density) { 54.dp.toPx() }
     val pullToCategoriesThresholdPx = with(density) { 78.dp.toPx() }
-
-    val categoriesPullConnection = remember(pullToListThresholdPx) {
-        object : NestedScrollConnection {
-            var accumulatedPull = 0f
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f && !isListMode) {
-                    accumulatedPull += available.y
-                    if (accumulatedPull >= pullToListThresholdPx) {
-                        accumulatedPull = 0f
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isListMode = true
-                    }
-                } else if (available.y < 0f) {
-                    accumulatedPull = 0f
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                accumulatedPull = 0f
-                return Velocity.Zero
-            }
-        }
-    }
 
     val listPullBackConnection = remember(pullToCategoriesThresholdPx) {
         object : NestedScrollConnection {
@@ -438,7 +408,6 @@ fun AppLibraryPage(
                 contentPadding = listPadding,
                 modifier = listModifier
                     .pageEdges(reorder.grid, lensSurface, PAGE_HEADER)
-                    .nestedScroll(categoriesPullConnection)
                     // Przytrzymanie wolnego miejsca = tryb edycji (jak na pulpicie).
                     .pointerInput(Unit) {
                         detectTapGestures(
