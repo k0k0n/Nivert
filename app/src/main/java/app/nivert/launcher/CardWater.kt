@@ -41,6 +41,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.delay
 
 // Karta jak szklanka z wodą: w muzyce się napełnia, w minutniku opróżnia.
 
@@ -145,6 +146,7 @@ private fun rememberWaterMotion(place: () -> Float, flow: Float, held: Boolean, 
     val saving = LocalLightLook.current
     val latest by rememberUpdatedState(place)
     val seen = LocalPageSeen.current
+    val resting = LocalScreenResting.current
     LaunchedEffect(flow, held, active, saving, owner, seen) {
         if (!active) return@LaunchedEffect
         if (saving) {
@@ -154,6 +156,7 @@ private fun rememberWaterMotion(place: () -> Float, flow: Float, held: Boolean, 
         owner.whileSeen(seen) {
             var last = withFrameNanos { it }
             while (true) {
+                if (resting()) delay(ScreenRest.SLOW_WAIT_MS)
                 val now = withFrameNanos { it }
                 // Fale są wolne, więc 60 klatek wystarcza także na ekranie 120 Hz.
                 if (now - last < FRAME_NS) continue

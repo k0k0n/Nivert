@@ -123,6 +123,13 @@ internal fun StartStage.RemindAboutTasks() {
     }
 }
 
+/** Pilnuje, kiedy ozdobny ruch może zasnąć. */
+@Composable
+internal fun StartStage.WatchRest() {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) { screenRest.watch(owner) { fingerOnScreen } }
+}
+
 /** Wyszukiwarka otwiera się i zamyka jednym ruchem, a jej okno czeka gotowe. */
 @Composable
 internal fun StartStage.PrepareSearch() {

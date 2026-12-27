@@ -58,6 +58,7 @@ fun StartScreen(
 
         KeepPagesInOrder()
         AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger, openTasksTrigger)
+        WatchRest()
         PrepareSearch()
         DropEmptyPages()
         KeepDataFresh()
@@ -75,6 +76,7 @@ fun StartScreen(
             LocalMarqueeRound provides rememberMarqueeRound(returnFromAppTrigger),
             LocalLiquidLens provides scenery.lens,
             LocalLightLook provides scenery.isLight,
+            LocalScreenResting provides { screenRest.resting },
             LocalWallpaperRims provides scenery.rims.takeIf { scenery.rimPen != null },
             LocalWindowPanes provides scenery.panes.takeIf { scenery.lens },
             LocalMarqueeActive provides (

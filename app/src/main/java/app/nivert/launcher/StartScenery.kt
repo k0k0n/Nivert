@@ -63,7 +63,8 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     val tiltState = rememberDepthTiltState(
         enabled = settings.depth3DMode != Depth3DMode.OFF && !isLight && !isEditMode && !isTodayEditMode && !anyOverlayOpen,
         // Przy rozwiniętej wyspie efekt 3D stoi: pulpit jest rozmyty, a każdy ruch telefonu liczyłby go od nowa.
-        isPausedProvider = { pagerState.isScrollInProgress || islandExpanded.value }
+        isPausedProvider = { pagerState.isScrollInProgress || islandExpanded.value },
+        isRestingProvider = { screenRest.resting }
     )
     val systemPalette = rememberWallpaperGlassPalette(
         adaptiveEnabled = settings.adaptiveWallpaperTint,

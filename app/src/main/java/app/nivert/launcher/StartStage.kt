@@ -185,6 +185,7 @@ internal class StartStage(
     /** Ukryta wyszukiwarka jest już zbudowana i otworzy się bez zacięcia. */
     var searchPrepared by mutableStateOf(false)
     var fingerOnScreen by mutableStateOf(false)
+    val screenRest = ScreenRest()
 
     // Stan czytany tylko w efektach i rysowaniu: rozwinięcie wyspy nie może składać całego pulpitu od nowa.
     val islandExpanded = mutableStateOf(false)

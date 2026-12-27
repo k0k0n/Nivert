@@ -35,7 +35,9 @@ import kotlin.math.sign
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 data class TiltState(
     val x: Float = 0f,
@@ -139,11 +141,14 @@ internal fun IconShapeOption.glassCorner(size: Dp): Dp? = when (this) {
 @Composable
 fun rememberDepthTiltState(
     enabled: Boolean,
-    isPausedProvider: () -> Boolean = { false }
+    isPausedProvider: () -> Boolean = { false },
+    isRestingProvider: () -> Boolean = { false }
 ): State<TiltState> {
     val context = LocalContext.current
     val tiltState = remember { mutableStateOf(TiltState()) }
     val latestPausedProvider by rememberUpdatedState(isPausedProvider)
+    val latestRestingProvider by rememberUpdatedState(isRestingProvider)
+    val scope = rememberCoroutineScope()
 
     // Thread-safe volatile bridge: written by the sensor, read by the Compose frame loop
     val targetHolder = remember { TiltTargetHolder() }
@@ -292,7 +297,30 @@ fun rememberDepthTiltState(
             }
         }
 
-        whileResumed(context, start = ::register, stop = ::unregister)
+        /** Czujnik gaśnie, a pulpit wraca na środek płynnie, a nie skokiem jak przy wyjściu z launchera. */
+        fun doze() {
+            if (!isRegistered) return
+            sensorManager.unregisterListener(listener)
+            isRegistered = false
+            targetHolder.isActive = false
+            targetHolder.targetX = 0f
+            targetHolder.targetY = 0f
+            wake.trySend(Unit)
+        }
+
+        var watching: Job? = null
+        whileResumed(
+            context,
+            start = {
+                watching?.cancel()
+                register()
+                watching = scope.launch { snapshotFlow { latestRestingProvider() }.collect { if (it) doze() else register() } }
+            },
+            stop = {
+                watching?.cancel()
+                unregister()
+            }
+        )
     }
 
     // Wygładzanie śpi, dopóki czujnik nie zgłosi wyraźnego ruchu: bez odpytywania i bez pracy w tle.
