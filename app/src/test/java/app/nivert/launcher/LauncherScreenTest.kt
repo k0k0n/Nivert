@@ -329,7 +329,6 @@ class LauncherScreenTest {
         assertShown("Apka 0")
     }
 
-    /** Pole zostaje złożone na sąsiedniej stronie, więc samo nie zgubi fokusu ani klawiatury. */
     /**
      * Za skrajną stroną nic nie ma, więc ekran tylko lekko się ugina i po puszczeniu wraca. Za Biblioteką odjeżdżał
      * o odstęp między stronami, wracał i tak w kółko, dopóki palec jechał.
@@ -370,6 +369,7 @@ class LauncherScreenTest {
         assertShown("Apka 0")
     }
 
+    /** Pole zostaje złożone na sąsiedniej stronie, więc samo nie zgubi fokusu ani klawiatury. */
     @Test fun keyboardLeavesWithTheLibrary() {
         fun openSearch() {
             repeat(3) { if ("Biblioteka aplikacji" !in shown()) swipe(RIGHT, LEFT) }
