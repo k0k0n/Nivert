@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.23 (172)
+## 7.9.24 (173)
+
+### Fixed
+- Learn the home screen: an icon menu opens after you let go, and the exercise now says so. While you hold an icon, the card tells you to lift your finger
+
+**Polski**
+
+### Naprawiono
+- Nauka pulpitu: menu ikony otwiera się po puszczeniu palca i ćwiczenie mówi to teraz wprost. Gdy trzymasz ikonę, karta podpowiada, żeby puścić
+
+## 7.9.23 (172) – 2026-12-27
 
 ### Added
 - Learn the home screen: 9 short exercises on your real home screen. They show how to remove and add an icon, add a widget, move things around and find an app. Start them after the guide or in Settings → Learn the home screen

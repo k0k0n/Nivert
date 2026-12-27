@@ -772,7 +772,14 @@ class LauncherScreenTest {
         assertShown("Ćwiczenie 1 z 9", "Usuń zbędną ikonę")
         pass(5_000)
         assertShown("Ćwiczenie 1 z 9") // Samo nic nie przeskakuje.
-        hold("Apka 1")
+        // Menu otwiera dopiero puszczenie. Kto trzyma palec dalej, ma się o tym dowiedzieć.
+        val icon = place("Apka 1")
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { down(icon) }
+        pass(3_000)
+        assertShown("Teraz puść palec, a otworzy się menu.")
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { up() }
+        pass(1_000)
+        assertHidden("Teraz puść palec, a otworzy się menu.")
         assertTrue(shown().any { it.startsWith("Stuknij „Usuń z ekranu głównego”") })
         tap("Usuń z ekranu głównego")
         pass(1_500)

@@ -1,6 +1,9 @@
 package app.nivert.launcher
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +25,8 @@ internal enum class TourMenu { NONE, LIBRARY, ICON, OTHER }
 internal data class TourView(
     val place: TourPlace = TourPlace.HOME,
     val menu: TourMenu = TourMenu.NONE,
+    /** Ikona jest już przytrzymana, a menu otworzy się dopiero po puszczeniu. */
+    val held: Boolean = false,
     val editing: Boolean = false,
     val picking: Boolean = false,
     val searching: Boolean = false,
@@ -60,6 +65,7 @@ internal object TourRules {
 
     fun hint(step: TourStep, now: TourView): TourHint = when (step) {
         TourStep.REMOVE -> when {
+            now.held -> TourHint(R.string.tour_remove, R.string.tour_let_go, TourMove.HOLD)
             now.menu != TourMenu.NONE -> TourHint(R.string.tour_remove, R.string.tour_remove_menu, TourMove.TAP)
             now.place != TourPlace.HOME -> returnHome(R.string.tour_remove, now)
             else -> TourHint(R.string.tour_remove, R.string.tour_remove_text, TourMove.HOLD)
@@ -68,6 +74,7 @@ internal object TourRules {
         TourStep.ADD_APP -> TourHint(
             R.string.tour_add_app,
             when {
+                now.held -> R.string.tour_let_go
                 now.menu == TourMenu.LIBRARY -> R.string.tour_add_app_menu
                 now.place == TourPlace.LIBRARY -> R.string.tour_add_app_text
                 else -> R.string.tour_library_text
@@ -108,6 +115,9 @@ internal object TourRules {
 /** Nauka pulpitu. Ćwiczenie leży na dysku, bo po drodze można trafić do innej aplikacji i wrócić. */
 internal object Tour {
     private const val KEY = "nauka"
+
+    /** Ktoś właśnie trzyma palec na ikonie: nauka mówi wtedy, żeby go puścić. */
+    var iconHeld by mutableStateOf(false)
 
     private val _step = MutableStateFlow<TourStep?>(null)
     /** Null = nikt się teraz nie uczy. */

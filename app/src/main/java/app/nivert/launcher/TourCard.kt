@@ -63,6 +63,7 @@ private fun StartStage.tourView() = TourView(
         is HapticMenuTarget.HomeTarget, is HapticMenuTarget.DockTarget, is HapticMenuTarget.DockFolderTarget -> TourMenu.ICON
         else -> TourMenu.OTHER
     },
+    held = Tour.iconHeld,
     editing = isEditMode,
     picking = showWidgetPicker || widgetCreator != null,
     searching = showSearch,
@@ -217,7 +218,7 @@ private fun TourButton(label: String, modifier: Modifier = Modifier, filled: Boo
 private fun MovePicture(move: TourMove) {
     val phase by rememberInfiniteTransition(label = "move").animateFloat(
         0f, 1f,
-        infiniteRepeatable(tween(if (move == TourMove.HOLD) 1_500 else 1_200, delayMillis = 250, easing = if (move == TourMove.HOLD) LinearEasing else FastOutSlowInEasing), RepeatMode.Restart),
+        infiniteRepeatable(tween(if (move == TourMove.HOLD) 1_900 else 1_200, delayMillis = 250, easing = if (move == TourMove.HOLD) LinearEasing else FastOutSlowInEasing), RepeatMode.Restart),
         label = "move"
     )
     Canvas(Modifier.size(60.dp).clearAndSetSemantics {}) {
@@ -236,9 +237,12 @@ private fun MovePicture(move: TourMove) {
                 drawCircle(Color.White, finger, at)
             }
             TourMove.HOLD -> {
+                // Obręcz się wypełnia, a potem palec się unosi: menu otwiera dopiero puszczenie.
+                val filled = (phase / 0.7f).coerceAtMost(1f)
+                val up = ((phase - 0.7f) / 0.2f).coerceIn(0f, 1f)
                 drawCircle(Edge.copy(alpha = 0.25f), ring, style = Stroke(line))
-                drawArc(Edge, -90f, 360f * phase, false, center - Offset(ring, ring), Size(ring * 2, ring * 2), style = Stroke(line, cap = StrokeCap.Round))
-                drawCircle(Color.White, finger)
+                drawArc(Edge, -90f, 360f * filled, false, center - Offset(ring, ring), Size(ring * 2, ring * 2), style = Stroke(line, cap = StrokeCap.Round))
+                drawCircle(Color.White.copy(alpha = 1f - up), finger * (1f + 0.5f * up))
             }
             TourMove.TAP -> {
                 drawCircle(Edge.copy(alpha = 1f - phase), finger + (ring - finger) * phase, style = Stroke(line))

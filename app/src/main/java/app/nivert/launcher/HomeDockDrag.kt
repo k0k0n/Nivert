@@ -290,6 +290,7 @@ internal fun Modifier.iconDrag(
                 if (interrupted == true) return@awaitEachGesture
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 currentOnHold(true)
+                Tour.iconHeld = true
             }
             var total = Offset.Zero
             var started = false
@@ -321,7 +322,10 @@ internal fun Modifier.iconDrag(
                     if (started || holdFirst) change.consume()
                 }
             } finally {
-                if (holdFirst) currentOnHold(false)
+                if (holdFirst) {
+                    currentOnHold(false)
+                    Tour.iconHeld = false
+                }
                 if (started) currentOnEnd(dropped)
             }
             if (holdFirst && dropped && !moved) currentOnMenu(down.position)
