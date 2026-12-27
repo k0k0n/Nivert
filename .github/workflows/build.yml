@@ -125,3 +125,24 @@ jobs:
             --title "Nivert v${VERSION_NAME} (build ${VERSION_CODE})" \
             --notes-file release-notes.md \
             --latest
+
+  # Po każdym wydaniu zostaje 5 najnowszych. Tagi i CHANGELOG.md zostają, więc kod i historia nie giną.
+  porzadki:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: porzadki
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ZOSTAW: 5
+      USUN: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: bash tools/sprzataj-wydania.sh
