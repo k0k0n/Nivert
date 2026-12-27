@@ -1,0 +1,689 @@
+# Nivert: changelog
+
+Every version and what changed in it, newest first. English first, Polish below it.
+
+Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
+
+## 7.9.22 (171) – 2026-12-27
+
+### Updated
+- Uses less battery: after 10 seconds without a touch the 3D effect pauses and the water on cards draws half as often. A touch wakes them right away
+
+**Polski**
+
+### Zaktualizowano
+- Mniejsze zużycie baterii: po 10 sekundach bez dotyku efekt 3D zasypia, a woda na kartach rysuje się o połowę rzadziej. Dotknięcie od razu je budzi
+
+## 7.9.21 (170) – 2026-12-27
+
+### Fixed
+- The keyboard no longer flashes for a moment when search closes, for example when you go from it to Settings
+
+**Polski**
+
+### Naprawiono
+- Klawiatura nie miga już na ułamek sekundy przy zamykaniu wyszukiwarki, np. gdy przechodzisz z niej do Ustawień
+
+## 7.9.20 (169) – 2026-12-27
+
+### Updated
+- Nivert now follows the rules of Android 16. It still runs on Android 10 and later
+
+**Polski**
+
+### Zaktualizowano
+- Nivert działa teraz według zasad Androida 16. Nadal obsługuje Androida 10 i nowsze
+
+## 7.9.19 (168) – 2026-12-27
+
+### Updated
+- Updates on Samsung phones: when an installation fails, the card shows where to check Auto Blocker
+
+**Polski**
+
+### Zaktualizowano
+- Aktualizacje na telefonach Samsung: gdy instalacja się nie uda, karta podpowiada, gdzie sprawdzić Automatyczną blokadę
+
+## 7.9.18 (167) – 2026-12-27
+
+### Added
+- Getting started guide: home screen, theme, weather, access, gestures and widgets step by step. Open it again in Settings → Guide
+### Updated
+- Library: pulling down no longer opens search. Open the A–Z list with search using the bar at the top
+
+**Polski**
+
+### Dodano
+- Przewodnik na start: ekran główny, motyw, pogoda, zgody, gesty i widżety krok po kroku. Wrócisz do niego w Ustawieniach → Przewodnik
+### Zaktualizowano
+- Biblioteka: pociągnięcie w dół nie otwiera już wyszukiwania. Listę A–Z z szukaniem otworzysz paskiem na górze
+
+## 7.9.17 (166) – 2026-12-26
+
+### Added
+- In fog, hold the weather widget for a moment and move your finger to wipe the glass. The fog returns after a few seconds
+- In snow, a cap settles on the weather widget: brush it off the same way and it builds up again
+### Fixed
+- Library and Today: pulling past the end of a list moves the whole page, frames included, so icons no longer drift off their glass
+
+**Polski**
+
+### Dodano
+- Przy mgle przytrzymaj chwilę widżet pogody i przesuń palcem, żeby przetrzeć szybę. Po kilku sekundach mgła wraca
+- Przy śniegu na widżecie pogody leży czapa: strąć ją palcem w ten sam sposób, a po chwili narośnie od nowa
+### Naprawiono
+- Biblioteka i Dzisiaj: przy ciągnięciu za koniec listy cała strona idzie razem z ramkami, ikony nie odjeżdżają już od szkła
+
+## 7.9.16 (165) – 2026-12-26
+
+### Updated
+- Appearance presets now set the lens too and differ clearly: from almost clear glass to a dark one
+- Buttons that wrap to a second row now split evenly, everywhere in Nivert, for example two and two
+
+**Polski**
+
+### Zaktualizowano
+- Presety wyglądu ustawiają teraz także soczewkę i wyraźnie się różnią: od prawie czystego szkła po ciemne
+- Przyciski, które nie mieszczą się w jednym rzędzie, dzielą się po równo w całym Nivert, na przykład dwa i dwa
+
+## 7.9.15 (164) – 2026-12-26
+
+### Updated
+- Weather effects on glass are much stronger: bigger and denser drops and snow, clearer clouds, fog, frost and sun
+- The main button on the update card is bright and easy to spot
+
+**Polski**
+
+### Zaktualizowano
+- Efekty pogody na szkle są dużo mocniejsze: większe i gęstsze krople oraz śnieg, wyraźniejsze chmury, mgła, szron i słońce
+- Główny przycisk w karcie aktualizacji jest wyraźny i od razu rzuca się w oczy
+
+## 7.9.14 (163) – 2026-12-26
+
+### Updated
+- Updating lives in one card on the Updates screen, with progress and a single button
+- The popup on the home screen only invites you to update and takes you to that card
+
+### Added
+- A "Check in the background" switch on the Updates screen
+
+**Polski**
+
+### Zaktualizowano
+- Aktualizacja mieści się w jednej karcie na ekranie Aktualizacje, razem z postępem i jedynym przyciskiem
+- Okienko na pulpicie tylko zaprasza do aktualizacji i prowadzi do tej karty
+
+### Dodano
+- Przełącznik „Sprawdzaj w tle” na ekranie Aktualizacje
+
+## 7.9.13 (162) – 2026-12-26
+
+### Updated
+- The update popup slides in from the top in one calm move, all at once
+- The list of changes appears once, after the update. Before it you see only the version number and a button
+
+**Polski**
+
+### Zaktualizowano
+- Okienko aktualizacji zjeżdża z góry jednym spokojnym ruchem, od razu całe
+- Lista zmian pokazuje się raz, po aktualizacji. Wcześniej widać tylko numer wersji i przycisk
+
+## 7.9.12 (161) – 2026-12-26
+
+### Updated
+- Updates are downloaded only from GitHub's servers, also after a redirect
+- Nivert uses only encrypted connections and trusts only the system's certificates
+
+### Fixed
+- Updating with the screen off no longer breaks when the phone goes to sleep
+- If Android removes a downloaded update to free up space, Nivert downloads it again on its own only on Wi-Fi
+
+**Polski**
+
+### Zaktualizowano
+- Aktualizacje pobierają się tylko z serwerów GitHuba, także po przekierowaniu
+- Nivert łączy się z siecią tylko szyfrowanym połączeniem i ufa tylko certyfikatom systemu
+
+### Naprawiono
+- Aktualizacja przy zgaszonym ekranie nie urywa się już, gdy telefon zasypia
+- Gdy Android usunie pobraną aktualizację z braku miejsca, Nivert pobierze ją ponownie sam tylko na Wi-Fi
+
+## 7.9.11 (160) – 2026-12-26
+
+### Fixed
+- Music: the widget no longer shows a time in thousands of hours for live streams
+
+**Polski**
+
+### Naprawiono
+- Muzyka: przy transmisjach na żywo widżet nie pokazuje już czasu w tysiącach godzin
+
+## 7.9.10 (159) – 2026-12-26
+
+### Updated
+- Nivert checks for new versions about every 6 hours instead of every 15 minutes, and uses less data to do it. You can still check right away in the settings
+- Android backup no longer carries the Nivert backup folder over to a new phone, as it had no access to it there. Choose the folder again after you switch
+
+### Fixed
+- The card underneath is always visible again in glass widget stacks
+- Wind is in miles per hour in the United Kingdom too, while degrees stay in °C
+- Notification access has a name in your language in the phone settings
+
+**Polski**
+
+### Zaktualizowano
+- Nivert sprawdza nowe wersje co ok. 6 godzin zamiast co 15 minut i pobiera przy tym mniej danych. W ustawieniach dalej możesz sprawdzić od razu
+- Kopia zapasowa Androida nie przenosi już folderu kopii Nivert na nowy telefon, bo i tak nie miał tam dostępu. Po przesiadce wybierz go jeszcze raz
+
+### Naprawiono
+- W stosie widżetów na szkle znowu zawsze widać kartę pod spodem
+- Wiatr jest w milach na godzinę także w Wielkiej Brytanii, a stopnie zostają w °C
+- Dostęp do powiadomień ma w ustawieniach telefonu nazwę w Twoim języku
+
+## 7.9.9 (158) – 2026-12-26
+
+### Added
+- System monitor: RAM refreshes every 2 seconds while you look at it. Tap the widget for a card with the last minute as a chart, a “Free up space” button and recently used apps
+- Screen time: a card with a list of apps, a comparison with yesterday by this time and your own daily limit
+- Battery: time left until fully charged and a low battery warning
+
+### Updated
+- Weather on widgets stands out more: more drops and flakes, stronger frost, fog, sun, clouds and storm flashes
+- “Undo” no longer appears after you remove an icon, folder or widget from the home screen. The trash goes away right away
+
+### Fixed
+- Headphones show up in the battery widget as soon as they connect
+- Location refreshes when you return to the home screen. It shows the area instead of a street, because Nivert only knows your approximate location
+
+**Polski**
+
+### Dodano
+- Monitor systemu: RAM odświeża się co 2 sekundy, gdy na niego patrzysz. Po dotknięciu widżetu otwiera się karta z wykresem ostatniej minuty, przyciskiem „Zwolnij miejsce” i ostatnio używanymi aplikacjami
+- Czas przed ekranem: karta z listą aplikacji, porównaniem z wczoraj o tej porze i własnym dziennym limitem
+- Bateria: ile zostało do pełnego naładowania i ostrzeżenie o niskim poziomie
+
+### Zaktualizowano
+- Pogoda na widżetach jest wyraźniejsza: więcej kropli i płatków, mocniejszy szron, mgła, słońce, chmury i błyski burzy
+- Po usunięciu ikony, folderu albo widżetu z pulpitu nie pojawia się już „Cofnij”. Kosz znika od razu
+
+### Naprawiono
+- Słuchawki pojawiają się w widżecie baterii zaraz po podłączeniu
+- Lokalizacja odświeża się po powrocie na pulpit. Pokazuje okolicę zamiast ulicy, bo Nivert zna tylko przybliżone miejsce
+
+## 7.9.8 (157) – 2026-12-26
+
+### Added
+- Weather: soft flashes during a storm, and cloud shadows drifting across the glass on cloudy days
+
+### Fixed
+- Screen time counts every minute the screen is on, including the home and lock screens. It used to count only time in apps, and cut long videos off after two hours
+- The widget now says it counts from midnight
+
+**Polski**
+
+### Dodano
+- Pogoda: delikatne rozbłyski przy burzy i cienie chmur sunące po szkle, gdy jest pochmurno
+
+### Naprawiono
+- Czas przed ekranem liczy każdą minutę z włączonym ekranem, także ekran główny i ekran blokady. Wcześniej liczył tylko czas w aplikacjach, a długie filmy ucinał po dwóch godzinach
+- Widżet pisze teraz, że liczy od północy
+
+## 7.9.7 (156) – 2026-12-26
+
+### Added
+- Weather: fog on the glass. Slow bands of mist drift across the widget and the open card. Until now, fog only had a label and an icon
+
+**Polski**
+
+### Dodano
+- Pogoda: mgła na szkle. Powolne pasma płyną po widżecie i po otwartej karcie. Do tej pory mgła miała tylko napis i ikonę
+
+## 7.9.6 (155) – 2026-12-26
+
+### Fixed
+- Widget stack: you can add more widgets to a stack you have resized, for example to 5×2. The buttons used to do nothing
+- Dragging a widget onto a resized stack now joins them too
+
+**Polski**
+
+### Naprawiono
+- Stos widżetów: do stosu o zmienionym rozmiarze, np. 5×2, znowu dodasz kolejne widżety. Wcześniej przyciski nic nie robiły
+- Przeciągnięcie widżetu na powiększony stos też je łączy
+
+## 7.9.5 (154) – 2026-12-25
+
+### Fixed
+- Photo frame: with a folder chosen, settings show the number of photos in that folder, not in “My album”
+- App library: the first tap on settings, edit or search works right after you swipe to the page. It used to get lost while the page was still settling
+
+**Polski**
+
+### Naprawiono
+- Ramka zdjęć: gdy wybierzesz folder, ustawienia pokazują liczbę zdjęć z tego folderu, a nie z „Mojego albumu”
+- Biblioteka aplikacji: pierwsze stuknięcie ustawień, edycji i szukania działa od razu po przejściu na stronę. Wcześniej przepadało, dopóki strona dojeżdżała na miejsce
+
+## 7.9.4 (153) – 2026-12-25
+
+### Updated
+- Photo frame: “My album” now opens the system photo picker instead of files. It also shows your cloud albums if your phone has a cloud library connected. Chosen photos are saved on the phone, so the frame works offline
+
+**Polski**
+
+### Zaktualizowano
+- Ramka zdjęć: „Mój album” otwiera systemowy wybór zdjęć zamiast plików. Znajdziesz w nim też albumy z chmury, jeśli telefon ma ją podłączoną. Wybrane zdjęcia zapisują się w telefonie, więc ramka działa bez internetu
+
+## 7.9.3 (152) – 2026-12-25
+
+### Added
+- Settings → Appearance → “Lighter on battery saver”: if you would rather save power, Nivert turns off wallpaper glass, the 3D effect and moving water while it is on
+
+### Updated
+- Glass, the 3D effect and water now keep working on battery saver. They used to disappear without a word
+
+**Polski**
+
+### Dodano
+- Ustawienia → Wygląd → „Lżejszy przy oszczędzaniu baterii”: jeśli wolisz oszczędzać, Nivert wyłączy wtedy szkło z tapetą, efekt 3D i ruch wody
+
+### Zaktualizowano
+- Szkło, efekt 3D i woda działają teraz także przy oszczędzaniu baterii. Wcześniej znikały bez słowa wyjaśnienia
+
+## 7.9.2 (151) – 2026-12-25
+
+### Added
+- Photo frame: point to a folder on your phone, such as Camera, and Nivert shows random photos from it. New ones join on their own. It sees only that folder, not your whole gallery
+- Remove single photos: tap one in Settings → Photos
+
+### Updated
+- App suggestions are gone from the Today page. You still have them in the library
+
+### Fixed
+- No more 12 photo limit in the album. Add as many as you like; new ones no longer push out the oldest
+- Portrait photos from the camera are no longer turned sideways
+
+**Polski**
+
+### Dodano
+- Ramka zdjęć: wskaż folder w telefonie, np. Aparat, a Nivert będzie losował z niego zdjęcia. Nowe dochodzą same. Widzi tylko ten folder, a nie całą galerię
+- Usuwanie pojedynczych zdjęć: stuknij zdjęcie w Ustawienia → Zdjęcia
+
+### Zaktualizowano
+- Ze strony Dzisiaj zniknęły sugestie aplikacji. Dalej masz je w Bibliotece
+
+### Naprawiono
+- Koniec z limitem 12 zdjęć w albumie. Dodajesz, ile chcesz, a nowe nie wypychają już najstarszych
+- Pionowe zdjęcia z aparatu nie leżą już na boku
+
+## 7.9.1 (150) – 2026-12-25
+
+### Added
+- Photo frame: the next photo spreads like a drop from where you tapped, and its edge bends the picture like glass
+- Choose how often the photo changes: 15, 30, 45 or 60 seconds, or your own time from 5 seconds to an hour. Settings → Photos
+- Updates now install themselves: Nivert downloads them over Wi-Fi and installs them while the screen is off (Android 12 and newer). You can turn it off in Settings → Updates
+- Tapping an update notification installs it right away, with no extra taps
+
+### Fixed
+- Photos change on their own again. The time counts under other apps too, and you see the change right after coming back home
+- No more "add photos" flash between two photos
+
+**Polski**
+
+### Dodano
+- Ramka zdjęć: następne zdjęcie rozlewa się kroplą od miejsca dotknięcia, a jej krawędź załamuje obraz jak szkło
+- Wybierasz, co ile zmienia się zdjęcie: 15, 30, 45 albo 60 sekund, albo własny czas od 5 sekund do godziny. Ustawienia → Zdjęcia
+- Aktualizacje robią się same: Nivert pobiera je na Wi-Fi i instaluje przy zgaszonym ekranie (Android 12 i nowsze). Wyłączysz to w Ustawienia → Aktualizacje
+- Stuknięcie powiadomienia o aktualizacji od razu ją instaluje, bez dodatkowych kliknięć
+
+### Naprawiono
+- Zdjęcia znów zmieniają się same. Czas liczy się też pod innymi aplikacjami, a zmianę widać zaraz po powrocie na pulpit
+- Między zdjęciami nie miga już ramka „dodaj zdjęcia”
+
+## 7.9.0 (149) – 2026-12-25
+
+### Updated
+- Updates now show in a small popup at the top instead of a big window. It drops in as a circle with the Nivert mark and slides open into a pill
+- Tap the popup to see what changed, or swipe it up to dismiss it. While downloading, it fills with water
+- The popup no longer pushes the home screen down, and it goes away on its own after a moment
+
+**Polski**
+
+### Zaktualizowano
+- Aktualizacja to teraz mały popup u góry zamiast dużego okna. Spada jako kółko ze znakiem Nivert i rozsuwa się w pigułkę
+- Stuknij popup, żeby zobaczyć listę zmian, a przesuń w górę, żeby zniknął. Podczas pobierania wypełnia go woda
+- Popup nie przesuwa już pulpitu w dół i po chwili sam znika
+
+## 7.8.6 (148) – 2026-12-25
+
+### Fixed
+- In a widget stack, a dark blue strip no longer sticks out from under the front card when a widget with water, such as the timer, is behind it
+- The wide weather widget on glass no longer has a lighter rectangle behind the hours
+
+**Polski**
+
+### Naprawiono
+- W stosie widżetów spod przedniej karty nie wystaje już granatowy pasek, gdy pod spodem jest widżet z wodą, np. minutnik
+- W szerokiej pogodzie na szkle zniknął jaśniejszy prostokąt pod godzinami
+
+## 7.8.5 (147) – 2026-12-25
+
+### Fixed
+- On Samsung phones the keyboard no longer flashes at full height when you start pulling down search; it follows your finger right away
+
+**Polski**
+
+### Naprawiono
+- Na Samsungu klawiatura nie miga już cała, gdy zaczynasz ściągać wyszukiwarkę, tylko od razu idzie za palcem
+
+## 7.8.4 (146) – 2026-12-25
+
+### Fixed
+- Letting go of search halfway hides it together with the keyboard, which no longer pops up a second time
+
+**Polski**
+
+### Naprawiono
+- Puszczona w połowie wyszukiwarka chowa się razem z klawiaturą, która nie wyskakuje już drugi raz
+
+## 7.8.3 (145) – 2026-12-25
+
+### Changed
+- Water in widgets looks more real: wider waves, light under the surface and depth instead of thin lines
+### Fixed
+- Tapping screen time opens Digital Wellbeing instead of the data access list
+- Permission for the exact time now has its own place: the “Exact time” button on the large widget and in the widget creator
+
+**Polski**
+
+### Zaktualizowano
+- Woda w widżetach wygląda prawdziwiej: szersze fale, światło pod taflą i głębia zamiast cienkich kresek
+### Naprawiono
+- Dotknięcie czasu przed ekranem otwiera Cyfrową równowagę, a nie listę zgód na dostęp do danych
+- Zgodę na dokładny czas znajdziesz osobno: w przycisku „Dokładny czas” na dużym widżecie i w Kreatorze
+
+## 7.8.2 (144) – 2026-12-25
+
+### Added
+- After every update Nivert shows you once what has changed
+### Changed
+- The update window and “What’s new” use the same clear glass as the widgets
+- Instead of a progress ring, the window fills with water, just like music and the timer
+
+**Polski**
+
+### Dodano
+- Po każdej aktualizacji Nivert sam pokazuje raz, co się zmieniło
+### Zaktualizowano
+- Okno aktualizacji i „Co nowego” są z tego samego przejrzystego szkła co widżety
+- Zamiast kółka postępu okno wypełnia się wodą, tak jak muzyka i minutnik
+
+## 7.8.1 (143) – 2026-12-25
+
+### Changed
+- Task deadline: pick a day and set the time right away on scrolling wheels, in 5-minute steps
+- “Other day” opens the calendar inside the task card
+### Fixed
+- The calendar no longer overlaps the text underneath, also when adding a countdown
+
+**Polski**
+
+### Zaktualizowano
+- Termin zadania: po wybraniu dnia od razu ustawiasz godzinę na przewijanych kółkach, z dokładnością do 5 minut
+- „Inny dzień” rozwija kalendarz w samej karcie zadania
+### Naprawiono
+- Kalendarz nie nakłada się już na napisy pod spodem, także przy dodawaniu odliczania
+
+## 7.8.0 (142) – 2026-12-25
+
+### Added
+- Calendar, steps and tasks grow into a large card when you tap them, just like the weather
+- Calendar: swipe through months, tap a day and see its events in your phone's colours. One button adds a new one
+- Steps: a chart of the last 7 days, average, distance and the goal you can change in place
+- Tasks: deadlines and reminders. Tick a task off or snooze it for an hour right in the notification
+- An empty home screen page goes away on its own once you remove the last thing from it. The first page always stays
+- First launch: a tip with a live preview of “Wallpaper in glass”. Choose a photo and the effect works right away
+### Changed
+- “Search” above the dock comes back as soon as the page stops and blends smoothly with the page dots in one glass pill
+- Tasks sort themselves by deadline and the finished ones move to the end
+- A tall tasks or events widget shows more items instead of empty space
+### Fixed
+- Removing the last app from the last page no longer throws you into the App Library
+
+**Polski**
+
+### Dodano
+- Kalendarz, kroki i zadania rosną po dotknięciu w dużą kartę, tak jak pogoda
+- Kalendarz: przesuwasz miesiące, dotykasz dnia i widzisz jego wydarzenia w kolorach z telefonu. Nowe dodasz jednym przyciskiem
+- Kroki: wykres z ostatnich 7 dni, średnia, dystans i zmiana celu na miejscu
+- Zadania: termin i przypomnienie. W powiadomieniu od razu odhaczysz zadanie albo odłożysz je o godzinę
+- Pusta strona pulpitu znika sama, gdy zdejmiesz z niej ostatnią rzecz. Pierwsza strona zostaje zawsze
+- Pierwsze uruchomienie: podpowiedź z żywym pokazem „Tapety w szkle”. Wybierasz zdjęcie i efekt działa od razu
+### Zaktualizowano
+- „Szukaj” nad dockiem wraca od razu, gdy strona stanie, i płynnie zamienia się z kropkami stron w jednej szklanej pigułce
+- Zadania same układają się według terminu, a zrobione schodzą na koniec
+- Wysoki widżet zadań i wydarzeń pokazuje więcej pozycji zamiast pustego miejsca
+### Naprawiono
+- Usunięcie ostatniej aplikacji z ostatniej strony nie przerzuca już do Biblioteki
+
+## 7.7.0 (141) – 2026-12-24
+
+### Added
+- Widget creator: build your own card from blocks such as time, weather, steps and battery. It is at the top of the "Add widget" list
+- Drag blocks around in the preview and pick a size for each one: small, wide or main
+- Water behind your widget shows the battery, steps, tasks, habits or how much of the day has passed
+
+**Polski**
+
+### Dodano
+- Kreator widżetów: składasz własną kartę z klocków, np. godziny, pogody, kroków i baterii. Znajdziesz go na górze listy „Dodaj widżet”
+- Klocki przestawiasz palcem w podglądzie, a każdemu wybierasz wielkość: mały, szeroki albo główny
+- Woda w tle własnego widżetu pokazuje baterię, kroki, zadania, nawyki albo to, ile dnia minęło
+
+## 7.6.0 (140) – 2026-12-24
+
+### Added
+- Day arc: your whole day on a single curve, from sunrise to sunset, with events, tasks and weather. Drag the sun to see what is coming up later
+- Stretch widgets with your finger: in edit mode grab a handle on the edge or the corner and set any width and height
+- The dock holds 5 icons when the home screen has 5 columns
+### Changed
+- The island opens and closes 25% faster
+- After switching to 5 columns, wide widgets fill the whole width of the home screen
+### Fixed
+- The music card on 5 columns no longer squeezes its buttons and title
+- Timer, compass, exchange rates and system fit in narrower cards
+- Calendar and contacts connect right away when you allow access in Android settings
+
+**Polski**
+
+### Dodano
+- Oś dnia: cały dzień na jednym łuku, od wschodu do zachodu słońca, z wydarzeniami, zadaniami i pogodą. Przesuń słońce palcem, żeby podejrzeć, co czeka Cię później
+- Widżety rozciągasz palcem: w trybie edycji złap uchwyt na krawędzi albo róg i ustaw dowolną szerokość i wysokość
+- Dock mieści 5 ikon, gdy pulpit ma 5 kolumn
+### Zaktualizowano
+- Wyspa otwiera się i zamyka o 25% szybciej
+- Po przejściu na 5 kolumn szerokie widżety same zajmują całą szerokość pulpitu
+### Naprawiono
+- Karta muzyki na 5 kolumnach nie ściska już przycisków i tytułu
+- Minutnik, kompas, kursy walut i system mieszczą się w węższych kartach
+- Kalendarz i kontakty łączą się od razu, gdy nadasz dostęp w ustawieniach Androida
+
+## 7.5.0 (139) – 2026-12-24
+
+### Added
+- The timer is a glass of water: the less time is left, the lower the water, and at the end the card is empty
+- The stopwatch fills the card every minute, and pomodoro has warm water for work and green for breaks
+### Changed
+- The time in the timer is much bigger, and start and pause use plain icons instead of emoji
+### Fixed
+- The wallpaper in the glass stays in place when you pull down the weather card or Settings. It used to move with the window
+- The weather card shrinks back into its widget without a double image
+- Raindrops and water no longer carry the wallpaper colours from their old place when you swipe between screens
+
+**Polski**
+
+### Dodano
+- Minutnik jak szklanka z wodą: im mniej czasu, tym niżej woda, a na końcu karta jest pusta
+- Stoper napełnia kartę co minutę, a pomodoro ma ciepłą wodę w pracy i zieloną w przerwie
+### Zaktualizowano
+- Czas w minutniku jest dużo większy, a start i pauza mają zwykłe znaki zamiast emoji
+### Naprawiono
+- Tapeta w szkle stoi w miejscu, gdy ściągasz palcem kartę pogody albo Ustawienia. Wcześniej jechała razem z oknem
+- Karta pogody zwija się do widżetu bez podwójnego obrazu
+- Krople deszczu i woda nie jadą już z kolorem tapety z poprzedniego miejsca, gdy przesuwasz ekrany
+
+## 7.4.0 (138) – 2026-12-24
+
+### Added
+- The music card is like a glass: as the track plays, water in the colour of the cover rises and makes waves
+- Grab the drop on the water and move it up or down to scrub through the track
+### Changed
+- Search opens straight on Frequent, followed by All and Categories
+- Suggestions are gone from search, so the app list starts higher up
+### Fixed
+- No more glow from widgets and the dock around the enlarged weather card
+
+**Polski**
+
+### Dodano
+- Karta muzyki jest jak szklanka: utwór płynie, a woda w kolorze okładki się podnosi i faluje
+- Kroplę na wodzie można złapać i przewinąć utwór w górę lub w dół
+### Zaktualizowano
+- Wyszukiwarka otwiera się od razu na Częstych, a dalej są Wszystkie i Kategorie
+- Z wyszukiwarki zniknęły sugestie, więc lista aplikacji zaczyna się wyżej
+### Naprawiono
+- Wokół powiększonej pogody nie zostaje poświata po widżetach i doku
+
+## 7.3.0 (137) – 2026-12-24
+
+### Added
+- The weather widget grows into a large card: an hourly chart under your finger, chance of rain and five days
+- Weather on glass: drops, snow, frost and sunlight, depending on what is outside
+- The clock shows the time of your next alarm
+- You can take a minute off the timer
+### Changed
+- Currency rates work in every country, in the currency set on your phone; Poland keeps NBP
+- The first day of the week and miles follow your phone's country
+- The Wi-Fi and Bluetooth tiles show whether they are on
+### Fixed
+- The timer rings on time even with the screen off
+- Screen time no longer loses minutes when you move between screens of an app
+- The calendar refreshes when you return home and skips hidden calendars
+- Music shows the real position in the track
+- The sound switch no longer gets stuck on vibrate
+- The compass allows for the difference between magnetic and true north
+
+**Polski**
+
+### Dodano
+- Widżet pogody rośnie w dużą kartę: wykres godzin pod palcem, szansa deszczu i pięć dni
+- Pogoda na szkle: krople, śnieg, szron i słońce zależnie od tego, co jest za oknem
+- Zegar pokazuje godzinę najbliższego budzika
+- Minutnik można skrócić o minutę
+### Zaktualizowano
+- Kursy walut działają w każdym kraju, w walucie ustawionej w telefonie; w Polsce zostaje NBP
+- Pierwszy dzień tygodnia i mile zależą od kraju telefonu
+- Kafelki Wi-Fi i Bluetooth pokazują, czy są włączone
+### Naprawiono
+- Minutnik dzwoni o czasie także przy zgaszonym ekranie
+- Czas przed ekranem nie gubi minut przy przechodzeniu między ekranami aplikacji
+- Kalendarz odświeża się po powrocie na pulpit i pomija ukryte kalendarze
+- Muzyka pokazuje prawdziwe miejsce w utworze
+- Przełącznik dźwięku nie utyka już na wibracjach
+- Kompas uwzględnia różnicę między północą magnetyczną a prawdziwą
+
+## 7.2.1 (136) – 2026-12-24
+
+### Changed
+- Cards and buttons in Settings are now clear glass all the way through, also under text
+- Home screen modes have a clear list that says what each one changes
+### Fixed
+- Going back to Normal brings back your own icon and glass look
+- Hours set in a mode work right away, and Normal comes back when they end
+
+**Polski**
+
+### Zaktualizowano
+- Karty i przyciski w Ustawieniach są w całości z czystego szkła, także pod napisami
+- Tryby pulpitu mają czytelną listę: przy każdym jest napisane, co zmienia
+### Naprawiono
+- Powrót do trybu Normalny przywraca Twój wygląd ikon i szkła
+- Godziny ustawione w trybie działają od razu, a po ich końcu wraca Normalny
+
+## 7.2.0 (135) – 2026-12-24
+
+### Added
+- Weather now starts with the city from your time zone, without asking for your location
+- Fahrenheit: switches on by itself where it is used, and you can choose units in Settings → Weather
+### Changed
+- The drop edge now also covers cards and buttons in Settings, library editing and the home screen edit bar
+- Window glass is clear, with no rainbow at the edges
+
+**Polski**
+
+### Dodano
+- Pogoda na start pokazuje miasto z Twojej strefy czasowej, bez pytania o lokalizację
+- Stopnie Fahrenheita: włączają się same tam, gdzie się ich używa, a wybór jest w Ustawienia → Pogoda
+### Zaktualizowano
+- Brzeg kropli mają teraz także karty i przyciski w Ustawieniach, edycja Biblioteki i pasek edycji pulpitu
+- Szkło okien jest czyste, bez tęczy na brzegach
+
+## 7.1.3 (134) – 2026-12-24
+
+### Changed
+- The bars above lists (Search, Home screen mode, App library) are now clear glass: a strongly bent edge like a drop, with no rainbow or blur
+
+**Polski**
+
+### Zaktualizowano
+- Paski nad listą (Szukaj, Tryb pulpitu, Biblioteka) to teraz czyste szkło: mocno wygięty brzeg jak w kropli, bez tęczy i rozmycia
+
+## 7.1.2 (133) – 2026-12-24
+
+### Naprawiono
+- Bez zgody na powiadomienia Nivert po cichu je pomijał. Teraz okno aktualizacji raz proponuje ich włączenie
+- „Włącz powiadomienia o aktualizacjach” otwiera ustawienia Androida, gdy system nie pokazuje już pytania o zgodę
+
+## 7.1.1 (132) – 2026-12-24
+
+### Naprawiono
+- „Co nowego” otwarte z Ustawień po zamknięciu wraca do Ustawień, a nie na pulpit
+- Wstecz zamyka najpierw okno na wierzchu, także okno aktualizacji, a dopiero potem Ustawienia
+
+## 7.1.0 (131) – 2026-12-24
+
+### Dodano
+- Angielska wersja językowa. Telefon ustawiony na inny język niż polski dostaje ją automatycznie
+- Ustawienia → Język: wybór języka tylko dla Niverta (Android 13 i nowsze)
+- Wyszukiwarka rozumie też angielskie polecenia i jednostki, np. „10 miles” albo „work mode”
+
+### Zaktualizowano
+- Odmiana liczebników: „1 aplikacja”, „3 aplikacje”, „5 aplikacji”
+
+## 7.0.4 (130) – 2026-12-24
+
+### Dodano
+- Jedno okno aktualizacji: lista zmian, pobieranie z postępem i instalacja w tym samym miejscu
+- Nowe wersje są sprawdzane co 15 minut, także w tle, i przychodzą jako powiadomienie
+
+### Zaktualizowano
+- Wyszukiwarka otwiera się i zamyka szybciej, a klawiatura jedzie razem z nią
+- Instalacja bez osobnego ekranu instalatora. Od Androida 12 zwykle bez dodatkowego pytania, a Nivert sam wraca po aktualizacji
+
+### Naprawiono
+- Wstecz najpierw zamyka „Co nowego”, a dopiero potem Ustawienia
+
+## 7.0.3 (129) – 2026-12-24
+
+### Naprawiono
+- Płynniejsze przewijanie Biblioteki: karty są gotowe, zanim wjadą na ekran, a ikony nie są rysowane od nowa w każdej klatce
+
+## 7.0.2 (128) – 2026-12-24
+
+### Naprawiono
+- Klawiatura chowa się po wyjściu z wyszukiwania w Bibliotece, także przyciskiem ekranu głównego
+- Tryb edycji, menu przytrzymania, foldery i ustawienia otwierają się płynniej, zwłaszcza na słabszych telefonach
+
+## 7.0.1 (127) – 2026-12-24
+
+### Naprawiono
+- Podpisy ikon i pasek stanu nie robią się już czarne na ciemnej tapecie systemowej, zwłaszcza czarno-białej
+- Białe napisy i puste części pierścieni są lepiej widoczne na jasnych fragmentach tapety
