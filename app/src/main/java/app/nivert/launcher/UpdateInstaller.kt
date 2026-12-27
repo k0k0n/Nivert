@@ -77,7 +77,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 val question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 OtaHub.onInstallNeedsConfirmation(context, question)
             }
-            PackageInstaller.STATUS_FAILURE_ABORTED -> OtaHub.onInstallStopped(str(R.string.installation_cancelled))
+            PackageInstaller.STATUS_FAILURE_ABORTED -> OtaHub.onInstallStopped(str(R.string.installation_cancelled), maybeBlocked = true)
             PackageInstaller.STATUS_FAILURE_STORAGE -> OtaHub.onInstallStopped(str(R.string.not_enough_space_on_the_phone))
             else -> OtaHub.onSessionRefused(context)
         }

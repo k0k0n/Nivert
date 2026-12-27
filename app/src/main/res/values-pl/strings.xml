@@ -1211,4 +1211,5 @@
     <string name="guide_updates_text">Powiadomienie o nowej wersji</string>
     <string name="guide_broken">Coś nie działa?</string>
     <string name="guide_broken_text">Zgłoś to w Ustawieniach, pod numerem wersji</string>
+    <string name="samsung_auto_blocker">Jeśli instalację zatrzymał telefon, wyłącz na chwilę Automatyczną blokadę: Ustawienia → Bezpieczeństwo i prywatność. Po aktualizacji włącz ją ponownie.</string>
 </resources>

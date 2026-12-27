@@ -676,7 +676,7 @@ object OtaHub {
                 withContext(installThread) { UpdateInstaller.install(appCtx, apkFile) }
                 given.complete()
                 delay(INSTALL_ANSWER_MS)
-                onInstallStopped(str(R.string.the_system_did_not_finish_the))
+                onInstallStopped(str(R.string.the_system_did_not_finish_the), maybeBlocked = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -727,10 +727,16 @@ object OtaHub {
         }
     }
 
-    internal fun onInstallStopped(why: String) {
+    /**
+     * [maybeBlocked]: mogła to zatrzymać Automatyczna blokada Samsunga. System nie mówi tego aplikacji wprost,
+     * więc na tych telefonach dopisujemy, gdzie ją sprawdzić.
+     */
+    internal fun onInstallStopped(why: String, maybeBlocked: Boolean = false) {
+        val samsung = maybeBlocked && Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val note = if (samsung) why + "\n" + str(R.string.samsung_auto_blocker) else why
         _state.update {
             if (it.status != OtaStatus.INSTALLING) it
-            else it.copy(status = OtaStatus.READY_TO_INSTALL, installNote = why, message = why)
+            else it.copy(status = OtaStatus.READY_TO_INSTALL, installNote = note, message = why)
         }
     }
 
@@ -738,7 +744,7 @@ object OtaHub {
     internal fun onSessionRefused(context: Context) {
         if (_state.value.status != OtaStatus.INSTALLING) return
         if (leaveForLater(context, "")) return
-        onInstallStopped(str(R.string.finish_in_the_system_installer))
+        onInstallStopped(str(R.string.finish_in_the_system_installer), maybeBlocked = true)
         val apkFile = _state.value.downloadedApkPath?.let(::File) ?: return
         try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)

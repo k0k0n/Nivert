@@ -75,10 +75,24 @@ class UpdateInstallerTest {
         assertNull(shadowOf(context).nextStartedActivity)
     }
 
+    @Test fun samsungHintsAtAutoBlocker() {
+        val hint = context.getString(R.string.samsung_auto_blocker)
+        org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
+        install()
+        answer(PackageInstaller.STATUS_FAILURE_ABORTED)
+        assertTrue(OtaHub.state.value.installNote.endsWith(hint))
+        installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
+        install()
+        answer(PackageInstaller.STATUS_FAILURE_STORAGE)
+        assertTrue("brak miejsca to nie blokada", hint !in OtaHub.state.value.installNote)
+    }
+
     @Test fun refusedSessionFallsBackToTheInstaller() {
+        org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
         install()
         answer(PackageInstaller.STATUS_FAILURE)
         assertEquals(Intent.ACTION_VIEW, shadowOf(context).nextStartedActivity.action)
+        assertTrue(OtaHub.state.value.installNote.endsWith(context.getString(R.string.samsung_auto_blocker)))
         assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
     }
 
