@@ -135,7 +135,7 @@ internal object SearchMotion {
     const val MAX_SPEED = 5.4f
 
     /** Przycięta klatka nie nadrabia straconego czasu skokiem. */
-    const val MAX_STEP = 0.034f
+    const val MAX_STEP = 0.018f
 
     data class State(val progress: Float, val speed: Float)
 
@@ -165,8 +165,11 @@ internal object SearchMotion {
     fun follow(shown: Float, card: Float, dt: Float): Float =
         shown + (card - shown) * (1f - exp(-minOf(dt, MAX_STEP) / 0.025f))
 
-    /** Klawiatura dojechała na miejsce i można ją oddać systemowi. */
-    fun keyboardArrived(shown: Float, target: Float): Boolean = abs(target - shown) < 0.01f
+    /**
+     * Klawiatura dojechała na miejsce i można ją oddać systemowi, a ten od razu stawia ją dokładnie na końcu.
+     * U góry procent drogi to kilkanaście pikseli i widoczny skok. Na dole ostatni procent jest już prawie przezroczysty.
+     */
+    fun keyboardArrived(shown: Float, target: Float): Boolean = abs(target - shown) < if (target > 0.5f) 0.001f else 0.01f
 
     /** Chowana karta kończy przy ostatnim procencie: jest już za krawędzią, a dopóki trwa ruch, zbiera dotyk. */
     fun arrived(state: State, goal: Float): Boolean =

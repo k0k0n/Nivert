@@ -2,6 +2,7 @@ package app.nivert.launcher
 
 import app.nivert.launcher.SearchMotion.State
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +43,14 @@ class SearchMotionTest {
         val start = State(0.1f, 2f)
         val long = SearchMotion.step(start, 1f, 0.25f)
         assertTrue(long.progress - start.progress <= SearchMotion.MAX_SPEED * SearchMotion.MAX_STEP + 1e-4f)
+    }
+
+    /** Oddana za wcześnie klawiatura przeskakiwała na koniec o kilkanaście pikseli. */
+    @Test
+    fun openedKeyboardEndsWithoutAJump() {
+        assertFalse(SearchMotion.keyboardArrived(0.992f, 1f))
+        assertTrue(SearchMotion.keyboardArrived(0.9995f, 1f))
+        assertTrue(SearchMotion.keyboardArrived(0.008f, 0f))
     }
 
     @Test

@@ -1,2 +1,3 @@
-### Updated
-- Uses less battery: after 10 seconds without a touch the 3D effect pauses and the water on cards draws half as often. A touch wakes them right away
+### Fixed
+- When you go from search to Settings, the Settings card no longer shrinks to half for a moment while the keyboard goes away
+- The keyboard in search arrives without a small jump at the end and slides down more smoothly

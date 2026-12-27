@@ -4,6 +4,18 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
+## 7.9.23 (172)
+
+### Fixed
+- When you go from search to Settings, the Settings card no longer shrinks to half for a moment while the keyboard goes away
+- The keyboard in search arrives without a small jump at the end and slides down more smoothly
+
+**Polski**
+
+### Naprawiono
+- Przy przejściu z wyszukiwarki do Ustawień karta Ustawień nie kurczy się już na chwilę do połowy, gdy znika klawiatura
+- Klawiatura w wyszukiwarce wjeżdża bez małego skoku na końcu i płynniej zjeżdża
+
 ## 7.9.22 (171) – 2026-12-27
 
 ### Updated

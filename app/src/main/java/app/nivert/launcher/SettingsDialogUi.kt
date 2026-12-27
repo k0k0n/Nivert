@@ -293,7 +293,7 @@ fun LauncherSettingsDialog(
                 .silentClick(onDismiss)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .imePadding()
+                .ownKeyboardPadding()
                 .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
         ) {
             Column(

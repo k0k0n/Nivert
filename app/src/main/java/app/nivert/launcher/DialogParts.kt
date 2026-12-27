@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,7 +46,7 @@ internal fun WindowFrame(
             .silentClick(onDismiss)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .then(if (aboveKeyboard) Modifier.imePadding() else Modifier)
+            .then(if (aboveKeyboard) Modifier.ownKeyboardPadding() else Modifier)
             .padding(padding),
         content = content
     )
