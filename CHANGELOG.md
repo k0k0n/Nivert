@@ -9,10 +9,16 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 ### Fixed
 - The app library no longer shakes when you keep swiping left past the last page
 
+### Added
+- At both ends of the home screen the page bends gently after your finger and springs back
+
 **Polski**
 
 ### Naprawiono
 - Biblioteka aplikacji nie drga już, gdy przesuwasz palcem w lewo za ostatnią stronę
+
+### Dodano
+- Na obu końcach pulpitu strona delikatnie ugina się za palcem i sprężyście wraca
 
 ## 7.9.24 (173) – 2026-12-27
 

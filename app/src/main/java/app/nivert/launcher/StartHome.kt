@@ -317,6 +317,7 @@ private fun StartStage.HomePager(
     smartSuggestions: List<Pair<AppInfo, SuggestionReason>>
 ) {
     val pagerFlingBehavior = rememberCalmPageFling(pagerState)
+    val edgePull = rememberEdgePull(pagerState)
     val widgetExtras = rememberWidgetExtras()
     // Za ostatnią stroną system rozciągał cały ekran i ten wracał, co wyglądało jak przycięcie. Listy na stronach mają to dalej.
     val listOverscroll = LocalOverscrollConfiguration.current
@@ -335,7 +336,7 @@ private fun StartStage.HomePager(
         // Ikona niesiona z pulpitu musi być nad dockiem, a nie pod nim.
         modifier = Modifier
             .fillMaxSize()
-            .stopAtLastPage(pagerState)
+            .listen(edgePull)
             .zIndex(if (dockDrag.homeDragging) 1f else 0f)
     ) { page ->
         // Ta sama przezroczystość, którą strona ma niżej w swojej warstwie.
@@ -356,8 +357,8 @@ private fun StartStage.HomePager(
         val stretch = if (page == 0 || page == appLibraryPageIndex) null else listOverscroll
         CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides stretch) {
             when (page) {
-                0 -> TodayPage(page, widgetExtras)
-                appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions)
+                0 -> TodayPage(page, widgetExtras, edgePull)
+                appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions, edgePull)
                 else -> HomePage(page, metrics, widgetExtras, swipeUpPackages)
             }
         }
@@ -378,13 +379,14 @@ private fun Modifier.sidePageMotion(pagerState: PagerState, page: Int): Modifier
     }
 
 @Composable
-private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras) {
+private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, edgePull: EdgePull) {
     val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
     val hasNotificationAccess = rememberNotificationAccess()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .sidePageMotion(pagerState, page)
+            .shift(edgePull)
             .pullBack()
     ) {
         val isTodayVisible by remember(pagerState) {
@@ -458,13 +460,14 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras) {
 }
 
 @Composable
-private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<AppInfo, SuggestionReason>>) {
+private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<AppInfo, SuggestionReason>>, edgePull: EdgePull) {
     val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
     val smartSuggestionApps = remember(smartSuggestions) { smartSuggestions.map { it.first } }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .sidePageMotion(pagerState, page)
+            .shift(edgePull)
             .pullBack()
     ) {
         val isCurrent by remember(pagerState, page) { derivedStateOf { pagerState.currentPage == page } }

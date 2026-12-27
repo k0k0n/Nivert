@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,6 +34,9 @@ import kotlinx.coroutines.launch
 internal object PullBackRules {
     /** Najdalej, choćby palec ciągnął przez cały ekran. */
     val LIMIT = 72.dp
+
+    /** W bok, za pierwszą i ostatnią stroną: tylko lekkie ugięcie na znak, że dalej nic nie ma. */
+    val EDGE_LIMIT = 44.dp
 
     /** Jaką część drogi palca strona pokonuje na samym początku. */
     private const val EASE = 0.5f
@@ -124,4 +128,73 @@ internal fun Modifier.pullBack(): Modifier {
             val page = measurable.measure(constraints)
             layout(page.width, page.height) { page.place(0, pull.at.roundToInt()) }
         }
+}
+
+/**
+ * Ugięcie w bok na końcach pulpitu: za Widokiem Dzisiaj i za Biblioteką. Słucha ruchu stron ([listen]), a przesuwa
+ * tylko zawartość skrajnej strony ([shift]). Gdyby jechały same strony, palec mierzyłby drogę od uciekającego punktu.
+ */
+internal class EdgePull(private val pagerState: PagerState, private val limit: Float, private val scope: CoroutineScope) : NestedScrollConnection {
+    var at by mutableFloatStateOf(0f)
+        private set
+    private var back: Job? = null
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        val taken = PullBackRules.giveBack(at, available.x)
+        if (taken != 0f) {
+            back?.cancel()
+            at += taken
+        }
+        val past = pastLastPage(available.x - taken, pagerState.leftToLastPage)
+        if (past != 0f) pull(past)
+        return Offset(taken + past, 0f)
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.x == 0f) return Offset.Zero
+        pull(available.x)
+        return Offset(available.x, 0f)
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (at == 0f) return Velocity.Zero
+        settle()
+        return Velocity(available.x, 0f)
+    }
+
+    private fun pull(delta: Float) {
+        back?.cancel()
+        at = PullBackRules.drag(at, delta, limit)
+    }
+
+    fun settle() {
+        back?.cancel()
+        back = scope.launch {
+            animate(at, 0f, 0f, spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> at = value }
+        }
+    }
+}
+
+@Composable
+internal fun rememberEdgePull(pagerState: PagerState): EdgePull {
+    val limit = with(LocalDensity.current) { PullBackRules.EDGE_LIMIT.toPx() }
+    val scope = rememberCoroutineScope()
+    return remember(pagerState, limit, scope) { EdgePull(pagerState, limit, scope) }
+}
+
+/** Na strony: zbiera ruch palca, dla którego nie ma już strony. */
+internal fun Modifier.listen(pull: EdgePull): Modifier = nestedScroll(pull).pointerInput(pull) {
+    awaitEachGesture {
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Final)
+        } while (event.changes.any { it.pressed })
+        if (pull.at != 0f) pull.settle()
+    }
+}
+
+/** Na zawartość skrajnej strony. Zwykłe ułożenie, więc szkło jedzie razem z nią. */
+internal fun Modifier.shift(pull: EdgePull): Modifier = layout { measurable, constraints ->
+    val page = measurable.measure(constraints)
+    layout(page.width, page.height) { page.place(pull.at.roundToInt(), 0) }
 }

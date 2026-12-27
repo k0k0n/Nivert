@@ -65,7 +65,7 @@ import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.LocalDate
-import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * Cały launcher na zwykłej JVM: prawdziwa aktywność, aplikacje podane przez system i układ wczytany z zapisu.
@@ -330,32 +330,44 @@ class LauncherScreenTest {
     }
 
     /** Pole zostaje złożone na sąsiedniej stronie, więc samo nie zgubi fokusu ani klawiatury. */
-    /** Za Biblioteką nic nie ma. Ekran odjeżdżał tam o odstęp między stronami, wracał i tak w kółko, dopóki palec jechał. */
-    @Test fun lastPageStaysPutUnderTheFinger() {
+    /**
+     * Za skrajną stroną nic nie ma, więc ekran tylko lekko się ugina i po puszczeniu wraca. Za Biblioteką odjeżdżał
+     * o odstęp między stronami, wracał i tak w kółko, dopóki palec jechał.
+     */
+    @Test fun screenBendsGentlyPastTheLastPage() {
         fun left(text: String) = nodesOnScreen().last { text in texts(it) }.boundsInRoot.left
-        fun assertStill(text: String, step: Float) {
+        fun bends(text: String, step: Float) {
             val screen = rule.onAllNodes(isRoot()).onFirst()
             val start = left(text)
             var at = Offset(WIDTH / 2f, 700f)
-            val seen = mutableListOf<Float>()
-            screen.performTouchInput { down(at) }
-            repeat(24) {
-                at += Offset(step, 0f)
+            val way = mutableListOf<Float>()
+            fun move(by: Float) {
+                at += Offset(by, 0f)
                 screen.performTouchInput { moveTo(at) }
                 rule.mainClock.advanceTimeByFrame()
-                seen += left(text)
+                way += (left(text) - start) * sign(step)
             }
+            screen.performTouchInput { down(at) }
+            repeat(24) { move(step) }
+            assertTrue("$text cofa się w trakcie: $way", way.zipWithNext().all { (a, b) -> b >= a - 0.6f })
+            assertTrue("$text ugina się za słabo albo za mocno: $way", way.last() in 8f..PullBackRules.EDGE_LIMIT.value * context.resources.displayMetrics.density + 1f)
+            // Palec wraca: najpierw prostuje się strona.
+            val bent = way.last()
+            repeat(3) { move(-step) }
+            assertTrue("$text nie wraca za palcem: $way", way.last() < bent)
             screen.performTouchInput { up() }
             pass(1_000)
-            assertTrue("$text: $start, po drodze $seen", seen.all { abs(it - start) < 0.6f })
+            assertEquals(text, start, left(text), 0.6f)
         }
-        repeat(4) { if ("Biblioteka aplikacji" !in shown()) swipe(Offset(WIDTH * 0.9f, 700f), Offset(WIDTH * 0.1f, 700f)) }
-        assertShown("Biblioteka aplikacji")
-        assertStill("Biblioteka aplikacji", -5f)
-        assertStill("Biblioteka aplikacji", -40f)
-        // Powrót z ostatniej strony działa dalej.
-        swipe(Offset(WIDTH * 0.1f, 700f), Offset(WIDTH * 0.9f, 700f))
+        repeat(4) { if ("Biblioteka aplikacji" !in shown()) swipe(RIGHT, LEFT) }
+        bends("Biblioteka aplikacji", -5f)
+        bends("Biblioteka aplikacji", -7f)
+        swipe(LEFT, RIGHT)
         assertHidden("Biblioteka aplikacji")
+        repeat(4) { if ("TRYB PULPITU" !in shown()) swipe(LEFT, RIGHT) }
+        bends("TRYB PULPITU", 5f)
+        swipe(RIGHT, LEFT)
+        assertShown("Apka 0")
     }
 
     @Test fun keyboardLeavesWithTheLibrary() {

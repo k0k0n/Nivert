@@ -37,12 +37,17 @@ internal fun KeepPagerAligned(pagerState: PagerState) {
     }
 }
 
+/** Ile pikseli zostało do ostatniej strony. */
+internal val PagerState.leftToLastPage: Float
+    get() = (pageCount - 1 - currentPage - currentPageOffsetFraction) * (layoutInfo.pageSize + layoutInfo.pageSpacing)
+
 /** Ile z ruchu palca [move] trzeba zatrzymać, żeby strony nie minęły ostatniej. Do przejechania zostało [left] pikseli. */
 internal fun pastLastPage(move: Float, left: Float): Float = (move + left.coerceAtLeast(0f)).coerceAtMost(0f)
 
 /**
  * Strony kończą się na ostatniej. Compose dolicza za nią odstęp między stronami: palec odciągał ekran o te kilkanaście
- * punktów, układ cofał go na miejsce i tak w kółko, więc ekran drgał przez cały ruch.
+ * punktów, układ cofał go na miejsce i tak w kółko, więc ekran drgał przez cały ruch. Na pulpicie zajmuje się tym
+ * [EdgePull], a ta wersja jest dla ruchu zaczętego poza stronami.
  */
 @Composable
 internal fun Modifier.stopAtLastPage(pagerState: PagerState): Modifier {
@@ -50,9 +55,7 @@ internal fun Modifier.stopAtLastPage(pagerState: PagerState): Modifier {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || available.x >= 0f) return Offset.Zero
-                val pages = pagerState.pageCount - 1 - pagerState.currentPage - pagerState.currentPageOffsetFraction
-                val layout = pagerState.layoutInfo
-                return Offset(pastLastPage(available.x, pages * (layout.pageSize + layout.pageSpacing)), 0f)
+                return Offset(pastLastPage(available.x, pagerState.leftToLastPage), 0f)
             }
         }
     }
