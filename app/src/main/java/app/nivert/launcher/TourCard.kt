@@ -130,7 +130,7 @@ internal fun StartStage.TourWindow() {
         ) {
             TourCard(
                 // Przesunięcie zaczęte na karcie też zmienia stronę: to ten sam ruch, którego karta uczy.
-                modifier = Modifier.scrollable(
+                modifier = Modifier.stopAtLastPage(pagerState).scrollable(
                     state = pagerState,
                     orientation = Orientation.Horizontal,
                     enabled = now.menu == TourMenu.NONE && !now.picking && !now.editing,

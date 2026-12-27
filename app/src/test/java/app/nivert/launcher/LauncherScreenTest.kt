@@ -65,6 +65,7 @@ import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Cały launcher na zwykłej JVM: prawdziwa aktywność, aplikacje podane przez system i układ wczytany z zapisu.
@@ -329,6 +330,34 @@ class LauncherScreenTest {
     }
 
     /** Pole zostaje złożone na sąsiedniej stronie, więc samo nie zgubi fokusu ani klawiatury. */
+    /** Za Biblioteką nic nie ma. Ekran odjeżdżał tam o odstęp między stronami, wracał i tak w kółko, dopóki palec jechał. */
+    @Test fun lastPageStaysPutUnderTheFinger() {
+        fun left(text: String) = nodesOnScreen().last { text in texts(it) }.boundsInRoot.left
+        fun assertStill(text: String, step: Float) {
+            val screen = rule.onAllNodes(isRoot()).onFirst()
+            val start = left(text)
+            var at = Offset(WIDTH / 2f, 700f)
+            val seen = mutableListOf<Float>()
+            screen.performTouchInput { down(at) }
+            repeat(24) {
+                at += Offset(step, 0f)
+                screen.performTouchInput { moveTo(at) }
+                rule.mainClock.advanceTimeByFrame()
+                seen += left(text)
+            }
+            screen.performTouchInput { up() }
+            pass(1_000)
+            assertTrue("$text: $start, po drodze $seen", seen.all { abs(it - start) < 0.6f })
+        }
+        repeat(4) { if ("Biblioteka aplikacji" !in shown()) swipe(Offset(WIDTH * 0.9f, 700f), Offset(WIDTH * 0.1f, 700f)) }
+        assertShown("Biblioteka aplikacji")
+        assertStill("Biblioteka aplikacji", -5f)
+        assertStill("Biblioteka aplikacji", -40f)
+        // Powrót z ostatniej strony działa dalej.
+        swipe(Offset(WIDTH * 0.1f, 700f), Offset(WIDTH * 0.9f, 700f))
+        assertHidden("Biblioteka aplikacji")
+    }
+
     @Test fun keyboardLeavesWithTheLibrary() {
         fun openSearch() {
             repeat(3) { if ("Biblioteka aplikacji" !in shown()) swipe(RIGHT, LEFT) }

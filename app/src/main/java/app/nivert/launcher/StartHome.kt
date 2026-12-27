@@ -335,6 +335,7 @@ private fun StartStage.HomePager(
         // Ikona niesiona z pulpitu musi być nad dockiem, a nie pod nim.
         modifier = Modifier
             .fillMaxSize()
+            .stopAtLastPage(pagerState)
             .zIndex(if (dockDrag.homeDragging) 1f else 0f)
     ) { page ->
         // Ta sama przezroczystość, którą strona ma niżej w swojej warstwie.

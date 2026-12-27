@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.24 (173)
+## 7.9.25 (174)
+
+### Fixed
+- The app library no longer shakes when you keep swiping left past the last page
+
+**Polski**
+
+### Naprawiono
+- Biblioteka aplikacji nie drga już, gdy przesuwasz palcem w lewo za ostatnią stronę
+
+## 7.9.24 (173) – 2026-12-27
 
 ### Fixed
 - Learn the home screen: an icon menu opens after you let go, and the exercise now says so. While you hold an icon, the card tells you to lift your finger

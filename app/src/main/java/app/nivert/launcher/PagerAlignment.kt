@@ -3,8 +3,14 @@ package app.nivert.launcher
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -29,4 +35,26 @@ internal fun KeepPagerAligned(pagerState: PagerState) {
             }
         }
     }
+}
+
+/** Ile z ruchu palca [move] trzeba zatrzymać, żeby strony nie minęły ostatniej. Do przejechania zostało [left] pikseli. */
+internal fun pastLastPage(move: Float, left: Float): Float = (move + left.coerceAtLeast(0f)).coerceAtMost(0f)
+
+/**
+ * Strony kończą się na ostatniej. Compose dolicza za nią odstęp między stronami: palec odciągał ekran o te kilkanaście
+ * punktów, układ cofał go na miejsce i tak w kółko, więc ekran drgał przez cały ruch.
+ */
+@Composable
+internal fun Modifier.stopAtLastPage(pagerState: PagerState): Modifier {
+    val connection = remember(pagerState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.x >= 0f) return Offset.Zero
+                val pages = pagerState.pageCount - 1 - pagerState.currentPage - pagerState.currentPageOffsetFraction
+                val layout = pagerState.layoutInfo
+                return Offset(pastLastPage(available.x, pages * (layout.pageSize + layout.pageSpacing)), 0f)
+            }
+        }
+    }
+    return nestedScroll(connection)
 }
