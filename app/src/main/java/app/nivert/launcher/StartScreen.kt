@@ -63,7 +63,7 @@ fun StartScreen(
         KeepDataFresh()
         RemindAboutTasks()
         TellWhatChanged()
-        OfferGlassWallpaper()
+        ShowGuide()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)
         HandleBack()
@@ -112,7 +112,6 @@ fun StartScreen(
                 )
 
                 // Późniejsze okno leży wyżej.
-                GlassTipWindow()
                 LibraryCategoryWindow()
                 WidgetCardWindow()
                 SettingsWindow()
@@ -131,6 +130,8 @@ fun StartScreen(
                 HoldMenu()
                 LibraryCategoryPickerWindow()
                 UpdatePopupHost()
+                // Nad wszystkimi oknami, ale pod komunikatami: te potwierdzają zgody udzielone w przewodniku.
+                GuideWindow()
                 ToastHost(settings, Modifier.align(Alignment.BottomCenter))
             }
         }

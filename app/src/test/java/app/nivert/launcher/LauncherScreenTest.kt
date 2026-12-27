@@ -666,33 +666,104 @@ class LauncherScreenTest {
         assertShown(gear)
     }
 
-    /** Podpowiedź o szkle: sama się pokazuje świeżej instalacji, a po zamknięciu nie wraca nawet po restarcie. */
-    @Test fun newUserIsToldAboutGlassWallpaperOnce() {
+    /** Świeża instalacja dostaje przewodnik, przechodzi go do końca i więcej go nie widzi. */
+    @Test fun newUserWalksThroughTheGuide() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
         pass(3_000)
-        assertHidden("Wybierz zdjęcie") // Zapisany pulpit to nie nowa osoba.
-        GlassTip.load(context, isNew = true)
-        pass(3_500)
-        assertShown("Tapeta w szkle", "Wybierz zdjęcie", "Nie teraz")
-        tap("Nie teraz")
-        pass(3_500)
-        assertHidden("Wybierz zdjęcie")
-        GlassTip.load(context, isNew = false)
-        assertFalse("wróciła po zamknięciu", GlassTip.waits.value)
-
-        GlassTip.load(context, isNew = true)
-        pass(3_500)
-        assertShown("Wybierz zdjęcie")
-        // Wybrane zdjęcie staje się tapetą, włącza szkło i zamyka kartę.
+        assertHidden("Zaczynamy") // Zapisany pulpit to nie nowa osoba.
+        Guide.load(context, isNew = true)
+        pass(2_000)
+        assertShown("Cześć! To Twój nowy ekran główny", "Zaczynamy", "Pomiń przewodnik")
+        tap("Zaczynamy")
+        // W teście Nivert jest jedynym ekranem głównym, więc nie ma już czego ustawiać.
+        assertShown("Ustaw Nivert jako ekran główny", "Krok 1 z 7", "Teraz: Nivert", "Włączone")
+        tap("Dalej")
+        assertShown("Jak ma wyglądać?", "Krok 2 z 7", "Płynne szkło", "Paleta", "Klasyczny")
+        tap("Dalej")
+        assertShown("Twoje zdjęcie w szkle", "Wybierz zdjęcie", "Nie teraz")
+        // Wybrane zdjęcie staje się tapetą i włącza szkło.
         val photo = java.io.File(context.cacheDir, "zdjecie.png")
         photo.outputStream().use { Bitmap.createBitmap(300, 500, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         model.putWallpaperInGlass(Uri.fromFile(photo), 200, 400)
         repeat(50) { if (model.isSettingWallpaper.value) { Thread.sleep(20); pass(100) } }
         pass(1_000)
         assertTrue("szkło włączone", model.state.value.settings.wallpaperLensEnabled)
-        assertEquals("szkło całkiem przezroczyste", 0f, model.state.value.settings.glassClarity, 0.001f)
-        assertHidden("Wybierz zdjęcie")
-        assertFalse(GlassTip.waits.value)
+        assertShown("Zdjęcie jest już w szkle", "Zmień zdjęcie")
+        tap("Dalej")
+        assertShown("Pogoda na pulpicie", "Wykryj", "Albo wpisz miasto")
+        tap("Dalej")
+        assertShown("Zgody, tylko jeśli chcesz", "Kontakty", "Zezwól", "Włączone") // Kontakty dostał przed testem.
+        tap("Dalej")
+        assertShown("Pięć gestów i już", "W górę", "W dół", "Biblioteka aplikacji")
+        tap("Dalej")
+        assertShown("Ułóż pulpit po swojemu", "Krok 7 z 7", "Zmień rozmiar")
+        tap("Dalej")
+        assertShown("Gotowe. Miłego używania", "Klawiatura Nivertype", "Przejdź do pulpitu")
+        tap("Przejdź do pulpitu")
+        assertHidden("Gotowe. Miłego używania")
+        assertShown("Apka 0")
+        Guide.load(context, isNew = false)
+        assertNull("wrócił po zamknięciu", Guide.step.value)
+    }
+
+    /** Home nie gubi przewodnika, Wstecz cofa o krok, a restart wraca w to samo miejsce. */
+    @Test fun guideStaysUntilItIsFinished() {
+        Guide.load(context, isNew = true)
+        pass(2_000)
+        back()
+        assertShown("Zaczynamy") // Na powitaniu gest Wstecz nic nie zamyka.
+        tap("Zaczynamy")
+        tap("Dalej")
+        home()
+        assertShown("Jak ma wyglądać?")
+        back()
+        assertShown("Ustaw Nivert jako ekran główny")
+        Guide.load(context, isNew = false)
+        assertEquals(GuideStep.HOME, Guide.step.value)
+        tap("Pomiń")
+        assertShown("Gotowe. Miłego używania")
+        tap("Przejdź do pulpitu")
+        assertNull(Guide.step.value)
+    }
+
+    /** Dopóki domyślny jest inny ekran główny, przewodnik prowadzi do ustawień telefonu i pozwala to odłożyć. */
+    @Test fun guideOffersToBecomeTheHomeScreen() {
+        val other = ComponentName("stary.pulpit", "stary.pulpit.Main")
+        shadowOf(context.packageManager).run {
+            addOrUpdateActivity(ActivityInfo().apply {
+                packageName = other.packageName
+                name = other.className
+                exported = true
+                applicationInfo = ApplicationInfo().apply { packageName = other.packageName; nonLocalizedLabel = "Stary pulpit" }
+            })
+            addIntentFilterForActivity(other, IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addCategory(Intent.CATEGORY_DEFAULT)
+                priority = 100
+            })
+        }
+        Guide.go(context, GuideStep.HOME)
+        pass(2_000)
+        assertShown("Teraz: Stary pulpit", "Ustaw Nivert", "Nie teraz")
+        while (shadowOf(context).nextStartedActivity != null) Unit
+        tap("Ustaw Nivert")
+        assertEquals(Settings.ACTION_HOME_SETTINGS, shadowOf(context).nextStartedActivity?.action)
+        tap("Nie teraz")
+        assertShown("Jak ma wyglądać?")
+    }
+
+    @Test fun guideOpensAgainFromSettings() {
+        pass(3_000)
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("przewodnik")
+        pass(1_000)
+        tap("Przewodnik")
+        pass(1_500)
+        assertShown("Cześć! To Twój nowy ekran główny")
+        tap("Pomiń przewodnik")
+        tap("Przejdź do pulpitu")
+        assertHidden("Przejdź do pulpitu")
     }
 
     @Test fun homeMenusOpenTheirWindows() {

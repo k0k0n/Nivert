@@ -106,6 +106,7 @@ data class SettingsDialogActions(
     val onSearchCity: (String) -> Unit,
     val onDetectGps: () -> Unit,
     val onOpenHomeSettings: () -> Unit,
+    val onOpenGuide: () -> Unit,
     val onOpenNotificationSettings: () -> Unit,
     val onRequestContactsAccess: () -> Unit,
     val onRequestCalendarAccess: () -> Unit,
@@ -607,7 +608,8 @@ private fun SettingsRootPage(
                 (foldForSearch(r.title).contains(query) ||
                     foldForSearch(settingsSearchKeywords[r]?.let { str(it) }.orEmpty()).contains(query))
         }
-        if (matches.isEmpty()) {
+        val guideMatches = foldForSearch(str(R.string.guide)).contains(query)
+        if (matches.isEmpty() && !guideMatches) {
             Text(
                 text = str(R.string.no_results_for, searchQuery.trim()),
                 color = SettingsTokens.Secondary,
@@ -622,6 +624,9 @@ private fun SettingsRootPage(
                 matches.forEach { r ->
                     val (icon, color) = routeIcon(r)
                     SettingsNavRow(label = r.title, icon = icon, iconColor = color, onClick = { onNavigate(r) })
+                }
+                if (guideMatches) {
+                    SettingsNavRow(label = str(R.string.guide), icon = LiquidIconKind.COMPASS, iconColor = SettingsTokens.Indigo, onClick = actions.onOpenGuide)
                 }
             }
         }
@@ -688,6 +693,12 @@ private fun SettingsRootPage(
             SettingsRoute.BACKUP,
             onNavigate,
             value = if (dialogState.autoBackupStatus.enabled) str(R.string.every_7_days) else str(R.string.manual)
+        )
+        SettingsNavRow(
+            label = str(R.string.guide),
+            icon = LiquidIconKind.COMPASS,
+            iconColor = SettingsTokens.Indigo,
+            onClick = actions.onOpenGuide
         )
         SettingsNavRow(
             label = str(R.string.default_launcher),

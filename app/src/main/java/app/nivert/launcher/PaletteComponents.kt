@@ -151,9 +151,11 @@ internal fun ThemePreviewCard(
     light: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Kolory podpisu i zaznaczenia: przewodnik stoi na ciemnym tle w każdym motywie. */
+    ink: Color = LiquidColors.Ink,
+    accent: Color = SettingsTokens.Accent
 ) {
-    val accent = SettingsTokens.Accent
     val isGlass = style == ThemeStyle.GLASS
     val isPalette = style == ThemeStyle.PALETTE
     val classic = remember(light) { ClassicTokens(isLight = light) }
@@ -240,7 +242,7 @@ internal fun ThemePreviewCard(
         }
         Text(
             text = style.label,
-            color = LiquidColors.Ink,
+            color = ink,
             fontSize = 12.5.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1
@@ -249,7 +251,7 @@ internal fun ThemePreviewCard(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(20.dp)
-                .border(2.dp, if (selected) accent else LiquidColors.ink(alpha = 0.40f), CircleShape)
+                .border(2.dp, if (selected) accent else ink.copy(alpha = 0.40f), CircleShape)
         ) {
             if (selected) Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
         }

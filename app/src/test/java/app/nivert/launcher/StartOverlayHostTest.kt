@@ -28,7 +28,7 @@ class StartOverlayHostTest {
         StartOverlay.Folder("f1"),
         StartOverlay.EditItem("i1"),
         StartOverlay.Card(CardKind.WEATHER, null),
-        StartOverlay.GlassTip
+        StartOverlay.Guide
     ).onEach { coverAllKinds(it) }
 
     private fun coverAllKinds(o: StartOverlay): Unit = when (o) {
@@ -39,7 +39,7 @@ class StartOverlayHostTest {
         StartOverlay.DockPicker, is StartOverlay.WhatsNew,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
-        is StartOverlay.EditItem, is StartOverlay.Card, StartOverlay.GlassTip -> Unit
+        is StartOverlay.EditItem, is StartOverlay.Card, StartOverlay.Guide -> Unit
     }
 
     @Test
@@ -96,6 +96,17 @@ class StartOverlayHostTest {
         host.open(StartOverlay.ExportBackup)
         host.closeAll()
         assertFalse(host.anyOpen)
+    }
+
+    /** Po ustawieniu Nivert jako ekranu głównego wraca się przyciskiem Home, więc przewodnik ma wtedy zostać. */
+    @Test
+    fun homeLeavesTheGuideOpen() {
+        val host = StartOverlayHost()
+        host.open(StartOverlay.Guide)
+        host.open(StartOverlay.Settings)
+        host.closeAll()
+        assertTrue(host.isOpen(StartOverlay.Guide::class))
+        assertFalse(host.isOpen(StartOverlay.Settings::class))
     }
 
     @Test

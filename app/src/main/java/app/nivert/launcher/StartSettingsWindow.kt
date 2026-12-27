@@ -86,25 +86,13 @@ internal fun StartStage.SettingsWindow() {
                     scope.launch { pagerState.animateScrollToPage(1) }
                     LiquidToast.show(context, str(R.string.sorted_alphabetically_a_z), Toast.LENGTH_SHORT)
                 },
-                onSearchCity = { query ->
-                    scope.launch {
-                        val found = WeatherHub.searchCity(query)
-                        if (found != null) {
-                            val newSettings = state.settings.copy(
-                                weatherCity = found.name,
-                                weatherLat = found.lat,
-                                weatherLon = found.lon
-                            )
-                            updateState(state.copy(settings = newSettings))
-                            WeatherHub.refreshIfNeeded(newSettings, force = true)
-                            LiquidToast.show(context, str(R.string.set_2, found.name), Toast.LENGTH_SHORT)
-                        } else {
-                            LiquidToast.show(context, str(R.string.city_not_found), Toast.LENGTH_SHORT)
-                        }
-                    }
-                },
+                onSearchCity = { query -> setWeatherCity(query) },
                 onDetectGps = {
                     launchers.location.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                },
+                onOpenGuide = {
+                    showSettings = false
+                    Guide.start(context)
                 },
                 onOpenHomeSettings = {
                     context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -227,6 +215,21 @@ internal fun StartStage.SettingsWindow() {
                 }
             )
         )
+        }
+    }
+}
+
+/** Miasto wpisane z ręki: w Ustawieniach i w przewodniku. */
+internal fun StartStage.setWeatherCity(query: String) {
+    scope.launch {
+        val found = WeatherHub.searchCity(query)
+        if (found != null) {
+            val newSettings = state.settings.copy(weatherCity = found.name, weatherLat = found.lat, weatherLon = found.lon)
+            updateState(state.copy(settings = newSettings))
+            WeatherHub.refreshIfNeeded(newSettings, force = true)
+            LiquidToast.show(context, str(R.string.set_2, found.name), Toast.LENGTH_SHORT)
+        } else {
+            LiquidToast.show(context, str(R.string.city_not_found), Toast.LENGTH_SHORT)
         }
     }
 }

@@ -302,7 +302,8 @@ internal fun StartStage.KeepSystemBars(
         val lightBehindBars = if (onHomeDesktop) latestIsLightWallpaper else ActiveTheme.isLight
         val lightBehindStatusBar = if (onHomeDesktop) latestLightUnderStatusBar else ActiveTheme.isLight
         val lightOverlayScrim = ActiveTheme.lightGlass?.hasLightScrim == true
-        val darkIconsAllowed = !anyOverlayOpen || lightOverlayScrim
+        // Przewodnik jest ciemny także w jasnym motywie, więc ikony systemu nad nim są jasne.
+        val darkIconsAllowed = !anyOverlayOpen || lightOverlayScrim && !overlays.isOpen(StartOverlay.Guide::class)
         val hideNav = state.settings.hideNavigationBar
         try {
             val ctrl = WindowInsetsControllerCompat(win, win.decorView)

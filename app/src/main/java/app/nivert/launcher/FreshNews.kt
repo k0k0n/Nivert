@@ -45,6 +45,10 @@ internal object FreshNews {
         context.applicationContext.getSharedPreferences("nivert_podpowiedzi", Context.MODE_PRIVATE)
 }
 
+internal val StartStage.isHomeQuiet: Boolean
+    get() = !isLoading && !fingerOnScreen && !anyOverlayOpen && !isEditMode && !isTodayEditMode && !islandExpanded.value &&
+        pendingNativeWidget == null && !pagerState.isScrollInProgress && pagerState.currentPage in 1..homePageCount
+
 @Composable
 internal fun StartStage.TellWhatChanged() {
     val waits by FreshNews.waits.collectAsState()
