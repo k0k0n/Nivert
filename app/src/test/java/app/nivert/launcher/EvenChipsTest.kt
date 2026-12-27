@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /** Przyciski, które nie mieszczą się w jednym rzędzie, mają stać symetrycznie. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w393dp-h851dp-mdpi")
+@Config(sdk = [36], qualifiers = "w393dp-h851dp-mdpi")
 class EvenChipsTest {
     /** Pusta aktywność pod Compose: aplikacja nie ma jej w swoim manifeście. */
     @get:Rule(order = 0) val host = object : ExternalResource() {

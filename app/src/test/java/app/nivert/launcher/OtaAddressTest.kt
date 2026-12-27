@@ -16,7 +16,7 @@ import java.net.URL
 
 /** Aktualizacja pochodzi tylko z serwerów GitHuba, także po przekierowaniu. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "pl")
+@Config(sdk = [36], qualifiers = "pl")
 class OtaAddressTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val usual = OtaHub.openDownload

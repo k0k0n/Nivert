@@ -39,7 +39,7 @@ import java.time.Duration
 /** Przejście między zdjęciami w ramce. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w393dp-h851dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w393dp-h851dp-xhdpi")
 class PhotoDropTest {
     @get:Rule val rule = createEmptyComposeRule()
 

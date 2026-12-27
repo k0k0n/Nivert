@@ -72,7 +72,7 @@ import java.time.LocalDate
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "pl-w393dp-h851dp-xhdpi")
+@Config(sdk = [36], qualifiers = "pl-w393dp-h851dp-xhdpi")
 class LauncherScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
     private lateinit var launcher: ActivityController<MainActivity>

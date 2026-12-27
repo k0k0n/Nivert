@@ -17,7 +17,7 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "en-rUS")
+@Config(sdk = [36], qualifiers = "en-rUS")
 class LanguageTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 

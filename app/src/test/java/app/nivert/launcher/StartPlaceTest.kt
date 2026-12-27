@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "en-rUS")
+@Config(sdk = [36], qualifiers = "en-rUS")
 class StartPlaceTest {
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
 

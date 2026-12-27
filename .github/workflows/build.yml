@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       # Wersja Gradle pochodzi z gradle/wrapper/gradle-wrapper.properties;
       # setup-gradle sprawdza też sumę kontrolną gradle-wrapper.jar.

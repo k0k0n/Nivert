@@ -29,7 +29,7 @@ import kotlin.random.Random
 /** Skąd ramka bierze zdjęcia: album bez limitu i folder wskazany w telefonie. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "pl")
+@Config(sdk = [36], qualifiers = "pl")
 class PhotoSourcesTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 

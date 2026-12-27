@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "pl")
+@Config(sdk = [36], qualifiers = "pl")
 class AppearancePresetTest {
     private val presets = builtInAppearancePresets()
 

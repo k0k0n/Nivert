@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /** Cyfrowa równowaga bywa bez ikony na liście aplikacji, a wtedy zwykłe uruchomienie jej nie znajduje. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class WellbeingTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 

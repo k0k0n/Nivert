@@ -31,7 +31,7 @@ import java.time.Duration
 /** Okno zjeżdża za palcem, a tapeta w jego szkle stoi. Raz przyklejała się do karty pogody i do kart w Ustawieniach. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w393dp-h851dp-xhdpi")
+@Config(sdk = [36], qualifiers = "w393dp-h851dp-xhdpi")
 class GlassOverWallpaperTest {
     @get:Rule val rule = createEmptyComposeRule()
 

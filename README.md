@@ -47,7 +47,7 @@ Open an [issue](https://github.com/k0k0n/nivert/issues/new/choose) in English or
 Issues are public, so cover anything private in your screenshots.
 
 ## For developers
-Kotlin 2.0 and Jetpack Compose, one activity, `minSdk 29`, `targetSdk 35`, Java 17. Code comments are in Polish.
+Kotlin 2.0 and Jetpack Compose, one activity, `minSdk 29`, `targetSdk 36`, Java 17. Code comments are in Polish.
 
 ```bash
 ./gradlew testReleaseUnitTest   # tests, including the whole launcher without an emulator

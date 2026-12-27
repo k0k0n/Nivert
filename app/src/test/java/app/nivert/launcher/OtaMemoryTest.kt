@@ -21,7 +21,7 @@ import kotlin.concurrent.thread
 
 /** Co Nivert pamięta o ostatnim wydaniu, żeby nie pobierać go z GitHuba drugi raz. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "en-rUS")
+@Config(sdk = [36], qualifiers = "en-rUS")
 class OtaMemoryTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val prefs get() = context.getSharedPreferences("nivert_ota_prefs", Context.MODE_PRIVATE)

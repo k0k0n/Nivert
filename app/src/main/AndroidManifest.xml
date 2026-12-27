@@ -53,6 +53,10 @@
             android:screenOrientation="portrait"
             android:stateNotNeeded="true"
             android:theme="@style/Theme.Nivert">
+            <!-- Pulpit jest ułożony pionowo: na tabletach z Androidem 16 system inaczej obracałby go mimo screenOrientation. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

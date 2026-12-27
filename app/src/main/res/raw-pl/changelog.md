@@ -1,2 +1,2 @@
 ### Zaktualizowano
-- Aktualizacje na telefonach Samsung: gdy instalacja się nie uda, karta podpowiada, gdzie sprawdzić Automatyczną blokadę
+- Nivert działa teraz według zasad Androida 16. Nadal obsługuje Androida 10 i nowsze

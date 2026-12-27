@@ -7,14 +7,14 @@ plugins {
 
 android {
     namespace = "app.nivert.launcher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.nivert.launcher"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 168
-        versionName = "7.9.19"
+        targetSdk = 36
+        versionCode = 169
+        versionName = "7.9.20"
     }
 
     signingConfigs {

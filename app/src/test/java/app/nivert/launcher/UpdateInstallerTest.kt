@@ -27,7 +27,7 @@ import kotlin.coroutines.CoroutineContext
 
 /** Instalacja aktualizacji od przycisku do odpowiedzi systemu. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29, 35], qualifiers = "pl")
+@Config(sdk = [29, 36], qualifiers = "pl")
 class UpdateInstallerTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val installer get() = context.packageManager.packageInstaller
@@ -117,7 +117,7 @@ class UpdateInstallerTest {
         }
     }
 
-    @Config(sdk = [35], qualifiers = "pl")
+    @Config(sdk = [36], qualifiers = "pl")
     @Test fun readyUpdateWaitsForTheScreenToGoOff() {
         val power = shadowOf(context.getSystemService(PowerManager::class.java))
         val notes = shadowOf(context.getSystemService(NotificationManager::class.java))
@@ -160,7 +160,7 @@ class UpdateInstallerTest {
 
     private fun screenOff() = shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
 
-    @Config(sdk = [35], qualifiers = "pl")
+    @Config(sdk = [36], qualifiers = "pl")
     @Test fun jobWaitsUntilTheSystemHasTheFile() {
         val disk = SlowDisk()
         OtaHub.installThread = disk
@@ -178,7 +178,7 @@ class UpdateInstallerTest {
         assertEquals(1, installer.mySessions.size)
     }
 
-    @Config(sdk = [35], qualifiers = "pl")
+    @Config(sdk = [36], qualifiers = "pl")
     @Test fun periodicCheckWaitsForTheInstallToo() {
         context.getSharedPreferences("nivert_ota_prefs", 0).edit()
             .putLong("ota_last_check_ms", System.currentTimeMillis())
@@ -198,7 +198,7 @@ class UpdateInstallerTest {
         assertEquals(1, installer.mySessions.size)
     }
 
-    @Config(sdk = [35], qualifiers = "pl")
+    @Config(sdk = [36], qualifiers = "pl")
     @Test fun failedInstallEndsTheJob() {
         OtaHub.installThread = object : CoroutineDispatcher() {
             override fun dispatch(context: CoroutineContext, block: Runnable) = throw IllegalStateException("dysk")
@@ -209,7 +209,7 @@ class UpdateInstallerTest {
         until("koniec zadania") { done }
     }
 
-    @Config(sdk = [35], qualifiers = "pl")
+    @Config(sdk = [36], qualifiers = "pl")
     @Test fun missingFileIsNotDownloadedBehindYourBack() {
         File(OtaHub.state.value.downloadedApkPath!!).delete()
         screenOff()
