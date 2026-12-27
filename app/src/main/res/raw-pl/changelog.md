@@ -1,2 +1,2 @@
-### Zaktualizowano
-- Nivert działa teraz według zasad Androida 16. Nadal obsługuje Androida 10 i nowsze
+### Naprawiono
+- Klawiatura nie miga już na ułamek sekundy przy zamykaniu wyszukiwarki, np. gdy przechodzisz z niej do Ustawień

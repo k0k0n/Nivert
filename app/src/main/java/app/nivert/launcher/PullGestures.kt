@@ -309,7 +309,7 @@ internal class SearchPull(private val scope: CoroutineScope, private val view: V
     }
 
     /** Także gdy karta już zjechała, a klawiatura jeszcze dojeżdża. */
-    private val closing: Boolean get() = goal == 0f && inTree
+    private val closing: Boolean get() = goal == 0f && (inTree || holdsKeyboard)
 
     fun settle(open: Boolean) {
         ending?.cancel()
@@ -442,7 +442,21 @@ private class KeyboardPull(
             scope.launch { follow(ready, start) }
         }
 
-        override fun onFinished(done: WindowInsetsAnimationController) = clear()
+        /**
+         * System zgłasza koniec od razu, a schowaną klawiaturę zdejmuje dopiero pod koniec klatki. Każde „schowaj”
+         * wysłane w tym czasie kasuje kończony ruch: klawiatura wracała cała na jedną klatkę i chowała się drugi raz.
+         * Dlatego aż do następnych klatek dalej jest nasza.
+         */
+        override fun onFinished(done: WindowInsetsAnimationController) {
+            if (target > 0.5f) return clear()
+            scope.launch {
+                repeat(2) { withFrameNanos { } }
+                if (request !== signal) return@launch
+                clear()
+                // Wyszukiwarkę otwarto w tym czasie ponownie, a prośby o klawiaturę czekały.
+                if (target > 0.5f) if (released) show() else begin()
+            }
+        }
 
         override fun onCancelled(cancelled: WindowInsetsAnimationController?) {
             if (request !== signal) return
