@@ -170,6 +170,10 @@ class LauncherStateCodecTest {
         val decoded = LauncherStateCodec.decodeOrNull(encoded)
         val fahrenheit = original.copy(settings = original.settings.copy(temperatureUnit = TemperatureUnit.FAHRENHEIT))
         assertEquals(TemperatureUnit.FAHRENHEIT, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(fahrenheit, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.temperatureUnit)
+        val dryToday = original.copy(settings = original.settings.copy(weatherOnToday = false))
+        assertFalse(LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(dryToday, includeNativeWidgetIds = true, includeCustomFiles = true))!!.settings.weatherOnToday)
+        val water = original.copy(settings = original.settings.copy(homeMotion = HomeMotion.DROP))
+        assertEquals(HomeMotion.DROP, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(water, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.homeMotion)
         assertEquals(original, decoded)
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,6 +40,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -69,6 +72,12 @@ internal val LocalRimFade = staticCompositionLocalOf<() -> Float> { { 1f } }
 
 /** Kolejność rysowania. Karta niesiona palcem daje więcej od zera, żeby jej szkło było nad pozostałymi. */
 internal val LocalRimLift = staticCompositionLocalOf<() -> Float> { { 0f } }
+
+/** Obrót kafelka w stopniach wokół osi poziomej (x) i pionowej (y). Szkło obraca się razem z nim. */
+internal val LocalRimTurn = staticCompositionLocalOf<() -> Offset> { { Offset.Zero } }
+
+/** Odległość kamery przy obrocie, ta sama dla kafelka i dla jego szkła. */
+internal const val TURN_CAMERA = 24f
 
 /**
  * Karta w stosie: [order] układa przednią nad tylną, a [frame] przycina tę, która wyjeżdża górą.
@@ -102,6 +111,7 @@ internal class WallpaperRims {
         val layer: Int,
         val water: Boolean,
         val order: () -> Float,
+        val turn: () -> Offset,
         val strength: () -> Float
     ) {
         var place: LayoutCoordinates? = null
@@ -112,6 +122,7 @@ internal class WallpaperRims {
     private val frame = Path()
     private val under = Path()
     private val cover = Path()
+    private val turned = Matrix()
 
     /** Czy środek kart to kopia tapety. Wtedy mleczne warstwy na szkle robią się cieńsze. */
     var clear by mutableStateOf(false)
@@ -119,6 +130,9 @@ internal class WallpaperRims {
     /** Zdjęcia do brzegów kart z [GlassDrops]: na stronie obok pulpitu i w oknie, gdzie tapeta jest przygaszona. */
     var pagePen by mutableStateOf<RimPen?>(null)
     var windowPen by mutableStateOf<RimPen?>(null)
+
+    /** Karty, które same mają na szkle pogodę. Pogoda na całym ekranie je omija. */
+    val withWeather = mutableStateListOf<Pair<CardOnScreen, Dp>>()
 
     fun add(card: Card) {
         // Ikona zgłoszona przed dockiem, na którym stoi, i tak musi być nad nim.
@@ -153,8 +167,10 @@ internal class WallpaperRims {
             val own = card.strength().coerceIn(0f, 1f)
             val at = card.place
             if (own <= 0.01f || at == null || !at.isAttached) continue
-            val rect = Rect(at.localToRoot(Offset.Zero), at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat())))
-            if (rect.width < 8f || rect.height < 8f || !rect.overlaps(screen)) continue
+            val seen = Rect(at.localToRoot(Offset.Zero), at.localToRoot(Offset(at.size.width.toFloat(), at.size.height.toFloat())))
+            if (seen.width < 8f || seen.height < 8f || !seen.overlaps(screen)) continue
+            val turn = card.turn()
+            val rect = if (turn == Offset.Zero) seen else seen.facing(turn)
             val zone = (if (card.surface == null) RimZone.Everywhere else card.surface.rimZone(this)) ?: continue
             if (rect.bottom <= zone.top || rect.top >= zone.bottom) continue
             // Niesiona karta ma inną skalę, więc jej rogi też.
@@ -167,6 +183,9 @@ internal class WallpaperRims {
                     (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
                 }
             }
+            val canvas = drawContext.canvas.nativeCanvas
+            canvas.save()
+            if (turn != Offset.Zero) canvas.concat(turnedAround(rect.center, turn))
             val offset = card.stack?.order?.invoke()?.unaryMinus() ?: 0f
             if (card.stack != null && offset > 0.001f) {
                 // Karta pod spodem: samo to, co wystaje, z cieniem przedniej. Bez niego brzeg ginął na tapecie.
@@ -200,7 +219,26 @@ internal class WallpaperRims {
                 frame.addRoundRect(RoundRect(window, topLeft = round, topRight = round))
                 clipPath(frame) { glass() }
             }
+            canvas.restore()
         }
+    }
+
+    /** Karta, jakby stała przodem. Układ podaje jej wymiary już zwężone obrotem. */
+    private fun Rect.facing(turn: Offset): Rect {
+        val half = Offset(width / cos(Math.toRadians(turn.y.toDouble())).toFloat() / 2f, height / cos(Math.toRadians(turn.x.toDouble())).toFloat() / 2f)
+        return Rect(center - half, center + half)
+    }
+
+    /** To samo przekształcenie, które system nakłada na kafelek obracany wokół jednej osi. */
+    private fun turnedAround(pivot: Offset, turn: Offset): Matrix {
+        val x = Math.toRadians(turn.x.toDouble())
+        val y = Math.toRadians(turn.y.toDouble())
+        // System liczy odległość kamery w calach po 72 piksele.
+        val away = TURN_CAMERA * 72f
+        turned.setValues(floatArrayOf(cos(y).toFloat(), 0f, 0f, 0f, cos(x).toFloat(), 0f, sin(y).toFloat() / away, -sin(x).toFloat() / away, 1f))
+        turned.preTranslate(-pivot.x, -pivot.y)
+        turned.postTranslate(pivot.x, pivot.y)
+        return turned
     }
 }
 
@@ -343,8 +381,9 @@ internal fun Modifier.wallpaperRim(
     val pageFade by rememberUpdatedState(LocalRimFade.current)
     val surface = LocalRimSurface.current
     val lift by rememberUpdatedState(LocalRimLift.current)
+    val turn by rememberUpdatedState(LocalRimTurn.current)
     val card = remember(rims, corner, surface, depth, stack, layer, water) {
-        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }) { latestStrength() * pageFade() }
+        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }) { latestStrength() * pageFade() }
     }
     DisposableEffect(rims, card) {
         rims.add(card)

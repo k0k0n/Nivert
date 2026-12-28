@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
@@ -45,6 +46,9 @@ internal class CardOnScreen {
         val screen = card.findRootCoordinates().size
         return Spot(root / scale, Size(screen.width / scale, screen.height / scale), scale)
     }
+
+    /** Miejsce karty w pikselach ekranu. */
+    fun frame(): Rect? = read()?.let { spot -> at?.let { Rect(spot.origin * spot.scale, Size(it.size.width * spot.scale, it.size.height * spot.scale)) } }
 }
 
 /** Rysuje w pikselach całego ekranu, choć sama warstwa jest przesunięta i zmniejszona. */

@@ -100,6 +100,8 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         lensOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { WallpaperCopy.refresh(context, wantsWallpaperLens) }
     }
     val rimPen = remember(wallpaperPhoto, wantsWallpaperLens) { if (wantsWallpaperLens) rimPenOf(wallpaperPhoto) else null }
+    val homeMotion = settings.homeMotion.playable(isLight, waterReady = rimPen != null)
+    SideEffect { if (homeEntrance.motion != homeMotion) homeEntrance.motion = homeMotion }
     val wallpaperRims = remember { WallpaperRims() }
     val blurAmountState = remember {
         derivedStateOf { maxOf(overlayBlurAnim.value, searchPull.progress) * (1f - overlayMotion.homeRelease) }
@@ -195,7 +197,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
 }
 
 /** Ile widać pulpitu pod kartą pogody. Ściągana palcem oddaje go razem z ruchem. */
-private fun homeShown(stage: StartStage, scenery: StartScenery): Float =
+internal fun homeShown(stage: StartStage, scenery: StartScenery): Float =
     1f - scenery.underCard.value * (1f - stage.overlayMotion.homeRelease)
 
 /** Szkła nad pulpitem. Czytane przy rysowaniu: ich miejsce i siła zmieniają się w każdej klatce otwierania. */
@@ -209,6 +211,7 @@ private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<
 /** Tło pod całym pulpitem: zdjęcie w brzegach szkła, przyciemnienie pod oknami i zasłona stron bocznych. */
 internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryBackdrop
+        .waterOnWallpaper(stage, scenery.rimPen?.photo, WaterPart.RING)
         // Przed przyciemnieniem stron Dzisiaj i Biblioteka, żeby ściemniało kopię tak samo jak tapetę.
         .wallpaperRims(
             scenery.rims, scenery.rimPen, scenery.clearPen,
@@ -223,6 +226,7 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
                 editing = scenery.rimEditing.value
             )
         }
+        .waterOnWallpaper(stage, scenery.rimPen?.photo, WaterPart.ROD)
         .drawWithCache {
             val glassPalette = scenery.palette
             val baseTint = if (glassPalette.adaptiveEnabled) {
@@ -268,6 +272,7 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
 /** Pulpit cofa się i rozmywa pod oknami, a w szkle okien załamuje się jego obraz. */
 internal fun Modifier.sceneryDepth(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryDepth
+        .waterOnContent(stage, WaterPart.RING)
         .graphicsLayer {
             // Przeciąganie nakładki w dół oddaje pulpitowi skalę razem z palcem (jak rozmycie).
             val depth = maxOf(1f - scenery.depthScale.value, 0.035f * searchPull.progress)

@@ -327,7 +327,9 @@ object LauncherStateCodec {
                 clearGlass = true,
                 classicBlurEnabled = settings.classicBlurEnabled,
                 cardOpacity = settings.cardOpacity,
-                appearance = settings.themeMode.name
+                appearance = settings.themeMode.name,
+                homeMotion = settings.homeMotion.name,
+                weatherOnToday = settings.weatherOnToday
             ),
             usageCounts = usageCounts.filterValues { it > 0 },
             checklist = checklist.map { c ->
@@ -400,6 +402,8 @@ object LauncherStateCodec {
                 // Dawne 100% z motywu „Klasyczny” zapisywało się samo; przenosimy tylko wartość zmienioną suwakiem.
                 cardOpacity = (s.cardOpacity ?: s.oldCardOpacity?.takeIf { it < 1f } ?: DEFAULT_CARD_OPACITY)
                     .coerceIn(MIN_CARD_OPACITY, 1f),
+                homeMotion = enumOrDefault(s.homeMotion, HomeMotion.CALM),
+                weatherOnToday = s.weatherOnToday,
                 themeMode = s.appearance?.let { enumOrDefault(it, ThemeMode.SYSTEM) }
                     ?: if (s.themeMode == ThemeMode.LIGHT.name) ThemeMode.LIGHT else ThemeMode.SYSTEM
             ).let { if (s.wallpaperLensEnabled && !s.clearGlass) it.withGlassClarity(0f) else it }
@@ -779,6 +783,8 @@ private data class LauncherSettingsDto(
     /** Pole sprzed 5.3.0, tylko do odczytu. */
     @JsonNames("iosCardOpacity") val oldCardOpacity: Float? = null,
     val appearance: String? = null,
+    val homeMotion: String = "CALM",
+    val weatherOnToday: Boolean = true,
     /** Pole z 5.2.0: „DARK” zapisywało się tam samo, bez wyboru użytkownika, więc czytamy tylko „LIGHT”. */
     val themeMode: String? = null
 )

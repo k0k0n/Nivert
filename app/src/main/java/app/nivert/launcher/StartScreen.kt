@@ -89,6 +89,7 @@ fun StartScreen(
                     .followFinger(stage)
                     .sceneryBackdrop(stage, scenery)
             ) {
+                TodayWeather(scenery)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

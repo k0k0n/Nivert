@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -192,9 +193,15 @@ internal fun rememberGlassWeather(target: GlassWeather, ms: Int = 450): () -> Gl
 internal fun Modifier.weatherOnGlass(weather: WeatherData?, corner: Dp, moving: Boolean, touch: WeatherTouch? = null): Modifier {
     val target = weather?.let { GlassWeather.of(it.weatherCode, it.tempC, it.isDay) } ?: GlassWeather.Dry
     if (target.isEmpty) return this
-    val pen = rememberWeatherPen(LocalWallpaperRims.current?.takeIf { it.clear }?.pagePen?.photo) ?: return this
+    val rims = LocalWallpaperRims.current
+    val pen = rememberWeatherPen(rims?.takeIf { it.clear }?.pagePen?.photo) ?: return this
     val time by rememberGlassTime(moving = moving && target.moves, endless = false)
     val place = remember { CardOnScreen() }
+    DisposableEffect(rims, place, corner) {
+        val own = place to corner
+        rims?.withWeather?.add(own)
+        onDispose { rims?.withWeather?.remove(own) }
+    }
     return onGloballyPositioned { place.moved(it) }.drawBehind {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@drawBehind
         val at = place.read() ?: return@drawBehind

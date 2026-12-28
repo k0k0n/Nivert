@@ -333,6 +333,79 @@ class LauncherScreenTest {
      * Za skrajną stroną nic nie ma, więc ekran tylko lekko się ugina i po puszczeniu wraca. Za Biblioteką odjeżdżał
      * o odstęp między stronami, wracał i tak w kółko, dopóki palec jechał.
      */
+    @Test fun animationSetsLeaveTheScreenComplete() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        val power = shadowOf(context.getSystemService(android.os.PowerManager::class.java))
+        for (motion in HomeMotion.entries) {
+            model.updateSettings { it.copy(homeMotion = motion) }
+            pass(500)
+            swipe(Offset(680f, 1200f), Offset(150f, 1200f))
+            pass(1_500)
+            assertShown("Apka 4")
+            assertHidden("Apka 0")
+            swipe(Offset(150f, 1200f), Offset(680f, 1200f))
+            pass(1_500)
+            assertShown("Apka 0", "Teczka")
+            power.setIsInteractive(false)
+            launcher.pause().stop()
+            power.setIsInteractive(true)
+            launcher.restart().start().resume()
+            pass(1_500)
+            tap("Apka 0")
+            pass(500)
+            assertEquals("$motion", "app.0", launched())
+        }
+    }
+
+    @Test fun animationSetIsChosenInSettings() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        tap("Animacje")
+        assertShown("Domyślne", "Kaskada", "Kropla", "Domino")
+        tap("Kaskada")
+        assertEquals(HomeMotion.CASCADE, model.state.value.settings.homeMotion)
+        tap("Kropla")
+        assertEquals(HomeMotion.DROP, model.state.value.settings.homeMotion)
+        // Bez tapety w szkle opis mówi, czego brakuje.
+        assertTrue(shown().any { it.startsWith("Kropla potrzebuje") })
+    }
+
+    @Test fun weatherOnTodayCanBeTurnedOff() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("na całej")
+        pass(1_000)
+        tap("Pogoda na całej stronie Dzisiaj")
+        pass(500)
+        assertTrue(model.state.value.settings.weatherOnToday)
+        tap("Pogoda na całej stronie Dzisiaj")
+        assertFalse(model.state.value.settings.weatherOnToday)
+    }
+
+    /** Strona w stronie: Wstecz wraca o jeden poziom, a szukajka prowadzi prosto do opcji. */
+    @Test fun settingsGoDeeperAndBack() {
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        tap("Gesty")
+        tap("Przesunięcie w górę")
+        assertShown("Biblioteka")
+        tap("Biblioteka")
+        back()
+        assertShown("Przytrzymaj „Szukaj”", "Biblioteka")
+        back()
+        assertHidden("Przytrzymaj „Szukaj”")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("podpisy")
+        pass(1_000)
+        assertShown("Podpisy pod ikonami", "Ikony i siatka")
+        tap("Podpisy pod ikonami")
+        assertShown("Paczka ikon", "4×6")
+        back()
+        back()
+        assertHidden("Paczka ikon")
+    }
+
     @Test fun screenBendsGentlyPastTheLastPage() {
         fun left(text: String) = nodesOnScreen().last { text in texts(it) }.boundsInRoot.left
         fun bends(text: String, step: Float) {

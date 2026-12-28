@@ -4,7 +4,33 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.26 (175)
+## 7.9.27 (176)
+
+### Added
+- Home screen animations: three new sets to choose from in Settings, Animations, with a moving preview
+- Cascade: icons leave and return column by column, and after unlocking the home screen rises from the bottom
+- Droplet: a pane of glass travels between pages, and after unlocking ripples uncover the icons. It needs a photo set in the glass (Android 13 and newer)
+- Domino: the page moves row by row from the bottom, and after unlocking the icons stand up one row after another
+- Weather on the whole screen on the Today page: rain, snow, frost, fog, clouds and sun (Fluid glass with your wallpaper in glass). You can turn it off in Settings, Widgets, Weather
+
+### Updated
+- Settings rearranged: a shorter main list, every option in one place, with the guide and lessons under Help
+- Search in Settings also finds single options
+
+**Polski**
+
+### Dodano
+- Animacje pulpitu: trzy nowe zestawy do wyboru w Ustawieniach, w Animacjach, z ruchomym podglądem
+- Kaskada: ikony znikają i wracają kolumna po kolumnie, a po odblokowaniu pulpit wynurza się od dołu
+- Kropla: między stronami przejeżdża tafla szkła, a po odblokowaniu kręgi na wodzie odsłaniają ikony. Potrzebuje zdjęcia ustawionego w szkle (Android 13 i nowszy)
+- Domino: strona przesuwa się rzędami od dołu, a po odblokowaniu ikony wstają rząd po rzędzie
+- Pogoda na całym ekranie na stronie Dzisiaj: deszcz, śnieg, szron, mgła, chmury i słońce (w Płynnym szkle z własną tapetą w szkle). Wyłączysz ją w Ustawieniach, w Widżetach, w Pogodzie
+
+### Zaktualizowano
+- Ustawienia ułożone od nowa: krótsza lista główna, każda opcja w jednym miejscu, a Przewodnik i Nauka pulpitu są w Pomocy
+- Szukajka w Ustawieniach znajduje też pojedyncze opcje
+
+## 7.9.26 (175) – 2026-12-27
 
 ### Fixed
 - When you turn off background checks, a downloaded update no longer installs on its own either

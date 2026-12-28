@@ -1,8 +1,10 @@
-### Fixed
-- When you turn off background checks, a downloaded update no longer installs on its own either
-- If your phone does not have a settings screen, Nivert tells you instead of stopping
+### Added
+- Home screen animations: three new sets to choose from in Settings, Animations, with a moving preview
+- Cascade: icons leave and return column by column, and after unlocking the home screen rises from the bottom
+- Droplet: a pane of glass travels between pages, and after unlocking ripples uncover the icons. It needs a photo set in the glass (Android 13 and newer)
+- Domino: the page moves row by row from the bottom, and after unlocking the icons stand up one row after another
+- Weather on the whole screen on the Today page: rain, snow, frost, fog, clouds and sun (Fluid glass with your wallpaper in glass). You can turn it off in Settings, Widgets, Weather
 
 ### Updated
-- Updates: before installing, Nivert also checks the signature, version and size of the downloaded file
-- Backups with a password have stronger encryption. Older backups still open, but older versions of Nivert will not open new ones
-- Snow on weather cards takes less work to draw
+- Settings rearranged: a shorter main list, every option in one place, with the guide and lessons under Help
+- Search in Settings also finds single options

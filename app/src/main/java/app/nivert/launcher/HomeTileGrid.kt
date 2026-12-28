@@ -472,6 +472,9 @@ internal fun HomePageGrid(
     }
 }
 
+/** Z jakiej głębokości wypływa pulpit po odblokowaniu. */
+internal val TILE_RISE = 130.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridItemSlot(
@@ -570,6 +573,22 @@ private fun GridItemSlot(
     val latestDragging by rememberUpdatedState(isDragging)
     val lift: () -> Float = remember { { if (latestDragging) 100f + 0f * (latestOffset.x + scaleState.value) else 0f * scaleState.value } }
     val lensOn = LocalLiquidLens.current
+    val motion = LocalTileMotion.current.takeIf { !isEditMode && !isDragging }
+    val pageFade = LocalRimFade.current
+    // Środek pola w ułamkach strony. Strony jeżdżą tylko w bok, więc wysokość można czytać także w ruchu.
+    val slotX = (item.col + minOf(item.colSpan, gridCols) / 2f) / gridCols
+    val slotHalf = remember { floatArrayOf(0f) }
+    val slotY: () -> Float = remember(motion) {
+        { (slotAnchorBounds.toRoot(Offset(0f, slotHalf[0]))?.y ?: 0f) / (motion?.height?.invoke() ?: 1f).coerceAtLeast(1f) }
+    }
+    val risen: () -> Float = remember(motion, slotX) { { motion?.risen(slotX, slotY()) ?: 1f } }
+    val rimTurn: () -> Offset = remember(motion, slotX) {
+        if (motion?.turns != true) ({ Offset.Zero }) else ({ Offset(motion.tilt(risen()), 0f) })
+    }
+    // Szkło karty jest rysowane pod stronami, więc musi gasnąć razem z nią.
+    val rimFade: () -> Float = remember(motion, pageFade, slotX) {
+        if (motion == null) pageFade else ({ pageFade() * risen() * (1f - motion.gone(slotX)) })
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -666,13 +685,18 @@ private fun GridItemSlot(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = dragOffset.x
-                        translationY = dragOffset.y
-                        val scale = scaleState.value
+                        slotHalf[0] = size.height / 2f
+                        val up = risen()
+                        val gone = motion?.gone(slotX) ?: 0f
+                        translationX = dragOffset.x + (motion?.slide(slotY()) ?: 0f)
+                        rotationX = motion?.tilt(up) ?: 0f
+                        cameraDistance = TURN_CAMERA
+                        translationY = dragOffset.y + ((1f - up) * (motion?.rise ?: 0f) + 0.5f * gone) * TILE_RISE.toPx()
+                        val scale = scaleState.value * (0.75f + 0.25f * up) * (1f - 0.55f * gone)
                         scaleX = scale
                         scaleY = scale
                         rotationZ = jiggleAngle?.value ?: 0f
-                        alpha = pushedAlpha
+                        alpha = pushedAlpha * up * (1f - gone)
                         // Ikona wjeżdżająca pod kosz albo nad dock załamuje się na jego krawędzi.
                         renderEffect = if (isDragging && lensOn && !item.isWidget) {
                             dragGlass(dockDrag, slotAnchorBounds.toRoot(Offset.Zero), dragOffset, scale)
@@ -680,7 +704,7 @@ private fun GridItemSlot(
                     }
             ) {
                 val contentScale by animateFloatAsState(item.contentScale(gridCols), tween(180), label = "widgetScale")
-                CompositionLocalProvider(LocalRimLift provides lift, LocalWidgetScale provides contentScale, LocalWidgetRoom provides item.contentRoom(gridCols), LocalCalmStretch provides calmStretch) { when {
+                CompositionLocalProvider(LocalRimLift provides lift, LocalRimFade provides rimFade, LocalRimTurn provides rimTurn, LocalWidgetScale provides contentScale, LocalWidgetRoom provides item.contentRoom(gridCols), LocalCalmStretch provides calmStretch) { when {
                     item.isNativeWidget && item.appWidgetId != null -> {
                         NativeAppWidgetCard(
                             appWidgetId = item.appWidgetId,

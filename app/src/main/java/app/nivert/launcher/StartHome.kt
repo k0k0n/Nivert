@@ -337,6 +337,7 @@ private fun StartStage.HomePager(
         modifier = Modifier
             .fillMaxSize()
             .listen(edgePull)
+            .waterOnContent(this, WaterPart.ROD)
             .zIndex(if (dockDrag.homeDragging) 1f else 0f)
     ) { page ->
         // Ta sama przezroczystość, którą strona ma niżej w swojej warstwie.
@@ -353,9 +354,20 @@ private fun StartStage.HomePager(
         val pageSeen: () -> Boolean = remember(pagerState, page) {
             { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page).absoluteValue < 0.999f && !anyOverlayOpen && !islandExpanded.value }
         }
+        val calm = homeEntrance.motion == HomeMotion.CALM
+        val tileMotion = remember(pagerState, page, calm, homePageCount) {
+            if (calm) null else TileMotion(
+                homeEntrance,
+                width = { pagerState.layoutInfo.viewportSize.width.toFloat() },
+                height = { pagerState.layoutInfo.viewportSize.height.toFloat() },
+                offset = { page - pagerState.currentPage - pagerState.currentPageOffsetFraction },
+                step = { (pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing).toFloat() },
+                beside = { if (it > 0f) page > 1 else page < homePageCount }
+            )
+        }
         // Biblioteka i Dzisiaj dociągają się w całości (pullBack), bo rozciągana lista odjeżdżała od ramek kart.
         val stretch = if (page == 0 || page == appLibraryPageIndex) null else listOverscroll
-        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalOverscrollConfiguration provides stretch) {
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalOverscrollConfiguration provides stretch) {
             when (page) {
                 0 -> TodayPage(page, widgetExtras, edgePull)
                 appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions, edgePull)
@@ -718,10 +730,11 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
                 }
 
                 translationX = dockSlideX + gyroTx
-                translationY = gyroTy
+                val risen = homeEntrance.dock
+                translationY = gyroTy + (1f - risen) * TILE_RISE.toPx()
                 scaleX = dockScale
                 scaleY = dockScale
-                alpha = if (fullyHidden) 0f else (1f - edgeSlide * 0.95f).coerceIn(0f, 1f)
+                alpha = if (fullyHidden) 0f else (1f - edgeSlide * 0.95f).coerceIn(0f, 1f) * risen
             }
             .pointerInput(Unit) { homeSwipes(this@HomeDock, fromDock = true) }
     ) {
@@ -740,7 +753,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             }
         )
 
-        GlassDock(
+        CompositionLocalProvider(LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
             dockPackages = state.dockPackages,
             dockFolders = state.dockFolders,
             appsByPackage = appsByPackage,
@@ -787,7 +800,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             onDropSlotOnTrash = { slot ->
                 updateState(TileGridEngine.removeDockSlot(state, slot))
             }
-        )
+        ) }
 
         if (tonalColors != null) {
             PaletteSearchBar(

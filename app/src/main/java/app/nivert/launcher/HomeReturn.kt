@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.RectF
@@ -14,10 +15,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import kotlin.math.hypot
 
 // Powrót z aplikacji na pulpit: gdzie ma wylądować zwijana aplikacja i jak wchodzi pulpit.
 
@@ -117,9 +120,51 @@ class HomeEntrance {
     val isPending: Boolean get() = progress < 1f
 
     /** Samo przenikanie, łagodne na obu końcach. Skala dokładała drugi ruch do zwijanej właśnie aplikacji. */
-    val alpha: Float get() = progress * progress * (3f - 2f * progress)
+    val alpha: Float get() {
+        // Po odblokowaniu każdy kafelek pojawia się sam, więc całość tylko łagodzi pierwszą klatkę.
+        val at = if (rising) (progress * 4f).coerceAtMost(1f) else progress
+        return at * at * (3f - 2f * at)
+    }
 
-    fun onLeave() {
+    /** Zestaw, który teraz działa: wybrany w ustawieniach, o ile telefon ma do niego warunki. */
+    var motion by mutableStateOf(HomeMotion.CALM)
+
+    private var asleep by mutableStateOf(false)
+
+    /** Ekran był zgaszony: pulpit wchodzi kafelek po kafelku. Po powrocie z aplikacji zostaje samo przenikanie. */
+    private val rising: Boolean get() = asleep && motion != HomeMotion.CALM && motionAllowed()
+
+    private val duration: Float get() = when {
+        !rising -> DURATION_MS
+        motion == HomeMotion.DROP -> DROP_MS
+        else -> RISE_MS
+    }
+
+    /** Jak daleko doszedł krąg po kropli. 1 to koniec. */
+    val drop: Float get() =
+        if (motion != HomeMotion.DROP || !rising || progress >= 1f) 1f else 1f - (1f - progress) * (1f - progress * 0.55f)
+
+    /**
+     * Jak bardzo widać kafelek o środku w ([x], [y]), w ułamkach ekranu, którego wysokość to [aspect] szerokości.
+     * Kaskada idzie od dołu do góry, a kropla odsłania to, do czego doszedł krąg.
+     */
+    fun reveal(x: Float, y: Float, aspect: Float): Float {
+        if (!rising || progress >= 1f) return 1f
+        if (motion == HomeMotion.DROP) {
+            val far = hypot(x - 0.5f, (y - DROP_Y) * aspect) / dropReach(1f, aspect)
+            val left = 1f - ((drop - far * 0.86f) / 0.14f).coerceIn(0f, 1f)
+            return 1f - left * left
+        }
+        val left = 1f - ((progress * RISE_MS - (1f - y.coerceIn(0f, 1f)) * RISE_SPREAD_MS) / (RISE_MS - RISE_SPREAD_MS)).coerceIn(0f, 1f)
+        return 1f - left * left * left
+    }
+
+    /** Dock stoi zawsze w tym samym miejscu. */
+    val dock: Float get() = reveal(0.5f, 0.92f, 2f)
+
+    /** [asleep]: wyszliśmy, bo zgasł ekran, a nie do innej aplikacji. */
+    fun onLeave(asleep: Boolean = false) {
+        this.asleep = asleep
         progress = 0f
     }
 
@@ -133,7 +178,7 @@ class HomeEntrance {
             var last = withFrameNanos { it }
             while (progress < 1f) {
                 val now = withFrameNanos { it }
-                progress = advance(progress, (now - last) / 1_000_000f)
+                progress = advance(progress, (now - last) / 1_000_000f, duration)
                 last = now
             }
         } finally {
@@ -145,9 +190,15 @@ class HomeEntrance {
     companion object {
         const val DURATION_MS = 320f
         const val MAX_STEP_MS = 24f
+        const val RISE_MS = 700f
+        const val RISE_SPREAD_MS = 320f
+        const val DROP_MS = 950f
 
         /** Pierwsze klatki po powrocie bywają długie: ruch wtedy zwalnia, zamiast przeskoczyć. */
-        fun advance(progress: Float, frameMs: Float): Float =
-            (progress + frameMs.coerceIn(0f, MAX_STEP_MS) / DURATION_MS).coerceAtMost(1f)
+        fun advance(progress: Float, frameMs: Float, duration: Float = DURATION_MS): Float =
+            (progress + frameMs.coerceIn(0f, MAX_STEP_MS) / duration).coerceAtMost(1f)
     }
 }
+
+/** Kto wyłączył animacje w Androidzie, dostaje spokojny pulpit. */
+internal fun motionAllowed(): Boolean = ValueAnimator.areAnimatorsEnabled()

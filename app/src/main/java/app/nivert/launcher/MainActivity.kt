@@ -4,6 +4,7 @@ import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         launcherViewModel.flushPendingSave()
         leftToExternalApp = true
-        homeEntrance.onLeave()
+        homeEntrance.onLeave(asleep = getSystemService(PowerManager::class.java)?.isInteractive == false)
         window.decorView.removeCallbacks(startWidgetUpdates)
         NativeWidgetHostManager.stopListening()
     }

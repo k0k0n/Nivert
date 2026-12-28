@@ -62,6 +62,24 @@ enum class Depth3DMode(
     val label: String get() = str(labelRes)
 }
 
+/** Zestaw animacji pulpitu: zmiana strony i wejście po odblokowaniu. */
+enum class HomeMotion(@StringRes private val labelRes: Int, @StringRes private val aboutRes: Int) {
+    CALM(R.string.motion_default, R.string.motion_default_about),
+    CASCADE(R.string.motion_cascade, R.string.motion_cascade_about),
+    /** Woda i szkło z tapetą, więc potrzebuje zdjęcia w szkle ([wantsLens]). Bez niego działa kaskada. */
+    DROP(R.string.motion_drop, R.string.motion_drop_about),
+    DOMINO(R.string.motion_domino, R.string.motion_domino_about);
+
+    val label: String get() = str(labelRes)
+    val about: String get() = str(aboutRes)
+
+    fun playable(isLight: Boolean, waterReady: Boolean): HomeMotion = when {
+        isLight -> CALM
+        this == DROP && !waterReady -> CASCADE
+        else -> this
+    }
+}
+
 enum class NativeWidgetSize(
     val label: String,
     val colSpan: Int,
@@ -350,7 +368,10 @@ data class LauncherSettings(
     val lightOnBatterySaver: Boolean = false,
     /** Krycie kart, docka i folderów na pulpicie w motywach bez szkła. */
     val cardOpacity: Float = DEFAULT_CARD_OPACITY,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val homeMotion: HomeMotion = HomeMotion.CALM,
+    /** Pogoda na całym ekranie strony Dzisiaj. Wyłączona zostaje tylko na widżecie i karcie pogody. */
+    val weatherOnToday: Boolean = true
 ) {
     fun isLight(powerSaving: Boolean): Boolean = powerSaving && lightOnBatterySaver
 
