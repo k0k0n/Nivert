@@ -1,7 +1,11 @@
 package app.nivert.launcher
 
 import android.app.ActivityOptions
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
 import android.os.PowerManager
@@ -12,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.Lifecycle
 
 class MainActivity : ComponentActivity() {
     private val launcherViewModel: LauncherViewModel by viewModels()
@@ -40,6 +45,9 @@ class MainActivity : ComponentActivity() {
         // Odtworzona aktywność ma dalej tę samą intencję, a karta była już otwarta.
         if (savedInstanceState == null && TaskReminders.asksForTasks(intent)) openTasksTrigger.intValue += 1
 
+        homeEntrance.uncovered = { hasWindowFocus() && !isLocked() }
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+
         setContent {
             StartScreen(
                 homePressTrigger = homePressTrigger,
@@ -56,6 +64,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        unregisterReceiver(screenOff)
+        super.onDestroy()
+    }
+
+    /** Szybkie zgaszenie i odblokowanie nie zawsze zatrzymuje aktywność, więc samo onStop nie wystarcza. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !hasWindowFocus() && isAsleep()) homeEntrance.onLeave(asleep = true)
+        }
+    }
+
+    private fun isAsleep(): Boolean = getSystemService(PowerManager::class.java)?.isInteractive == false
+    private fun isLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
     override fun onStart() {
         super.onStart()
         if (leftToExternalApp) {
@@ -68,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (homeEntrance.isPending) homeEntrance.onReturn()
         if (leftToExternalApp) {
             leftToExternalApp = false
             returnFromAppTrigger.intValue += 1
@@ -85,7 +109,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         launcherViewModel.flushPendingSave()
         leftToExternalApp = true
-        homeEntrance.onLeave(asleep = getSystemService(PowerManager::class.java)?.isInteractive == false)
+        homeEntrance.onLeave(asleep = isAsleep() || isLocked())
         window.decorView.removeCallbacks(startWidgetUpdates)
         NativeWidgetHostManager.stopListening()
     }

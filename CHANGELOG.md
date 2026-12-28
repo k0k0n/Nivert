@@ -4,7 +4,19 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.27 (176)
+## 7.9.28 (177)
+
+### Fixed
+- Droplet and Domino now also play on the way to Today and the Library, not only between home pages
+- The unlock animation waits until the lock screen is gone, so it can be seen
+
+**Polski**
+
+### Naprawiono
+- Kropla i Domino działają też przy przejściu do Dzisiaj i Biblioteki, a nie tylko między stronami pulpitu
+- Animacja po odblokowaniu czeka, aż zniknie ekran blokady, żeby było ją widać
+
+## 7.9.27 (176) – 2026-12-28
 
 ### Added
 - Home screen animations: three new sets to choose from in Settings, Animations, with a moving preview

@@ -162,10 +162,18 @@ class HomeEntrance {
     /** Dock stoi zawsze w tym samym miejscu. */
     val dock: Float get() = reveal(0.5f, 0.92f, 2f)
 
-    /** [asleep]: wyszliśmy, bo zgasł ekran, a nie do innej aplikacji. */
+    /** Czy pulpit naprawdę widać. Po odblokowaniu system przez chwilę zsuwa z niego jeszcze ekran blokady. */
+    var uncovered: () -> Boolean = { true }
+    private var waited = 0f
+
+    /**
+     * [asleep]: wyszliśmy, bo zgasł ekran, a nie do innej aplikacji. Pamiętane aż do wejścia, bo pod ekranem blokady
+     * aktywność potrafi na moment ruszyć i znów stanąć.
+     */
     fun onLeave(asleep: Boolean = false) {
-        this.asleep = asleep
+        this.asleep = asleep || (this.asleep && isPending)
         progress = 0f
+        waited = 0f
     }
 
     fun onReturn() {
@@ -178,8 +186,15 @@ class HomeEntrance {
             var last = withFrameNanos { it }
             while (progress < 1f) {
                 val now = withFrameNanos { it }
-                progress = advance(progress, (now - last) / 1_000_000f, duration)
+                val step = (now - last) / 1_000_000f
                 last = now
+                // Inaczej ruch skończyłby się pod ekranem blokady. Limit, żeby pulpit nigdy nie został pusty.
+                if (rising && waited < COVERED_MS + SETTLE_MS) {
+                    if (waited < COVERED_MS && uncovered()) waited = COVERED_MS
+                    waited += step.coerceIn(0f, MAX_STEP_MS)
+                    continue
+                }
+                progress = advance(progress, step, duration)
             }
         } finally {
             // Przerwane wejście nie może zostawić przygaszonego pulpitu.
@@ -190,6 +205,9 @@ class HomeEntrance {
     companion object {
         const val DURATION_MS = 320f
         const val MAX_STEP_MS = 24f
+        /** Najdłuższe czekanie, aż zniknie ekran blokady, i chwila na jego ostatnie klatki. */
+        const val COVERED_MS = 1_200f
+        const val SETTLE_MS = 100f
         const val RISE_MS = 700f
         const val RISE_SPREAD_MS = 320f
         const val DROP_MS = 950f

@@ -15,7 +15,7 @@ internal class TileMotion(
     private val offset: () -> Float,
     /** O ile pikseli odjeżdża strona przy zmianie o jedną. */
     private val step: () -> Float,
-    /** Czy po tej stronie, w którą jedziemy, jest zwykła strona pulpitu. Dzisiaj i Biblioteka mają własny ruch. */
+    /** Czy po tej stronie, w którą jedziemy, jest zwykła strona pulpitu, a nie Dzisiaj albo Biblioteka. */
     private val beside: (offset: Float) -> Boolean
 ) {
     /** W kropli ikony wypływają z bliska, a w kaskadzie jadą z głębi. */
@@ -27,10 +27,10 @@ internal class TileMotion(
 
     val turns: Boolean get() = entrance.motion == HomeMotion.DOMINO
 
-    private fun inRows(at: Float) = turns && at != 0f && abs(at) < 1f && motionAllowed() && beside(at)
+    private fun inRows(at: Float) = turns && at != 0f && abs(at) < 1f && motionAllowed()
 
     /** Domino: rzędy jadą jeden po drugim. O ile pikseli kafelek wyprzedza swoją stronę albo zostaje za nią. */
-    fun slide(y: Float): Float = offset().let { if (inRows(it)) (row(it, y) - it) * step() else 0f }
+    fun slide(y: Float): Float = offset().let { if (inRows(it)) ((if (beside(it)) row(it, y) else ahead(it, y)) - it) * step() else 0f }
 
     /** Po odblokowaniu domino wstaje od dołu. */
     fun tilt(risen: Float): Float = if (turns) (1f - risen) * 80f else 0f
@@ -57,6 +57,12 @@ internal class TileMotion(
             val moved = late * late * (3f - 2f * late)
             return if (offset < 0f) -moved else 1f - moved
         }
+
+        /**
+         * To samo obok Dzisiaj i Biblioteki, które jadą w całości. Rzędy są zawsze dalej od środka niż ich strona,
+         * im niżej, tym dalej, więc nie wjeżdżają na sąsiednią.
+         */
+        fun ahead(offset: Float, y: Float): Float = (offset * (1f + 1.1f * y.coerceIn(0f, 1f))).coerceIn(-1f, 1f)
     }
 }
 

@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.runtime.MonotonicFrameClock
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -75,6 +77,44 @@ class HomeReturnTest {
             // Obie strony w jednym rzędzie są zawsze o całą stronę od siebie, więc nic na siebie nie wjeżdża.
             for (step in 1..19) assertEquals(1f, TileMotion.row(1f - step / 20f, y) - TileMotion.row(-step / 20f, y), 0.001f)
         }
+    }
+
+    @Test
+    fun dominoRowsStayOffTheTodayPage() {
+        for (y in listOf(0f, 0.5f, 1f)) for (step in 0..20) {
+            val at = step / 20f
+            assertTrue(TileMotion.ahead(at, y) >= at && TileMotion.ahead(-at, y) <= -at)
+            assertTrue(TileMotion.ahead(at, y) <= 1f)
+        }
+        assertTrue(TileMotion.ahead(0.3f, 0.9f) > TileMotion.ahead(0.3f, 0.1f) + 0.1f)
+    }
+
+    @Test
+    fun unlockWaitsUntilTheLockScreenIsGone() {
+        fun framesFor(uncoveredAt: Int, asleep: Boolean): Int {
+            var frames = 0
+            val clock = object : MonotonicFrameClock {
+                override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(16_000_000L * frames++)
+            }
+            val entrance = HomeEntrance().apply { motion = HomeMotion.DOMINO; uncovered = { frames >= uncoveredAt }; onLeave(asleep) }
+            runBlocking(clock) { entrance.play() }
+            assertEquals(1f, entrance.reveal(0.5f, 0.1f, 2f), 0f)
+            return frames
+        }
+        val open = framesFor(0, asleep = true)
+        assertEquals(open + 30, framesFor(32, asleep = true), 2)
+        // Pulpit nie może zostać pusty, nawet gdy system nigdy nie odda skupienia.
+        assertTrue(framesFor(Int.MAX_VALUE, asleep = true) < 140)
+        // Powrót z aplikacji nie czeka na nic.
+        assertTrue(framesFor(Int.MAX_VALUE, asleep = false) < 24)
+    }
+
+    private fun assertEquals(expected: Int, actual: Int, within: Int) = assertTrue("$expected, a jest $actual", kotlin.math.abs(expected - actual) <= within)
+
+    @Test
+    fun sleepIsRememberedUntilTheEntrance() {
+        val entrance = HomeEntrance().apply { motion = HomeMotion.CASCADE; onLeave(asleep = true); onLeave(asleep = false) }
+        assertEquals(0f, entrance.reveal(0.5f, 0.1f, 2f), 0.001f)
     }
 
     @Test

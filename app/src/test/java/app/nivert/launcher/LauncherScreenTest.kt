@@ -350,7 +350,7 @@ class LauncherScreenTest {
             launcher.pause().stop()
             power.setIsInteractive(true)
             launcher.restart().start().resume()
-            pass(1_500)
+            pass(3_000)
             tap("Apka 0")
             pass(500)
             assertEquals("$motion", "app.0", launched())

@@ -116,8 +116,7 @@ private fun RuntimeShader.setNow(stage: StartStage, part: WaterPart, size: Size,
     if (part == WaterPart.ROD) {
         val at = stage.pagerState.currentPage + stage.pagerState.currentPageOffsetFraction
         val passed = at - floor(at)
-        // Strony Dzisiaj i Biblioteka mają własny ruch i przyciemnienie, więc tam walec nie jeździ.
-        if (at <= 1f || at >= stage.homePageCount || passed < 0.002f || passed > 0.998f) return false
+        if (passed < 0.002f || passed > 0.998f) return false
         val half = ROD_HALF.toPx()
         setFloatUniform("rod", size.width * (1f - passed) + half * (1f - 2f * passed), half, 1f, size.height - 112.dp.toPx())
         setFloatUniform("ring", 0f, 0f, 0f, 1f)
