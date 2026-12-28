@@ -20,9 +20,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
@@ -92,14 +95,15 @@ private fun MotionPreview(motion: HomeMotion) {
         val t = time.value
         val swipe = smooth((t - 0.10f) / 0.26f)
         if (t < 0.56f) {
-            previewPage(motion, FIRST, -swipe, 1f)
-            previewPage(motion, SECOND, 1f - swipe, 1f)
             if (motion == HomeMotion.DROP && swipe > 0f && swipe < 1f) {
-                val half = 13.dp.toPx()
-                val x = size.width * (1f - swipe) + half * (1f - 2f * swipe)
-                drawRect(Color.White.copy(alpha = 0.22f), Offset(x - half, 0f), Size(half * 2f, size.height))
-                drawRect(Color.White.copy(alpha = 0.7f), Offset(x - half, 0f), Size(1.dp.toPx(), size.height))
-                drawRect(Color.White.copy(alpha = 0.7f), Offset(x + half, 0f), Size(1.dp.toPx(), size.height))
+                val spill = PageDrop.spill(0, swipe, false, 0.6f, size)
+                val water = Path().apply { addOval(Rect(spill.center, spill.radius)) }
+                clipPath(water, ClipOp.Difference) { previewPage(HomeMotion.CALM, FIRST, 0f, 1f) }
+                clipPath(water) { previewPage(HomeMotion.CALM, SECOND, 0f, 1f) }
+                drawCircle(Color.White.copy(alpha = 0.7f * (1f - swipe)), spill.radius, spill.center, style = Stroke(5.dp.toPx()))
+            } else {
+                previewPage(motion, FIRST, -swipe, 1f)
+                previewPage(motion, SECOND, 1f - swipe, 1f)
             }
         } else {
             val up = ((t - 0.62f) / 0.24f).coerceIn(0f, 1f)

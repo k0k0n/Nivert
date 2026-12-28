@@ -1233,7 +1233,7 @@
     <string name="motion_drop">Kropla</string>
     <string name="motion_default_about">Strony przesuwają się spokojnie, a pulpit łagodnie się pojawia.</string>
     <string name="motion_cascade_about">Przy zmianie strony ikony znikają i wracają kolumna po kolumnie. Po odblokowaniu pulpit wynurza się od dołu.</string>
-    <string name="motion_drop_about">Między stronami przejeżdża tafla szkła. Po odblokowaniu po tapecie rozchodzą się kręgi na wodzie i odsłaniają ikony.</string>
+    <string name="motion_drop_about">Spod palca rozlewa się woda, a w niej jest już następna strona. Po odblokowaniu po tapecie rozchodzą się kręgi na wodzie i odsłaniają ikony.</string>
     <string name="motion_drop_needs_glass">Kropla potrzebuje motywu Płynne szkło z włączoną Soczewką i zdjęcia w „Tapeta załamana w szkle”. Do tego czasu działa Kaskada.</string>
     <string name="motion_off_battery_saver">Trwa oszczędzanie baterii, a „Lżejszy przy oszczędzaniu baterii” wyłącza na ten czas te animacje</string>
     <string name="icons_and_grid">Ikony i siatka</string>

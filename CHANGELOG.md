@@ -4,7 +4,23 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.28 (177)
+## 7.9.29 (178)
+
+### Updated
+- Droplet: a new page change. Water spreads from under your finger with the next page already in it
+
+### Fixed
+- Droplet: the light on the water after unlocking no longer depends on the phone's graphics chip
+
+**Polski**
+
+### Zaktualizowano
+- Kropla: nowe przejście między stronami. Spod palca rozlewa się woda, a w niej jest już następna strona
+
+### Naprawiono
+- Kropla: blask wody po odblokowaniu nie zależy już od układu graficznego telefonu
+
+## 7.9.28 (177) – 2026-12-28
 
 ### Fixed
 - Droplet and Domino now also play on the way to Today and the Library, not only between home pages

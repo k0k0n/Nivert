@@ -337,14 +337,14 @@ private fun StartStage.HomePager(
         modifier = Modifier
             .fillMaxSize()
             .listen(edgePull)
-            .waterOnContent(this, WaterPart.ROD)
             .zIndex(if (dockDrag.homeDragging) 1f else 0f)
     ) { page ->
         // Ta sama przezroczystość, którą strona ma niżej w swojej warstwie.
         val pageFade: () -> Float = remember(pagerState, page, homePageCount, appLibraryPageIndex) {
             {
                 val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                if (page == 0 || page == appLibraryPageIndex) {
+                // W kropli strony nie gasną, bo jedna przykrywa drugą.
+                if (homeEntrance.motion == HomeMotion.DROP) 1f else if (page == 0 || page == appLibraryPageIndex) {
                     lerpFloat(1f, 0.42f, (at - page).absoluteValue.coerceIn(0f, 1f))
                 } else {
                     lerpFloat(1f, 0.72f, maxOf(1f - at, at - homePageCount, 0f).coerceAtMost(1f))
@@ -355,6 +355,7 @@ private fun StartStage.HomePager(
             { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page).absoluteValue < 0.999f && !anyOverlayOpen && !islandExpanded.value }
         }
         val calm = homeEntrance.motion == HomeMotion.CALM
+        val spillCut = remember(page, homeEntrance.motion) { if (homeEntrance.motion == HomeMotion.DROP) SpillCut({ page }, pageDrop) else null }
         val tileMotion = remember(pagerState, page, calm, homePageCount) {
             if (calm) null else TileMotion(
                 homeEntrance,
@@ -367,19 +368,23 @@ private fun StartStage.HomePager(
         }
         // Biblioteka i Dzisiaj dociągają się w całości (pullBack), bo rozciągana lista odjeżdżała od ramek kart.
         val stretch = if (page == 0 || page == appLibraryPageIndex) null else listOverscroll
-        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalOverscrollConfiguration provides stretch) {
-            when (page) {
-                0 -> TodayPage(page, widgetExtras, edgePull)
-                appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions, edgePull)
-                else -> HomePage(page, metrics, widgetExtras, swipeUpPackages)
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalSpillCut provides spillCut, LocalOverscrollConfiguration provides stretch) {
+            Box(Modifier.fillMaxSize().underWater(this@HomePager, page, spillCut)) {
+                when (page) {
+                    0 -> TodayPage(page, widgetExtras, edgePull)
+                    appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions, edgePull)
+                    else -> HomePage(page, metrics, widgetExtras, swipeUpPackages)
+                }
             }
         }
     } }
 }
 
 /** Widok Dzisiaj i Biblioteka lekko maleją i gasną, gdy odjeżdżają na bok. */
-private fun Modifier.sidePageMotion(pagerState: PagerState, page: Int): Modifier =
+private fun Modifier.sidePageMotion(stage: StartStage, page: Int): Modifier =
     graphicsLayer {
+        if (stage.homeEntrance.motion == HomeMotion.DROP) return@graphicsLayer
+        val pagerState = stage.pagerState
         val pageOffset = (pagerState.currentPage - page) +
             pagerState.currentPageOffsetFraction
         val absOff = pageOffset.absoluteValue.coerceIn(0f, 1f)
@@ -397,7 +402,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, edgePull
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .sidePageMotion(pagerState, page)
+            .sidePageMotion(this, page)
             .shift(edgePull)
             .pullBack()
     ) {
@@ -476,7 +481,7 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .sidePageMotion(pagerState, page)
+            .sidePageMotion(this, page)
             .shift(edgePull)
             .pullBack()
     ) {
@@ -555,6 +560,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 val absOff = pageOffset.absoluteValue.coerceIn(0f, 1f)
                 val restFactor = (1f - absOff * 1.4f).coerceIn(0f, 1f)
                 val edgeOut = when {
+                    homeEntrance.motion == HomeMotion.DROP -> 0f
                     scrollPos < 1f -> (1f - scrollPos).coerceIn(0f, 1f)
                     scrollPos > homePageCount.toFloat() ->
                         (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)
@@ -696,6 +702,13 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
     val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
     val tiltState = LocalTiltState.current
     val tonalColors = LocalGlassPalette.current.tonal
+    val spillCut = remember(homeEntrance.motion, homePageCount) {
+        if (homeEntrance.motion != HomeMotion.DROP) null else SpillCut({
+            val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            // Dock jest wspólny dla stron pulpitu, więc woda dotyczy go tylko na skraju.
+            if (at < 1f) 1 else if (at > homePageCount) homePageCount else -9
+        }, pageDrop)
+    }
     val dockDepthFactor = if (isEditMode || dockDrag.active) 0f else settings.depth3DMode.tiltFactor
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -705,8 +718,10 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             .graphicsLayer {
                 val scrollPos = pagerState.currentPage +
                     pagerState.currentPageOffsetFraction
-                val leftSlide = (1f - scrollPos).coerceIn(0f, 1f)
-                val rightSlide = (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)
+                // W kropli dock stoi, a przykrywa go woda.
+                fun slide(by: Float) = by.coerceIn(0f, 1f).let { if (homeEntrance.motion == HomeMotion.DROP && it < 1f - PageDrop.STILL) 0f else it }
+                val leftSlide = slide(1f - scrollPos)
+                val rightSlide = slide(scrollPos - homePageCount)
                 val edgeSlide = maxOf(leftSlide, rightSlide)
                 val restFactor = (1f - edgeSlide * 1.5f).coerceIn(0f, 1f)
 
@@ -736,6 +751,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
                 scaleY = dockScale
                 alpha = if (fullyHidden) 0f else (1f - edgeSlide * 0.95f).coerceIn(0f, 1f) * risen
             }
+            .cutBySpill(spillCut)
             .pointerInput(Unit) { homeSwipes(this@HomeDock, fromDock = true) }
     ) {
         SearchPillOrPageDots(
@@ -753,7 +769,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             }
         )
 
-        CompositionLocalProvider(LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
+        CompositionLocalProvider(LocalSpillCut provides spillCut, LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
             dockPackages = state.dockPackages,
             dockFolders = state.dockFolders,
             appsByPackage = appsByPackage,

@@ -118,6 +118,18 @@ class HomeReturnTest {
     }
 
     @Test
+    fun waterCoversTheWholeScreenAtTheEnd() {
+        val screen = androidx.compose.ui.geometry.Size(1080f, 2400f)
+        for (fromRight in listOf(true, false)) for (touch in listOf(0.2f, 0.5f, 0.8f)) {
+            val full = PageDrop.spill(1, if (fromRight) 0.01f else 0.99f, fromRight, touch, screen)
+            for (x in listOf(0f, 1080f)) for (y in listOf(0f, 2400f)) assertTrue(kotlin.math.hypot(x - full.center.x, y - full.center.y) < full.radius)
+            assertEquals(if (fromRight) 1 else 2, full.entering)
+            val start = PageDrop.spill(1, if (fromRight) 0.99f else 0.01f, fromRight, touch, screen)
+            assertTrue(start.radius < 40f)
+        }
+    }
+
+    @Test
     fun dropFallsBackWithoutGlass() {
         assertEquals(HomeMotion.DROP, HomeMotion.DROP.playable(isLight = false, waterReady = true))
         assertEquals(HomeMotion.CASCADE, HomeMotion.DROP.playable(isLight = false, waterReady = false))

@@ -17,18 +17,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import kotlin.math.floor
 import kotlin.math.hypot
 
-// Szklany walec między stronami i kręgi na wodzie po odblokowaniu. Ten sam ruch wygina tapetę pod pulpitem
+// Kręgi na wodzie: brzeg kropli przy zmianie strony i fala po odblokowaniu. Ten sam ruch wygina tapetę pod pulpitem
 // (kopia zdjęcia) i ikony na nim (RenderEffect), więc wygląda jak jedno szkło.
 
 private const val WATER_GLASS = """
 uniform shader content;
 uniform float2 size;
-uniform float4 rod;      // srodek x, pol szerokosci, sila, dol
 uniform float4 ring;     // srodek x, y, promien, szerokosc
 uniform float ringPower;
+uniform float edged;     // 1 = brzeg kropli, 0 = kregi na wodzie
+uniform float2 wave;     // jak bardzo faluje brzeg, faza
 uniform float bend;
 uniform float isPhoto;
 uniform float3 photo;    // pol szerokosci, pol wysokosci, skala
@@ -38,31 +38,42 @@ half4 look(float2 p) {
     return content.eval(p);
 }
 
+// Bez pow(): dla ujemnych liczb jego wynik zalezy od karty graficznej.
+float bell(float x) {
+    return exp(-x * x);
+}
+
 half4 main(float2 p) {
     float2 move = float2(0.0);
     float shine = 0.0;
     float dark = 0.0;
     float mask = 0.0;
     float rainbow = 0.0;
-    if (rod.z > 0.0) {
-        float n = (p.x - rod.x) / rod.y;
-        float a = abs(n);
-        if (a < 1.0) {
-            float on = rod.z * smoothstep(rod.w, rod.w - rod.y * 1.2, p.y);
-            float to = sign(n) * pow(a, 1.9);
-            move.x += (to - n) * rod.y * on;
-            mask = max(mask, on * smoothstep(1.0, 0.97, a));
-            rainbow += 0.10 * a * a * on;
-            shine += on * (0.55 * smoothstep(0.90, 0.985, a) * smoothstep(1.0, 0.985, a)
-                + 0.13 * exp(-pow((n + 0.52) / 0.13, 2.0)) + 0.10 * exp(-pow((n - 0.62) / 0.07, 2.0)));
-            dark += on * 0.16 * smoothstep(0.45, 1.0, a);
-        }
-    }
     if (ringPower > 0.0) {
         float2 v = p - ring.xy;
         float len = max(length(v), 1.0);
         float2 dir = v / len;
-        for (int i = 0; i < 2; i++) {
+        if (wave.x > 0.0) {
+            float angle = atan(v.y, v.x);
+            len /= 1.0 + wave.x * (0.60 * sin(angle * 3.0 + wave.y) + 0.40 * sin(angle * 5.0 - wave.y * 1.7));
+        }
+        if (edged > 0.5) {
+            // Kropla: obraz wygina się tylko w środku, przy samym brzegu. Na zewnątrz zostaje cień.
+            float t = (len - ring.z) / ring.w;
+            float light = 0.62 + 0.38 * dot(dir, normalize(float2(-0.5, -0.86)));
+            if (t <= 0.0 && t > -1.0) {
+                float k = (1.0 + t) * (1.0 + t);
+                move -= dir * bend * k * ringPower;
+                mask = max(mask, min(1.0, ringPower * 4.0) * smoothstep(0.0, 0.06, -t + 0.04));
+                rainbow += 0.05 * k * ringPower;
+                shine += ringPower * (0.10 * k * light + 0.16 * light * bell((t + 0.22) / 0.07));
+            }
+            shine += ringPower * 0.85 * light * bell((t + 0.02) / 0.026);
+            if (t > 0.0 && t < 1.0) {
+                dark += ringPower * 0.34 * (1.0 - t) * (1.0 - t);
+                mask = max(mask, 1.0);
+            }
+        } else for (int i = 0; i < 2; i++) {
             float k = i == 0 ? 1.0 : 0.5;
             float t = (len - (ring.z - float(i) * ring.w * 1.9)) / ring.w;
             if (abs(t) < 1.0) {
@@ -71,8 +82,8 @@ half4 main(float2 p) {
                 move -= dir * sin(t * 3.1416) * bend * ringPower * k * c;
                 mask = max(mask, smoothstep(0.0, 0.25, c) * min(1.0, ringPower * 4.0));
                 float light = 0.55 + 0.45 * dot(dir, normalize(float2(-0.5, -0.86)));
-                shine += on * (0.05 + 0.55 * light * exp(-pow((t - 0.25) / 0.16, 2.0)));
-                dark += on * 0.22 * exp(-pow((t + 0.35) / 0.25, 2.0));
+                shine += on * (0.05 + 0.55 * light * bell((t - 0.25) / 0.16));
+                dark += on * 0.22 * bell((t + 0.35) / 0.25);
                 rainbow += 0.06 * on;
             }
         }
@@ -91,51 +102,44 @@ half4 main(float2 p) {
 }
 """
 
-private val ROD_HALF = 62.dp
 private val RING_WIDTH = 92.dp
 private val RING_BEND = 27.dp
+private val EDGE_WIDTH = 54.dp
+private val EDGE_BEND = 20.dp
 
 /** Kropla spada nad dockiem, tam gdzie zwykle odblokowuje się palcem. */
 internal const val DROP_Y = 0.80f
 
 internal fun dropReach(width: Float, height: Float): Float = hypot(width / 2f, height * DROP_Y) * 1.12f
 
-/** Walec jedzie między stronami, a kręgi idą przez cały ekran. Osobno, bo leżą na innych warstwach. */
-internal enum class WaterPart { ROD, RING }
-
-/** Osobny shader na każdą warstwę, bo wszystkie rysują w tej samej klatce. */
-private object WaterShaders {
-    val rod: RuntimeShader? by lazy { if (lensSupported()) lensShader(WATER_GLASS) else null }
-    val ring: RuntimeShader? by lazy { if (lensSupported()) lensShader(WATER_GLASS) else null }
-}
+private val ringShader: RuntimeShader? by lazy { if (lensSupported()) lensShader(WATER_GLASS) else null }
 
 /** Ustawia shader na tę klatkę. Fałsz, gdy szkła teraz nie ma i nie ma czego rysować. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun RuntimeShader.setNow(stage: StartStage, part: WaterPart, size: Size, density: Density): Boolean = with(density) {
+private fun RuntimeShader.setNow(stage: StartStage, size: Size, density: Density): Boolean = with(density) {
     if (size.minDimension < 1f || !motionAllowed()) return false
-    if (part == WaterPart.ROD) {
-        val at = stage.pagerState.currentPage + stage.pagerState.currentPageOffsetFraction
-        val passed = at - floor(at)
-        if (passed < 0.002f || passed > 0.998f) return false
-        val half = ROD_HALF.toPx()
-        setFloatUniform("rod", size.width * (1f - passed) + half * (1f - 2f * passed), half, 1f, size.height - 112.dp.toPx())
-        setFloatUniform("ring", 0f, 0f, 0f, 1f)
-        setFloatUniform("ringPower", 0f)
-    } else {
-        val drop = stage.homeEntrance.drop
-        if (drop >= 1f) return false
-        val width = RING_WIDTH.toPx()
-        setFloatUniform("rod", 0f, 1f, 0f, 0f)
+    val width = RING_WIDTH.toPx()
+    val drop = stage.homeEntrance.drop
+    if (drop < 1f) {
         setFloatUniform("ring", size.width / 2f, size.height * DROP_Y, drop * dropReach(size.width, size.height) + width * 0.3f, width)
         setFloatUniform("ringPower", minOf(1f, drop * 12f) * (1f - drop * drop * 0.75f) * minOf(1f, (1f - drop) * 8f))
+        setFloatUniform("wave", 0f, 0f)
+        setFloatUniform("edged", 0f)
+        setFloatUniform("bend", RING_BEND.toPx())
+    } else {
+        val spill = stage.pageDrop.now(size) ?: return false
+        setFloatUniform("ring", spill.center.x, spill.center.y, spill.radius, EDGE_WIDTH.toPx())
+        setFloatUniform("edged", 1f)
+        setFloatUniform("bend", EDGE_BEND.toPx())
+        setFloatUniform("ringPower", minOf(1f, spill.grown * 9f) * minOf(1f, (1f - spill.grown) * 5f))
+        setFloatUniform("wave", spill.wave, spill.phase)
     }
     setFloatUniform("size", size.width, size.height)
-    setFloatUniform("bend", RING_BEND.toPx())
     true
 }
 
 /** Tapeta pod szkłem. */
-internal fun Modifier.waterOnWallpaper(stage: StartStage, photo: Bitmap?, part: WaterPart): Modifier {
+internal fun Modifier.waterOnWallpaper(stage: StartStage, photo: Bitmap?): Modifier {
     if (!lensSupported() || photo == null || stage.homeEntrance.motion != HomeMotion.DROP) return this
     return drawWithCache {
         val shader = lensShader(WATER_GLASS)
@@ -143,7 +147,7 @@ internal fun Modifier.waterOnWallpaper(stage: StartStage, photo: Bitmap?, part: 
         shader?.setInputShader("content", BitmapShader(photo, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
         onDrawBehind {
             if (shader == null || !WallpaperFit.matches(photo.width, photo.height, size.width, size.height)) return@onDrawBehind
-            if (!shader.setNow(stage, part, size, this)) return@onDrawBehind
+            if (!shader.setNow(stage, size, this)) return@onDrawBehind
             shader.setFloatUniform("isPhoto", 1f)
             shader.setFloatUniform("photo", photo.width / 2f, photo.height / 2f, photo.width / (size.width * WallpaperCopy.systemZoom))
             paint.shader = shader
@@ -153,11 +157,11 @@ internal fun Modifier.waterOnWallpaper(stage: StartStage, photo: Bitmap?, part: 
 }
 
 /** Ikony pod szkłem. */
-internal fun Modifier.waterOnContent(stage: StartStage, part: WaterPart): Modifier {
+internal fun Modifier.waterOnContent(stage: StartStage): Modifier {
     if (!lensSupported() || stage.homeEntrance.motion != HomeMotion.DROP) return this
-    val shader = (if (part == WaterPart.ROD) WaterShaders.rod else WaterShaders.ring) ?: return this
+    val shader = ringShader ?: return this
     return graphicsLayer {
-        renderEffect = if (!shader.setNow(stage, part, size, this)) null else {
+        renderEffect = if (!shader.setNow(stage, size, this)) null else {
             shader.setFloatUniform("isPhoto", 0f)
             shader.setFloatUniform("photo", 0f, 0f, 1f)
             RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()

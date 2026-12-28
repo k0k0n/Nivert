@@ -211,7 +211,7 @@ private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<
 /** Tło pod całym pulpitem: zdjęcie w brzegach szkła, przyciemnienie pod oknami i zasłona stron bocznych. */
 internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryBackdrop
-        .waterOnWallpaper(stage, scenery.rimPen?.photo, WaterPart.RING)
+        .waterOnWallpaper(stage, scenery.rimPen?.photo)
         // Przed przyciemnieniem stron Dzisiaj i Biblioteka, żeby ściemniało kopię tak samo jak tapetę.
         .wallpaperRims(
             scenery.rims, scenery.rimPen, scenery.clearPen,
@@ -226,7 +226,6 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
                 editing = scenery.rimEditing.value
             )
         }
-        .waterOnWallpaper(stage, scenery.rimPen?.photo, WaterPart.ROD)
         .drawWithCache {
             val glassPalette = scenery.palette
             val baseTint = if (glassPalette.adaptiveEnabled) {
@@ -272,7 +271,7 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
 /** Pulpit cofa się i rozmywa pod oknami, a w szkle okien załamuje się jego obraz. */
 internal fun Modifier.sceneryDepth(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryDepth
-        .waterOnContent(stage, WaterPart.RING)
+        .waterOnContent(stage)
         .graphicsLayer {
             // Przeciąganie nakładki w dół oddaje pulpitowi skalę razem z palcem (jak rozmycie).
             val depth = maxOf(1f - scenery.depthScale.value, 0.035f * searchPull.progress)

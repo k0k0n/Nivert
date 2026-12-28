@@ -1198,7 +1198,7 @@
     <string name="motion_drop">Droplet</string>
     <string name="motion_default_about">Pages slide calmly and the home screen fades in.</string>
     <string name="motion_cascade_about">When you change pages, icons leave and return column by column. After unlocking, the home screen rises from the bottom.</string>
-    <string name="motion_drop_about">A pane of glass travels between pages. After unlocking, ripples spread across the wallpaper and uncover the icons.</string>
+    <string name="motion_drop_about">Water spreads from under your finger with the next page already in it. After unlocking, ripples spread across the wallpaper and uncover the icons.</string>
     <string name="motion_drop_needs_glass">Droplet needs the Fluid glass theme with Lens and a photo in “Refracted wallpaper in glass”. Until then, Cascade is used.</string>
     <string name="motion_off_battery_saver">Battery saver is on and “Lighter on battery saver” turns these animations off for now</string>
     <string name="icons_and_grid">Icons and grid</string>
