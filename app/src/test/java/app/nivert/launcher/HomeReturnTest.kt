@@ -48,7 +48,7 @@ class HomeReturnTest {
         fun entrance(motion: HomeMotion, asleep: Boolean) = HomeEntrance().apply { this.motion = motion; onLeave(asleep) }
         assertEquals(1f, entrance(HomeMotion.CALM, true).reveal(0.5f, 0f, 2f), 0f)
         for (motion in HomeMotion.entries - HomeMotion.CALM) {
-            assertEquals("powrót z aplikacji", 1f, entrance(motion, false).reveal(0.5f, 0f, 2f), 0f)
+            assertEquals("powrót z aplikacji", 0f, entrance(motion, false).reveal(0.5f, 0f, 2f), 0f)
             val slept = entrance(motion, true)
             assertEquals(0f, slept.reveal(0.5f, 0f, 2f), 0f)
             assertEquals(0f, slept.dock, 0f)
@@ -105,8 +105,9 @@ class HomeReturnTest {
         assertEquals(open + 30, framesFor(32, asleep = true), 2)
         // Pulpit nie może zostać pusty, nawet gdy system nigdy nie odda skupienia.
         assertTrue(framesFor(Int.MAX_VALUE, asleep = true) < 140)
-        // Powrót z aplikacji nie czeka na nic.
-        assertTrue(framesFor(Int.MAX_VALUE, asleep = false) < 24)
+        // Powrót z aplikacji jest szybszy i prawie nie czeka: wraca się wiele razy na godzinę.
+        assertTrue(framesFor(0, asleep = false) in 24..34)
+        assertTrue(framesFor(Int.MAX_VALUE, asleep = false) < 46)
     }
 
     private fun assertEquals(expected: Int, actual: Int, within: Int) = assertTrue("$expected, a jest $actual", kotlin.math.abs(expected - actual) <= within)

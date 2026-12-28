@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        LauncherShown.show()
         if (leftToExternalApp) {
             homeEntrance.onReturn()
             window.decorView.postDelayed(startWidgetUpdates, AFTER_RETURN_MS)
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        LauncherShown.hide()
         launcherViewModel.flushPendingSave()
         leftToExternalApp = true
         homeEntrance.onLeave(asleep = isAsleep() || isLocked())

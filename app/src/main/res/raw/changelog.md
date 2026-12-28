@@ -1,5 +1,6 @@
-### Updated
-- Droplet: a new page change. Water spreads from under your finger with the next page already in it
+### Added
+- Cascade, Droplet and Domino now also play when you leave an app with the Home button or gesture, a little faster than after unlocking
 
-### Fixed
-- Droplet: the light on the water after unlocking no longer depends on the phone's graphics chip
+### Updated
+- Less work in the background: while another app is open or the screen is off, notifications, music, the timer and clocks wait and catch up once when you return
+- Less work on the home screen: decorative motion rests after 6 seconds without a touch instead of 10, and screen time is read less often

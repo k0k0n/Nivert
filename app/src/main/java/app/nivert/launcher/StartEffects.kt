@@ -203,10 +203,9 @@ internal fun StartStage.KeepDataFresh() {
         UpdateCheckJob.schedule(context)
         OtaHub.finishedUpdate(context)
         OtaHub.checkSilentlyIfDue(context)
-        while (true) {
-            delay(3L * 60L * 1000L)
-            val lifecycle = (context as? ComponentActivity)?.lifecycle
-            if (lifecycle == null || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+        owner.whileOnTop {
+            while (true) {
+                delay(3L * 60L * 1000L)
                 OtaHub.checkSilentlyIfDue(context)
             }
         }
@@ -219,9 +218,11 @@ internal fun StartStage.KeepDataFresh() {
     }
 
     LaunchedEffect(Unit) {
-        while (true) {
-            TodayDateHub.refreshIfChanged()
-            delay(60_000L)
+        owner.whileOnTop {
+            while (true) {
+                TodayDateHub.refreshIfChanged()
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
+            }
         }
     }
 
@@ -236,7 +237,7 @@ internal fun StartStage.KeepDataFresh() {
 
     LaunchedEffect(apps, state.usageCounts, isLoading) {
         if (!isLoading && apps.isNotEmpty()) {
-            ScreenTimeHub.refresh(context, apps, state.usageCounts)
+            ScreenTimeHub.refresh(context, apps, state.usageCounts, ScreenTimeHub.GAP_MS)
         }
     }
 }
@@ -246,17 +247,21 @@ internal fun StartStage.KeepDataFresh() {
 internal fun StartStage.FollowProfileSchedule() {
     // Po ponownym uruchomieniu wracamy do tego, co zegar już włączył.
     var seen by remember { mutableStateOf(state.clockProfileId) }
-    LaunchedEffect(state.autoProfileScheduleEnabled, state.focusProfiles) {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(state.autoProfileScheduleEnabled, state.focusProfiles, owner) {
         if (!state.autoProfileScheduleEnabled) {
             seen = null
             return@LaunchedEffect
         }
-        while (true) {
-            val hour = LocalTime.now().hour
-            val change = FocusProfileEngine.clockChange(state, hour, seen)
-            seen = FocusProfileEngine.resolveScheduledProfileId(state.focusProfiles, hour)
-            if (change != null) activateFocusProfile(change, byClock = true)
-            delay(60_000L)
+        // Profil zmienia tylko wygląd pulpitu, więc wystarczy sprawdzić go po powrocie.
+        owner.whileOnTop {
+            while (true) {
+                val hour = LocalTime.now().hour
+                val change = FocusProfileEngine.clockChange(state, hour, seen)
+                seen = FocusProfileEngine.resolveScheduledProfileId(state.focusProfiles, hour)
+                if (change != null) activateFocusProfile(change, byClock = true)
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
+            }
         }
     }
 }
@@ -361,7 +366,7 @@ internal fun StartStage.KeepSystemBars(
                     StepCounterHub.start(context)
                     maybeRefreshAutoGpsWeather(force = false)
                     if (apps.isNotEmpty()) {
-                        ScreenTimeHub.refresh(context, apps, state.usageCounts)
+                        ScreenTimeHub.refresh(context, apps, state.usageCounts, ScreenTimeHub.GAP_MS)
                     }
                     delay(1800L)
                     OtaHub.checkSilentlyIfDue(context)

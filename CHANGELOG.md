@@ -4,7 +4,25 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.29 (178)
+## 7.9.30 (179)
+
+### Added
+- Cascade, Droplet and Domino now also play when you leave an app with the Home button or gesture, a little faster than after unlocking
+
+### Updated
+- Less work in the background: while another app is open or the screen is off, notifications, music, the timer and clocks wait and catch up once when you return
+- Less work on the home screen: decorative motion rests after 6 seconds without a touch instead of 10, and screen time is read less often
+
+**Polski**
+
+### Dodano
+- Kaskada, Kropla i Domino działają też po wyjściu z aplikacji przyciskiem lub gestem Home, trochę szybciej niż po odblokowaniu
+
+### Zaktualizowano
+- Mniej pracy w tle: gdy otwarta jest inna aplikacja albo ekran jest zgaszony, powiadomienia, muzyka, minutnik i zegary czekają i nadrabiają raz po powrocie
+- Mniej pracy na pulpicie: ozdobny ruch zasypia po 6 sekundach bez dotyku zamiast 10, a czas ekranu jest odczytywany rzadziej
+
+## 7.9.29 (178) – 2026-12-28
 
 ### Updated
 - Droplet: a new page change. Water spreads from under your finger with the next page already in it

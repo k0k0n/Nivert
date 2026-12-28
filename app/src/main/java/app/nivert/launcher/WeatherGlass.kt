@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 
 // Pogoda na szkle: krople deszczu, w których odwraca się tapeta, śnieg, mgła, cienie chmur, błyski burzy, szron przy krawędzi i ciepłe światło słońca.
 // Rysuje się tylko to, co leży na szkle, a reszta karty zostaje przezroczysta.
@@ -151,11 +152,14 @@ internal fun rememberGlassTime(moving: Boolean, endless: Boolean): State<Float> 
     val time = remember { mutableFloatStateOf(START_S) }
     val owner = LocalLifecycleOwner.current
     val seen = LocalPageSeen.current
+    val resting = LocalScreenResting.current
     LaunchedEffect(moving, endless, owner, seen) {
         if (moving) owner.whileSeen(seen) {
             var shown = 0f
             var last = withFrameNanos { it }
             while (true) {
+                // Nikt już nie dotyka ekranu: połowa klatek, bo szkło zajmuje nawet cały ekran.
+                if (!endless && resting()) delay(ScreenRest.SLOW_WAIT_MS)
                 val now = withFrameNanos { it }
                 // Krople są wolne, więc 60 klatek wystarcza także na ekranie 120 Hz.
                 if (now - last < FRAME_NS) continue

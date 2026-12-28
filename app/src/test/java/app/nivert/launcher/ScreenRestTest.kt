@@ -69,7 +69,7 @@ class ScreenRestTest {
         pass(300)
         assertTrue("pulpit się przechylił: ${tilt.value}", tilt.value.x > 0.1f)
 
-        pass(9_000)
+        pass(ScreenRest.REST_MS - 1_000)
         assertFalse(rest.resting)
         pass(1_500)
         assertTrue(rest.resting)
@@ -84,7 +84,7 @@ class ScreenRestTest {
         pass(12_000)
         assertFalse("palec na ekranie to nie spoczynek", rest.resting)
         finger = false
-        pass(10_500)
+        pass(ScreenRest.REST_MS + 500)
         assertEquals(0, sensors.listeners.size)
 
         launcher.pause()

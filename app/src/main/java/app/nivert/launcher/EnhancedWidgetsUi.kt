@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -47,11 +48,13 @@ fun AtAGlanceSlimWidget(
 ) {
     val context = LocalContext.current
     var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(isLiveActive) {
-        today = LocalDate.now()
-        while (isLiveActive) {
-            delay(60_000L)
-            today = LocalDate.now()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(isLiveActive, owner) {
+        if (isLiveActive) owner.whileOnTop {
+            while (true) {
+                today = LocalDate.now()
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
+            }
         }
     }
     val dateLabel = remember(today) {

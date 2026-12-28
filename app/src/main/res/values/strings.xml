@@ -1197,13 +1197,13 @@
     <string name="motion_cascade">Cascade</string>
     <string name="motion_drop">Droplet</string>
     <string name="motion_default_about">Pages slide calmly and the home screen fades in.</string>
-    <string name="motion_cascade_about">When you change pages, icons leave and return column by column. After unlocking, the home screen rises from the bottom.</string>
-    <string name="motion_drop_about">Water spreads from under your finger with the next page already in it. After unlocking, ripples spread across the wallpaper and uncover the icons.</string>
+    <string name="motion_cascade_about">When you change pages, icons leave and return column by column. After unlocking and when you leave an app, the home screen rises from the bottom.</string>
+    <string name="motion_drop_about">Water spreads from under your finger with the next page already in it. After unlocking and when you leave an app, ripples spread across the wallpaper and uncover the icons.</string>
     <string name="motion_drop_needs_glass">Droplet needs the Fluid glass theme with Lens and a photo in “Refracted wallpaper in glass”. Until then, Cascade is used.</string>
     <string name="motion_off_battery_saver">Battery saver is on and “Lighter on battery saver” turns these animations off for now</string>
     <string name="icons_and_grid">Icons and grid</string>
     <string name="animations">Animations</string>
-    <string name="animations_keywords">animation motion default cascade droplet domino page change unlock scrolling long text marquee battery saver</string>
+    <string name="animations_keywords">animation motion default cascade droplet domino page change unlock home button return scrolling long text marquee battery saver</string>
     <string name="help">Help</string>
     <string name="search_and_suggestions">Search and suggestions</string>
     <string name="brightness">Light and dark</string>
@@ -1211,7 +1211,7 @@
     <string name="island_off">Off</string>
     <string name="presets_explained">A preset sets the glass, icons and 3D effect in one go.</string>
     <string name="motion_domino">Domino</string>
-    <string name="motion_domino_about">The page moves row by row, starting from the bottom. After unlocking, icons and widgets stand up from the bottom.</string>
+    <string name="motion_domino_about">The page moves row by row, starting from the bottom. After unlocking and when you leave an app, icons and widgets stand up from the bottom.</string>
     <string name="weather_on_today">Weather on the whole Today page</string>
     <string name="weather_on_today_about">Rain, snow, fog or sun across the whole Today page. When off, the effect stays only on weather widgets. Needs the Fluid glass theme with Lens and a photo in “Refracted wallpaper in glass”.</string>
 </resources>

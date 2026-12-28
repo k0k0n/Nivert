@@ -86,6 +86,7 @@ internal object MediaClock {
 }
 
 object MediaHub {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _playback = MutableStateFlow(MediaPlaybackData())
     val playback: StateFlow<MediaPlaybackData> = _playback.asStateFlow()
 
@@ -94,6 +95,8 @@ object MediaHub {
     private var activeController: MediaController? = null
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
     private var isBound = false
+    /** Odtwarzacz zmienił coś, gdy pulpitu nie było widać. */
+    private var missed = false
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) {
@@ -101,6 +104,10 @@ object MediaHub {
         }
 
         override fun onPlaybackStateChanged(state: PlaybackState?) {
+            if (!LauncherShown.isShown) {
+                missed = true
+                return
+            }
             // Odtwarzacze zgłaszają pozycję nawet co sekundę: okładka i kolory są wtedy te same.
             val shown = _playback.value
             if (state == null || !shown.hasActiveSession || shown.packageName != activeController?.packageName) {
@@ -212,10 +219,36 @@ object MediaHub {
         state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
 
     private fun syncFromController(controller: MediaController?) {
-        if (controller == null) {
-            _playback.value = MediaPlaybackData()
+        if (controller != null && !LauncherShown.isShown) {
+            missed = true
             return
         }
+        missed = false
+        _playback.value = if (controller == null) MediaPlaybackData() else read(controller)
+    }
+
+    /** Pulpit znów widać. Okładka jest duża, więc czyta się ją poza głównym wątkiem, żeby nie zabrała pierwszych klatek. */
+    fun catchUp() {
+        val controller = activeController ?: return
+        if (!missed) return
+        missed = false
+        val before = _playback.value
+        scope.launch {
+            val fresh = try {
+                read(controller)
+            } catch (e: Exception) {
+                Log.w("Nivert/ExtraHubs", "Nieoczekiwany błąd operacji", e)
+                return@launch
+            }
+            mainHandler.post {
+                if (controller !== activeController) return@post
+                // Odtwarzacz zdążył zgłosić coś nowszego.
+                if (_playback.value === before) _playback.value = fresh else syncFromController(controller)
+            }
+        }
+    }
+
+    private fun read(controller: MediaController): MediaPlaybackData {
         val metadata = controller.metadata
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
@@ -250,7 +283,7 @@ object MediaHub {
         val durationMs = MediaClock.duration(metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
         val posMs = pbState?.let(::positionNow) ?: 0L
 
-        _playback.value = MediaPlaybackData(
+        return MediaPlaybackData(
             title = title,
             artist = artist,
             packageName = controller.packageName,
@@ -739,6 +772,7 @@ object TimerHub {
             tickJob?.cancel()
             tickJob = scope.launch {
                 while (true) {
+                    LauncherShown.await()
                     val elapsedSec = ((SystemClock.elapsedRealtime() - stopwatchBaseElapsedMs) / 1000L)
                         .toInt()
                         .coerceAtLeast(0)
@@ -815,6 +849,8 @@ object TimerHub {
         tickJob?.cancel()
         tickJob = scope.launch {
             while (true) {
+                // Sekund nikt nie widzi, więc licznik śpi do powrotu na pulpit albo do końca odliczania.
+                LauncherShown.await((endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
                 val leftMs = endElapsedMs - SystemClock.elapsedRealtime()
                 if (leftMs <= 0L) {
                     finish(appCtx)

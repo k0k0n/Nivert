@@ -1232,13 +1232,13 @@
     <string name="motion_cascade">Kaskada</string>
     <string name="motion_drop">Kropla</string>
     <string name="motion_default_about">Strony przesuwają się spokojnie, a pulpit łagodnie się pojawia.</string>
-    <string name="motion_cascade_about">Przy zmianie strony ikony znikają i wracają kolumna po kolumnie. Po odblokowaniu pulpit wynurza się od dołu.</string>
-    <string name="motion_drop_about">Spod palca rozlewa się woda, a w niej jest już następna strona. Po odblokowaniu po tapecie rozchodzą się kręgi na wodzie i odsłaniają ikony.</string>
+    <string name="motion_cascade_about">Przy zmianie strony ikony znikają i wracają kolumna po kolumnie. Po odblokowaniu i po wyjściu z aplikacji pulpit wynurza się od dołu.</string>
+    <string name="motion_drop_about">Spod palca rozlewa się woda, a w niej jest już następna strona. Po odblokowaniu i po wyjściu z aplikacji na tapecie rozchodzą się kręgi na wodzie i odsłaniają ikony.</string>
     <string name="motion_drop_needs_glass">Kropla potrzebuje motywu Płynne szkło z włączoną Soczewką i zdjęcia w „Tapeta załamana w szkle”. Do tego czasu działa Kaskada.</string>
     <string name="motion_off_battery_saver">Trwa oszczędzanie baterii, a „Lżejszy przy oszczędzaniu baterii” wyłącza na ten czas te animacje</string>
     <string name="icons_and_grid">Ikony i siatka</string>
     <string name="animations">Animacje</string>
-    <string name="animations_keywords">animacja animacje ruch domyślne kaskada kropla domino zmiana strony odblokowanie przewijanie długi tekst oszczędzanie baterii</string>
+    <string name="animations_keywords">animacja animacje ruch domyślne kaskada kropla domino zmiana strony odblokowanie przycisk home powrót przewijanie długi tekst oszczędzanie baterii</string>
     <string name="help">Pomoc</string>
     <string name="search_and_suggestions">Wyszukiwarka i sugestie</string>
     <string name="brightness">Jasny i ciemny</string>
@@ -1246,7 +1246,7 @@
     <string name="island_off">Wyłączona</string>
     <string name="presets_explained">Preset ustawia naraz szkło, ikony i efekt 3D.</string>
     <string name="motion_domino">Domino</string>
-    <string name="motion_domino_about">Strona przesuwa się rzędami, jeden po drugim, zaczynając od dołu. Po odblokowaniu ikony i widżety wstają od dołu.</string>
+    <string name="motion_domino_about">Strona przesuwa się rzędami, jeden po drugim, zaczynając od dołu. Po odblokowaniu i po wyjściu z aplikacji ikony i widżety wstają od dołu.</string>
     <string name="weather_on_today">Pogoda na całej stronie Dzisiaj</string>
     <string name="weather_on_today_about">Deszcz, śnieg, mgła albo słońce na całej stronie Dzisiaj. Po wyłączeniu efekt zostaje tylko na widżetach pogody. Potrzebuje motywu Płynne szkło z włączoną Soczewką i zdjęcia w „Tapeta załamana w szkle”.</string>
 </resources>

@@ -18,6 +18,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.net.Uri
 import android.os.Process
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.widget.Toast
@@ -232,18 +233,29 @@ object ScreenTimeHub {
     suspend fun refresh(
         context: Context,
         apps: List<AppInfo>,
-        usageCounts: Map<String, Int>
+        usageCounts: Map<String, Int>,
+        minGapMs: Long = 0L
     ) = withContext(Dispatchers.IO) {
         val exact = hasUsageAccess(context)
+        if (exact && _data.value.isSystemExact && !isStale(SystemClock.elapsedRealtime() - readAtMs, readDay == LocalDate.now(), minGapMs)) return@withContext
         if (exact) {
             val parsed = querySystemUsageToday(context, apps)
             if (parsed != null) {
                 _data.value = parsed
+                readAtMs = SystemClock.elapsedRealtime()
+                readDay = LocalDate.now()
                 return@withContext
             }
         }
         _data.value = buildEstimatedFromLaunches(context, apps)
     }
+
+    /** Odczyt przegląda wszystkie zdarzenia telefonu od wczoraj, a pulpit pokazuje minuty: nie trzeba go przy każdym powrocie. */
+    const val GAP_MS = 3L * 60L * 1000L
+    @Volatile private var readAtMs = 0L
+    @Volatile private var readDay: LocalDate? = null
+
+    internal fun isStale(ageMs: Long, sameDay: Boolean, minGapMs: Long): Boolean = !sameDay || ageMs !in 0 until minGapMs
 
     private fun querySystemUsageToday(
         context: Context,

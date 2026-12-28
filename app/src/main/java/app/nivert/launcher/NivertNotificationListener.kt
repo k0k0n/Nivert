@@ -9,6 +9,8 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +91,9 @@ class NivertNotificationListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private var refreshPending = false
     private var lastRefreshMs = -REFRESH_GAP_MS
+    /** Coś się zmieniło, gdy pulpitu nie było widać. */
+    private var missed = false
+    private var connected = false
     private val refresh = Runnable {
         refreshPending = false
         refreshNotifications()
@@ -96,14 +101,18 @@ class NivertNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        connected = true
+        running = WeakReference(this)
         NotificationHub.setConnected(true)
         LiquidIslandHub.attachListener(this)
-        refreshNotifications()
+        requestRefresh()
         MediaHub.bind(applicationContext)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        connected = false
+        if (running?.get() === this) running = null
         handler.removeCallbacks(refresh)
         refreshPending = false
         NotificationHub.setConnected(false)
@@ -129,6 +138,10 @@ class NivertNotificationListener : NotificationListenerService() {
 
     /** Pierwsza zmiana od razu, a seria (pobieranie, nawigacja) najwyżej raz na [REFRESH_GAP_MS]. */
     private fun requestRefresh() {
+        if (!LauncherShown.isShown) {
+            missed = true
+            return
+        }
         if (refreshPending) return
         refreshPending = true
         val wait = lastRefreshMs + REFRESH_GAP_MS - SystemClock.uptimeMillis()
@@ -137,16 +150,35 @@ class NivertNotificationListener : NotificationListenerService() {
 
     private fun refreshNotifications() {
         lastRefreshMs = SystemClock.uptimeMillis()
-        try {
-            val active = activeNotifications
-            NotificationHub.updateFromStatusBarNotifications(active)
-            LiquidIslandHub.updateFromStatusBarNotifications(active, packageName)
-        } catch (e: Exception) {
-            Log.w("Nivert/Notif", "Nieoczekiwany błąd operacji", e)
+        missed = false
+        // Lista przychodzi z systemu razem z obrazkami, więc jej odczyt nie może zabierać klatek pulpitowi.
+        reader.execute {
+            val active = try {
+                activeNotifications
+            } catch (e: Exception) {
+                Log.w("Nivert/Notif", "Nieoczekiwany błąd operacji", e)
+                return@execute
+            }
+            handler.post {
+                if (!connected) return@post
+                try {
+                    NotificationHub.updateFromStatusBarNotifications(active)
+                    LiquidIslandHub.updateFromStatusBarNotifications(active, packageName)
+                } catch (e: Exception) {
+                    Log.w("Nivert/Notif", "Nieoczekiwany błąd operacji", e)
+                }
+            }
         }
     }
 
-    private companion object {
-        const val REFRESH_GAP_MS = 500L
+    companion object {
+        private const val REFRESH_GAP_MS = 500L
+        private val reader by lazy { Executors.newSingleThreadExecutor() }
+        private var running: WeakReference<NivertNotificationListener>? = null
+
+        /** Pulpit znów widać. */
+        fun catchUp() {
+            running?.get()?.let { if (it.missed) it.requestRefresh() }
+        }
     }
 }

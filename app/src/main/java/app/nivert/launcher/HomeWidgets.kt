@@ -672,12 +672,15 @@ fun WidgetStackCard(
     // Priorytet stosu zależy od pory dnia — przeliczamy go dokładnie przy zmianie godziny
     // (wcześniej przypadkowo przy każdym kroku, bo liczba kroków była kluczem `remember`).
     var currentHour by remember { mutableIntStateOf(LocalTime.now().hour) }
-    LaunchedEffect(settings.smartStackEnabled) {
-        while (settings.smartStackEnabled) {
-            val now = LocalTime.now()
-            val msToNextHour = ((60 - now.minute) * 60L - now.second) * 1000L + 500L
-            delay(msToNextHour.coerceAtLeast(1_000L))
-            currentHour = LocalTime.now().hour
+    val hourOwner = LocalLifecycleOwner.current
+    LaunchedEffect(settings.smartStackEnabled, hourOwner) {
+        if (settings.smartStackEnabled) hourOwner.whileOnTop {
+            while (true) {
+                val now = LocalTime.now()
+                currentHour = now.hour
+                val msToNextHour = ((60 - now.minute) * 60L - now.second) * 1000L + 500L
+                delay(msToNextHour.coerceAtLeast(1_000L))
+            }
         }
     }
 
@@ -1798,10 +1801,13 @@ private fun CalendarSmallWidget(
     val plLocale = remember { AppText.locale }
     var today by remember { mutableStateOf(LocalDate.now()) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            today = LocalDate.now()
-            delay(60_000L)
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.whileOnTop {
+            while (true) {
+                today = LocalDate.now()
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
+            }
         }
     }
 

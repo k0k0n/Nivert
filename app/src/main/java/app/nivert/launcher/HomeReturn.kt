@@ -131,14 +131,17 @@ class HomeEntrance {
 
     private var asleep by mutableStateOf(false)
 
-    /** Ekran był zgaszony: pulpit wchodzi kafelek po kafelku. Po powrocie z aplikacji zostaje samo przenikanie. */
-    private val rising: Boolean get() = asleep && motion != HomeMotion.CALM && motionAllowed()
+    /** Pulpit wchodzi kafelek po kafelku, tak samo po odblokowaniu i po powrocie z aplikacji. */
+    private val rising: Boolean get() = motion != HomeMotion.CALM && motionAllowed()
 
     private val duration: Float get() = when {
         !rising -> DURATION_MS
-        motion == HomeMotion.DROP -> DROP_MS
-        else -> RISE_MS
+        else -> (if (motion == HomeMotion.DROP) DROP_MS else RISE_MS) * (if (asleep) 1f else AWAY_PACE)
     }
+
+    /** Ile najdłużej czekać, aż nic nie zasłania pulpitu, i chwila na ostatnie klatki tego, co z niego schodzi. */
+    private val coveredMs: Float get() = if (asleep) COVERED_MS else AWAY_COVERED_MS
+    private val settleMs: Float get() = if (asleep) SETTLE_MS else 0f
 
     /** Jak daleko doszedł krąg po kropli. 1 to koniec. */
     val drop: Float get() =
@@ -189,10 +192,10 @@ class HomeEntrance {
                 val step = (now - last) / 1_000_000f
                 last = now
                 // Inaczej ruch skończyłby się pod ekranem blokady. Limit, żeby pulpit nigdy nie został pusty.
-                if (rising && waited < COVERED_MS + SETTLE_MS) {
-                    if (waited < COVERED_MS && uncovered()) waited = COVERED_MS
+                if (rising && waited < coveredMs + settleMs) {
+                    if (waited < coveredMs && uncovered()) waited = coveredMs
                     waited += step.coerceIn(0f, MAX_STEP_MS)
-                    continue
+                    if (waited < coveredMs + settleMs) continue
                 }
                 progress = advance(progress, step, duration)
             }
@@ -208,6 +211,9 @@ class HomeEntrance {
         /** Najdłuższe czekanie, aż zniknie ekran blokady, i chwila na jego ostatnie klatki. */
         const val COVERED_MS = 1_200f
         const val SETTLE_MS = 100f
+        /** Zwijana aplikacja odsłania pulpit od razu, więc czekamy krótko i ruch jest szybszy: wraca się tu wiele razy na godzinę. */
+        const val AWAY_COVERED_MS = 180f
+        const val AWAY_PACE = 0.66f
         const val RISE_MS = 700f
         const val RISE_SPREAD_MS = 320f
         const val DROP_MS = 950f
