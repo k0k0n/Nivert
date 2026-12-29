@@ -397,7 +397,7 @@ private fun cameraBottomPx(view: View): Float? {
 }
 
 private fun islandSkin(cardGlass: Color?): IslandSkin {
-    ActiveTheme.tonal?.let { return IslandSkin(fill = it.primaryContainer, opacity = 1f) }
+    ActiveTheme.tonal?.let { return IslandSkin(fill = if (it.isLight) it.primaryContainer else it.accentCard, opacity = 1f) }
     if (ActiveTheme.classic != null) return IslandSkin(fill = Color.Black, opacity = 1f)
     ActiveTheme.lightGlass?.let { glass ->
         // To samo szkło co na kartach pulpitu, trochę gęstsze, bo pod zwiniętą wyspą nie ma rozmycia.

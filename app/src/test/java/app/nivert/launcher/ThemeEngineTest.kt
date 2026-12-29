@@ -16,6 +16,16 @@ class ThemeEngineTest {
         return (hi + 0.05f) / (lo + 0.05f)
     }
 
+    /** Szara paleta systemu ma w ciemnej wersji jasny kontener. Karta pogody i wyspa były wtedy jasne pod białym napisem. */
+    @Test
+    fun accentCardStaysDarkInTheGreyPalette() {
+        val grey = PaletteTokens.Baseline.copy(primaryContainer = Color(0xFFD4D4D4), onPrimaryContainer = Color.Black)
+        assertTrue(contrast(Color.White, grey.accentCard) >= 7f)
+        assertTrue(contrast(Color.White, grey.copy(cardOpacity = DEFAULT_CARD_OPACITY).desktopAccentCard.compositeOver(Color.White)) >= 4.5f)
+        assertEquals("zwykłe kolory bez zmian", PaletteTokens.Baseline.primaryContainer, PaletteTokens.Baseline.accentCard)
+        assertEquals(PaletteTokens.BaselineLight.primaryContainer, PaletteTokens.BaselineLight.accentCard)
+    }
+
     @Test
     fun liquidGlassIsDefaultAndPassesSettingsThrough() {
         val settings = LauncherSettings(iconStyle = IconStyle.DARK, depth3DMode = Depth3DMode.SUBTLE)

@@ -63,12 +63,21 @@ data class PaletteTokens(
 
     /** Te same kolory dla elementów na tapecie. */
     val desktopCard: Color get() = card.copy(alpha = cardOpacity)
-    val desktopAccentCard: Color
+    val desktopAccentCard: Color get() = accentCard.copy(alpha = cardOpacity)
+
+    /**
+     * Kontener akcentowy pod zwykłymi napisami. Telefon może podać w jasnej palecie ciemny kolor, a w ciemnej jasny
+     * (szara paleta systemu), a wtedy napisy zlewałyby się z kartą.
+     */
+    val accentCard: Color
         get() {
-            // Niektóre telefony podają w jasnej palecie ciemny kolor, a napisy na karcie są wtedy ciemne.
             var card = primaryContainer
-            repeat(6) { if (isLight && card.luminance() < 0.5f) card = lerp(card, Color.White, 0.3f) }
-            return card.copy(alpha = cardOpacity)
+            if (!isLight && card.luminance() <= 0.17f) return card
+            repeat(6) {
+                if (isLight && card.luminance() < 0.5f) card = lerp(card, Color.White, 0.3f)
+                if (!isLight && card.luminance() > 0.07f) card = lerp(card, Color.Black, 0.3f)
+            }
+            return card
         }
     val searchBar: Color get() = surfaceContainerHigh.copy(alpha = cardOpacity)
     val iconGlyph: Color get() = onPrimaryContainer

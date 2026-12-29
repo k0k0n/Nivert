@@ -167,7 +167,7 @@ internal fun ThemePreviewCard(
     }
     val accentCard: Brush = when (style) {
         ThemeStyle.GLASS -> SolidColor(glassCard)
-        ThemeStyle.PALETTE -> SolidColor(tonalColors.primaryContainer)
+        ThemeStyle.PALETTE -> SolidColor(tonalColors.accentCard)
         ThemeStyle.CLASSIC -> classic.weather
     }
     val dock = if (style == ThemeStyle.CLASSIC) classic.dock else card

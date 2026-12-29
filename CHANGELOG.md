@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.32 (181)
+## 7.9.33 (182)
+
+### Fixed
+- Palette theme: with grey system colours the weather card and the island are dark again, so white text on them is readable
+
+**Polski**
+
+### Naprawiono
+- Motyw Paleta: przy szarych kolorach systemu karta pogody i wyspa są znów ciemne, więc biały tekst jest na nich czytelny
+
+## 7.9.32 (181) – 2026-12-29
 
 ### Added
 - New Accordion animations: columns move one after another, stretch and spring into place, and after unlocking the home screen unfolds from the middle
