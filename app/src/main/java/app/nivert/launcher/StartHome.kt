@@ -343,8 +343,7 @@ private fun StartStage.HomePager(
         val pageFade: () -> Float = remember(pagerState, page, homePageCount, appLibraryPageIndex) {
             {
                 val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                // W kropli strony nie gasną, bo jedna przykrywa drugą.
-                if (homeEntrance.motion == HomeMotion.DROP) 1f else if (page == 0 || page == appLibraryPageIndex) {
+                if (homeEntrance.movesTiles) 1f else if (page == 0 || page == appLibraryPageIndex) {
                     lerpFloat(1f, 0.42f, (at - page).absoluteValue.coerceIn(0f, 1f))
                 } else {
                     lerpFloat(1f, 0.72f, maxOf(1f - at, at - homePageCount, 0f).coerceAtMost(1f))
@@ -356,18 +355,21 @@ private fun StartStage.HomePager(
         }
         val calm = homeEntrance.motion == HomeMotion.CALM
         val spillCut = remember(page, homeEntrance.motion) { if (homeEntrance.motion == HomeMotion.DROP) SpillCut({ page }, pageDrop) else null }
-        val tileMotion = remember(pagerState, page, calm, homePageCount) {
-            if (calm) null else TileMotion(
+        val side = page == 0 || page == appLibraryPageIndex
+        // W edycji strona rusza się w całości, jak zwykła lista.
+        val edited = page == 0 && isTodayEditMode || page == appLibraryPageIndex && isLibraryEditMode
+        val tileMotion = remember(pagerState, page, calm, side, edited) {
+            if (calm || edited) null else TileMotion(
                 homeEntrance,
                 width = { pagerState.layoutInfo.viewportSize.width.toFloat() },
                 height = { pagerState.layoutInfo.viewportSize.height.toFloat() },
                 offset = { page - pagerState.currentPage - pagerState.currentPageOffsetFraction },
                 step = { (pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing).toFloat() },
-                beside = { if (it > 0f) page > 1 else page < homePageCount }
+                pinned = { side }
             )
         }
         // Biblioteka i Dzisiaj dociągają się w całości (pullBack), bo rozciągana lista odjeżdżała od ramek kart.
-        val stretch = if (page == 0 || page == appLibraryPageIndex) null else listOverscroll
+        val stretch = if (side) null else listOverscroll
         CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalSpillCut provides spillCut, LocalOverscrollConfiguration provides stretch) {
             Box(Modifier.fillMaxSize().underWater(this@HomePager, page, spillCut)) {
                 when (page) {
@@ -380,10 +382,14 @@ private fun StartStage.HomePager(
     } }
 }
 
-/** Widok Dzisiaj i Biblioteka lekko maleją i gasną, gdy odjeżdżają na bok. */
-private fun Modifier.sidePageMotion(stage: StartStage, page: Int): Modifier =
+/** Widok Dzisiaj i Biblioteka lekko maleją i gasną, gdy odjeżdżają na bok. W zestawach animacji ruszają się same karty. */
+private fun Modifier.sidePageMotion(stage: StartStage, page: Int, motion: TileMotion?): Modifier =
     graphicsLayer {
         if (stage.homeEntrance.motion == HomeMotion.DROP) return@graphicsLayer
+        if (motion != null && stage.homeEntrance.movesTiles) {
+            translationX = motion.hold()
+            return@graphicsLayer
+        }
         val pagerState = stage.pagerState
         val pageOffset = (pagerState.currentPage - page) +
             pagerState.currentPageOffsetFraction
@@ -402,7 +408,7 @@ private fun StartStage.TodayPage(page: Int, widgetExtras: WidgetExtras, edgePull
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .sidePageMotion(this, page)
+            .sidePageMotion(this, page, LocalTileMotion.current)
             .shift(edgePull)
             .pullBack()
     ) {
@@ -481,7 +487,7 @@ private fun StartStage.AppLibraryPage(page: Int, smartSuggestions: List<Pair<App
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .sidePageMotion(this, page)
+            .sidePageMotion(this, page, LocalTileMotion.current)
             .shift(edgePull)
             .pullBack()
     ) {
@@ -560,7 +566,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 val absOff = pageOffset.absoluteValue.coerceIn(0f, 1f)
                 val restFactor = (1f - absOff * 1.4f).coerceIn(0f, 1f)
                 val edgeOut = when {
-                    homeEntrance.motion == HomeMotion.DROP -> 0f
+                    homeEntrance.movesTiles -> 0f
                     scrollPos < 1f -> (1f - scrollPos).coerceIn(0f, 1f)
                     scrollPos > homePageCount.toFloat() ->
                         (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)

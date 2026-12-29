@@ -1,6 +1,5 @@
 ### Dodano
-- Kaskada, Kropla i Domino działają też po wyjściu z aplikacji przyciskiem lub gestem Home, trochę szybciej niż po odblokowaniu
+- Kaskada i Domino poruszają teraz też kartami na stronie Dzisiaj i w Bibliotece, a nie tylko na pulpicie: kolumna po kolumnie albo rząd po rzędzie
 
-### Zaktualizowano
-- Mniej pracy w tle: gdy otwarta jest inna aplikacja albo ekran jest zgaszony, powiadomienia, muzyka, minutnik i zegary czekają i nadrabiają raz po powrocie
-- Mniej pracy na pulpicie: ozdobny ruch zasypia po 6 sekundach bez dotyku zamiast 10, a czas ekranu jest odczytywany rzadziej
+### Naprawiono
+- Karty wjeżdżające do Biblioteki nie są już ucięte tuż przed krawędzią ekranu

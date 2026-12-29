@@ -38,7 +38,9 @@ internal fun StartStage.TodayWeather(scenery: StartScenery) {
         Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val near = (1f - pagerState.currentPage - pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                // Karty rozjeżdżają się każda osobno, więc szyba z pogodą znika, zanim zdążą spod niej wyjść.
+                val quick = if (homeEntrance.movesTiles && homeEntrance.motion != HomeMotion.DROP) 4f else 1f
+                val near = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction) * quick).coerceIn(0f, 1f)
                 alpha = near * homeEntrance.alpha * homeShown(this@TodayWeather, scenery) *
                     (1f - maxOf(scenery.blur.value, scenery.islandBlur.value, scenery.rimEditing.value))
             }

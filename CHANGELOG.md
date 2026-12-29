@@ -4,7 +4,23 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.30 (179)
+## 7.9.31 (180)
+
+### Added
+- Cascade and Domino now also move the cards on Today and in the Library, not only on home pages: column by column or row by row
+
+### Fixed
+- Cards entering the Library no longer end just before the edge of the screen
+
+**Polski**
+
+### Dodano
+- Kaskada i Domino poruszają teraz też kartami na stronie Dzisiaj i w Bibliotece, a nie tylko na pulpicie: kolumna po kolumnie albo rząd po rzędzie
+
+### Naprawiono
+- Karty wjeżdżające do Biblioteki nie są już ucięte tuż przed krawędzią ekranu
+
+## 7.9.30 (179) – 2026-12-28
 
 ### Added
 - Cascade, Droplet and Domino now also play when you leave an app with the Home button or gesture, a little faster than after unlocking

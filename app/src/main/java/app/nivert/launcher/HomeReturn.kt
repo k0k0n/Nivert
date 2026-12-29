@@ -129,6 +129,9 @@ class HomeEntrance {
     /** Zestaw, który teraz działa: wybrany w ustawieniach, o ile telefon ma do niego warunki. */
     var motion by mutableStateOf(HomeMotion.CALM)
 
+    /** Strony ruszają się kafelkami albo wodą, więc nie maleją i nie gasną w całości. */
+    val movesTiles: Boolean get() = motion == HomeMotion.DROP || motion != HomeMotion.CALM && motionAllowed()
+
     private var asleep by mutableStateOf(false)
 
     /** Pulpit wchodzi kafelek po kafelku, tak samo po odblokowaniu i po powrocie z aplikacji. */

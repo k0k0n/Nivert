@@ -635,10 +635,9 @@ fun TodayViewPage(
     // Z soczewką widżety przejeżdżają pod paskiem i się w nim wyginają, bez niej lista zaczyna się dopiero pod nim.
     Box(modifier = modifier.fillMaxSize()) {
         // Nagłówek (a w edycji przyciski) stoi w miejscu jak w Bibliotece, przewija się tylko to, co pod nim.
-        Column(
+        MotionSlot(0.5f, Modifier.zIndex(1f).fillMaxWidth()) { Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .zIndex(1f)
                 .fillMaxWidth()
                 .onSizeChanged { headerPx.intValue = it.height }
                 // Palec na nagłówku też przewija widżety, bo zajmuje on sporą część ekranu.
@@ -754,7 +753,7 @@ fun TodayViewPage(
                     FocusStrip(lensSurface.glass("tryb", FOCUS_STRIP_CORNER).wallpaperRim(FOCUS_STRIP_CORNER, water = true))
                 }
             }
-        }
+        } }
 
         CompositionLocalProvider(LocalRimSurface provides lensSurface) {
         Box(
@@ -801,13 +800,13 @@ fun TodayViewPage(
                     )
                 } else {
                     if (!pinned && focusProfiles.isNotEmpty()) {
-                        FocusStrip(Modifier.wallpaperRim(FOCUS_STRIP_CORNER, water = true))
+                        MotionSlot(0.5f) { FocusStrip(Modifier.wallpaperRim(FOCUS_STRIP_CORNER, water = true)) }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
 
                 if (todayWidgets.isEmpty()) {
-                    Box(
+                    MotionSlot(0.5f) { Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -832,14 +831,15 @@ fun TodayViewPage(
                             color = LiquidColors.ink(alpha = 0.80f),
                             fontSize = 13.sp
                         )
-                    }
+                    } }
                 } else {
+                    val slotX = remember(todayWidgets) { todaySlotX(todayWidgets) }
                     Layout(
                         content = {
-                            todayWidgets.forEach { entry ->
+                            todayWidgets.forEachIndexed { index, entry ->
                                 val isDragged = draggingId == entry.id
                                 key("today_${entry.id}") {
-                                    TodayEditableCardSlot(
+                                    MotionSlot(slotX[index], enabled = !isDragged) { TodayEditableCardSlot(
                                         entry = entry,
                                         settings = settings,
                                         liveDataMap = liveDataMap,
@@ -871,7 +871,7 @@ fun TodayViewPage(
                                         onLaunchApp = onLaunchApp,
                                         onOpenNotificationSettings = onOpenNotificationSettings,
                                         onRefreshWeather = onRefreshWeather
-                                    )
+                                    ) }
                                 }
                             }
                         },
@@ -954,7 +954,7 @@ fun TodayViewPage(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                Box(
+                MotionSlot(0.5f) { Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -982,7 +982,7 @@ fun TodayViewPage(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
+                } }
 
                 Spacer(modifier = Modifier.height(26.dp))
             }
@@ -1002,6 +1002,18 @@ fun TodayViewPage(
         }
         }
     }
+}
+
+/** Środek każdej karty w poziomie: dwie małe obok siebie dzielą rząd, a sama mała stoi po lewej. */
+internal fun todaySlotX(entries: List<TodayWidgetEntry>): List<Float> {
+    fun small(i: Int) = entries.getOrNull(i)?.let { it.colSpan <= 2 && it.rowSpan <= 2 } == true
+    val places = ArrayList<Float>(entries.size)
+    while (places.size < entries.size) {
+        val i = places.size
+        if (small(i)) places += 0.25f else places += 0.5f
+        if (small(i) && small(i + 1)) places += 0.75f
+    }
+    return places
 }
 
 /** Od tej wysokości ekranu (dp) tryb pulpitu mieści się w nieruchomym nagłówku. */

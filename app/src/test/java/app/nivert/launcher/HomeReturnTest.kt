@@ -79,14 +79,25 @@ class HomeReturnTest {
         }
     }
 
+    /** Dzisiaj i Biblioteka stoją w domino w miejscu, a ich rzędy jadą dokładnie obok rzędów pulpitu. */
     @Test
-    fun dominoRowsStayOffTheTodayPage() {
-        for (y in listOf(0f, 0.5f, 1f)) for (step in 0..20) {
+    fun dominoRowsOfTheSidePagesStayNextToTheHomeRows() {
+        val entrance = HomeEntrance().apply { motion = HomeMotion.DOMINO }
+        fun motion(at: Float, side: Boolean) = TileMotion(entrance, { 1000f }, { 2000f }, { at }, { 1000f }, { side })
+        for (y in listOf(0f, 0.5f, 1f)) for (step in 1..19) {
             val at = step / 20f
-            assertTrue(TileMotion.ahead(at, y) >= at && TileMotion.ahead(-at, y) <= -at)
-            assertTrue(TileMotion.ahead(at, y) <= 1f)
+            val side = motion(at, true)
+            val home = motion(at - 1f, false)
+            assertEquals(1000f, (at * 1000f + side.hold() + side.slide(y)) - ((at - 1f) * 1000f + home.slide(y)), 0.5f)
         }
-        assertTrue(TileMotion.ahead(0.3f, 0.9f) > TileMotion.ahead(0.3f, 0.1f) + 0.1f)
+        for (at in listOf(-1f, 0f, 1f)) assertEquals("w spoczynku nic nie jest przesunięte", 0f, motion(at, true).hold() + motion(at, true).slide(0.5f), 0f)
+    }
+
+    @Test
+    fun todayCardsKnowTheirColumn() {
+        fun card(cols: Int, rows: Int) = TodayWidgetEntry(id = "$cols$rows", builtInType = WidgetType.CLOCK_WIDE, colSpan = cols, rowSpan = rows)
+        val small = card(2, 2); val wide = card(4, 2)
+        assertEquals(listOf(0.5f, 0.25f, 0.75f, 0.25f, 0.5f), todaySlotX(listOf(wide, small, small, small, wide)))
     }
 
     @Test

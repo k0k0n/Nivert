@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -229,17 +230,14 @@ fun AppLibraryPage(
         .padding(top = if (lensOn) 0.dp else PAGE_HEADER)
     val listPadding = PaddingValues(top = if (lensOn) PAGE_HEADER else 0.dp, bottom = bottomSpace)
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
+        modifier = modifier.fillMaxSize()
     ) {
         // Pasek wyszukiwania na górze ("Biblioteka aplikacji")
-        Row(
+        MotionSlot(0.5f, Modifier.zIndex(1f).fillMaxWidth()) { Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .zIndex(1f)
                 .fillMaxWidth()
-                .padding(top = 6.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp)
         ) {
             if (isEditMode) {
                 LibraryEditHeader(settings = settings, onDone = { onSetEditMode(false) })
@@ -378,7 +376,7 @@ fun AppLibraryPage(
                     }
                 )
             }
-        }
+        } }
 
         if (isEditMode) {
             LibraryEditList(
@@ -394,7 +392,7 @@ fun AppLibraryPage(
                 onReset = onResetLayout,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = PAGE_HEADER)
+                    .padding(start = 16.dp, end = 16.dp, top = PAGE_HEADER)
             )
         } else if (!isListMode) {
             // Dwie kolumny kart z kategoriami
@@ -405,7 +403,8 @@ fun AppLibraryPage(
                 columns = GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = listPadding,
+                // Siatka sięga krawędzi ekranu, żeby karty wjeżdżające z boku nie były ucięte przed nią.
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (lensOn) PAGE_HEADER else 0.dp, bottom = bottomSpace),
                 modifier = listModifier
                     .pageEdges(reorder.grid, lensSurface, PAGE_HEADER)
                     // Przytrzymanie wolnego miejsca = tryb edycji (jak na pulpicie).
@@ -418,17 +417,12 @@ fun AppLibraryPage(
                         )
                     }
             ) {
-                items(shownCategories, key = { it.id }) { category ->
+                itemsIndexed(shownCategories, key = { _, category -> category.id }) { index, category ->
                     KeepCard { !reorder.isActive }
                     val isMoving = reorder.isMoving(category.id)
-                    AppLibraryCategoryCard(
-                        reorder = reorder,
-                        onReorderStart = { reorder.start(category.id, shownCategories.map { it.id }) },
-                        onReordered = { visibleOrder ->
-                            val all = LibraryLayout.arrange(autoCategories, { it.id }, categoryOrder, hiddenCategories, includeHidden = true)
-                            onUpdateLayout(LibraryLayout.mergeVisible(all.map { it.id }, visibleOrder), hiddenCategories)
-                        },
-                        onEditLibrary = { onSetEditMode(true) },
+                    MotionSlot(
+                        x = columnX(index),
+                        enabled = !reorder.isActive,
                         modifier = Modifier
                             .zIndex(if (isMoving) 10f else 0f)
                             .animateItem(
@@ -436,34 +430,42 @@ fun AppLibraryPage(
                                 // Tylko przy przeciąganiu: gotowa karta czeka poza ekranem w innym miejscu i leciałaby stamtąd.
                                 placementSpec = if (isMoving || !reorder.isActive) null else spring(stiffness = Spring.StiffnessMediumLow),
                                 fadeOutSpec = null
-                            ),
+                            )
+                    ) { AppLibraryCategoryCard(
+                        reorder = reorder,
+                        onReorderStart = { reorder.start(category.id, shownCategories.map { it.id }) },
+                        onReordered = { visibleOrder ->
+                            val all = LibraryLayout.arrange(autoCategories, { it.id }, categoryOrder, hiddenCategories, includeHidden = true)
+                            onUpdateLayout(LibraryLayout.mergeVisible(all.map { it.id }, visibleOrder), hiddenCategories)
+                        },
+                        onEditLibrary = { onSetEditMode(true) },
                         category = category,
                         settings = settings,
                         liveDataMap = liveDataMap,
                         onLaunchApp = onLaunchApp,
                         onAppLongPress = onAppLongPress,
                         onExpandCategory = { onExpandCategory(category) }
-                    )
+                    ) }
                 }
                 if (plainHiddenCategory.apps.isNotEmpty()) {
                     item(key = "cat_hidden_plain") {
-                        HiddenLibraryFolderCard(
+                        MotionSlot(columnX(shownCategories.size)) { HiddenLibraryFolderCard(
                             hiddenCount = plainHiddenCategory.apps.size,
                             settings = settings,
                             title = str(R.string.hidden),
                             icon = LiquidIconKind.EYE_OFF,
                             onClick = { onExpandCategory(plainHiddenCategory) }
-                        )
+                        ) }
                     }
                 }
                 item(key = "cat_hidden_locked") {
-                    HiddenLibraryFolderCard(
+                    MotionSlot(columnX(shownCategories.size + if (plainHiddenCategory.apps.isEmpty()) 0 else 1)) { HiddenLibraryFolderCard(
                         hiddenCount = hiddenCount,
                         settings = settings,
                         title = str(R.string.locked),
                         icon = LiquidIconKind.LOCK,
                         onClick = onOpenHiddenFolder
-                    )
+                    ) }
                 }
             }
             }
@@ -477,7 +479,7 @@ fun AppLibraryPage(
             val showRail = searchQuery.isBlank() && letters.size >= 4
             var alphaPlace by remember { mutableStateOf<LayoutCoordinates?>(null) }
             var railPlace by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            LazyColumn(
+            MotionSlot(0.5f, Modifier.fillMaxSize().padding(horizontal = 16.dp)) { Box { LazyColumn(
                 state = alphaList,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = listPadding,
@@ -531,10 +533,13 @@ fun AppLibraryPage(
                         .padding(bottom = 16.dp)
                         .onPlaced { railPlace = it }
                 )
-            }
+            } } }
         }
     }
 }
+
+/** Środek karty w siatce o dwóch kolumnach. */
+private fun columnX(index: Int): Float = if (index % 2 == 0) 0.25f else 0.75f
 
 @Composable
 private fun LibraryEditHeader(settings: LauncherSettings, onDone: () -> Unit) {

@@ -1,6 +1,5 @@
 ### Added
-- Cascade, Droplet and Domino now also play when you leave an app with the Home button or gesture, a little faster than after unlocking
+- Cascade and Domino now also move the cards on Today and in the Library, not only on home pages: column by column or row by row
 
-### Updated
-- Less work in the background: while another app is open or the screen is off, notifications, music, the timer and clocks wait and catch up once when you return
-- Less work on the home screen: decorative motion rests after 6 seconds without a touch instead of 10, and screen time is read less often
+### Fixed
+- Cards entering the Library no longer end just before the edge of the screen

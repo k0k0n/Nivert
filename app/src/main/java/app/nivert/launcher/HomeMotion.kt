@@ -1,6 +1,14 @@
 package app.nivert.launcher
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 
 /**
@@ -15,8 +23,8 @@ internal class TileMotion(
     private val offset: () -> Float,
     /** O ile pikseli odjeżdża strona przy zmianie o jedną. */
     private val step: () -> Float,
-    /** Czy po tej stronie, w którą jedziemy, jest zwykła strona pulpitu, a nie Dzisiaj albo Biblioteka. */
-    private val beside: (offset: Float) -> Boolean
+    /** Dzisiaj i Biblioteka w domino: strona stoi w miejscu, a jadą same karty, bo jej brzeg ucinałby rzędy. */
+    private val pinned: () -> Boolean = { false }
 ) {
     /** W kropli ikony wypływają z bliska, a w kaskadzie jadą z głębi. */
     val rise: Float get() = when (entrance.motion) {
@@ -30,7 +38,10 @@ internal class TileMotion(
     private fun inRows(at: Float) = turns && at != 0f && abs(at) < 1f && motionAllowed()
 
     /** Domino: rzędy jadą jeden po drugim. O ile pikseli kafelek wyprzedza swoją stronę albo zostaje za nią. */
-    fun slide(y: Float): Float = offset().let { if (inRows(it)) ((if (beside(it)) row(it, y) else ahead(it, y)) - it) * step() else 0f }
+    fun slide(y: Float): Float = offset().let { if (inRows(it)) (row(it, y) - if (pinned()) 0f else it) * step() else 0f }
+
+    /** O ile pikseli cofnąć stronę, żeby stała w miejscu. */
+    fun hold(): Float = offset().let { if (pinned() && inRows(it)) -it * step() else 0f }
 
     /** Po odblokowaniu domino wstaje od dołu. */
     fun tilt(risen: Float): Float = if (turns) (1f - risen) * 80f else 0f
@@ -57,14 +68,50 @@ internal class TileMotion(
             val moved = late * late * (3f - 2f * late)
             return if (offset < 0f) -moved else 1f - moved
         }
-
-        /**
-         * To samo obok Dzisiaj i Biblioteki, które jadą w całości. Rzędy są zawsze dalej od środka niż ich strona,
-         * im niżej, tym dalej, więc nie wjeżdżają na sąsiednią.
-         */
-        fun ahead(offset: Float, y: Float): Float = (offset * (1f + 1.1f * y.coerceIn(0f, 1f))).coerceIn(-1f, 1f)
     }
 }
 
 /** Null = zwykły ruch: na podglądzie stron, w edycji i przy domyślnych animacjach. */
 internal val LocalTileMotion = staticCompositionLocalOf<TileMotion?> { null }
+
+/**
+ * Karta na Dzisiaj albo w Bibliotece: rusza się tak samo jak kafelek na pulpicie. [x] to środek karty w ułamku szerokości
+ * strony, a wysokość bierze się z ekranu, bo te strony się przewijają.
+ */
+@Composable
+internal fun MotionSlot(x: Float, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+    val motion = LocalTileMotion.current.takeIf { enabled }
+    val pageFade = LocalRimFade.current
+    val anchor = rememberLayoutAnchor()
+    val half = remember { floatArrayOf(0f) }
+    val y: () -> Float = remember(motion) {
+        { (anchor.toRoot(Offset(0f, half[0]))?.y ?: 0f) / (motion?.height?.invoke() ?: 1f).coerceAtLeast(1f) }
+    }
+    val risen: () -> Float = remember(motion, x) { { motion?.risen(x, y()) ?: 1f } }
+    val turn: () -> Offset = remember(motion, x) {
+        if (motion?.turns != true) ({ Offset.Zero }) else ({ Offset(motion.tilt(risen()), 0f) })
+    }
+    val fade: () -> Float = remember(motion, pageFade, x) {
+        if (motion == null) pageFade else ({ pageFade() * risen() * (1f - motion.gone(x)) })
+    }
+    Box(modifier.then(anchor.modifier), propagateMinConstraints = true) {
+        Box(
+            propagateMinConstraints = true,
+            modifier = Modifier.graphicsLayer {
+                half[0] = size.height / 2f
+                if (motion == null) return@graphicsLayer
+                val up = risen()
+                val gone = motion.gone(x)
+                translationX = motion.slide(y())
+                translationY = ((1f - up) * motion.rise + 0.5f * gone) * TILE_RISE.toPx()
+                rotationX = motion.tilt(up)
+                cameraDistance = TURN_CAMERA
+                scaleX = (0.75f + 0.25f * up) * (1f - 0.55f * gone)
+                scaleY = scaleX
+                alpha = up * (1f - gone)
+            }
+        ) {
+            CompositionLocalProvider(LocalRimFade provides fade, LocalRimTurn provides turn) { content() }
+        }
+    }
+}
