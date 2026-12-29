@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import kotlin.math.hypot
+import kotlin.math.abs
 
 // Powrót z aplikacji na pulpit: gdzie ma wylądować zwijana aplikacja i jak wchodzi pulpit.
 
@@ -129,8 +129,8 @@ class HomeEntrance {
     /** Zestaw, który teraz działa: wybrany w ustawieniach, o ile telefon ma do niego warunki. */
     var motion by mutableStateOf(HomeMotion.CALM)
 
-    /** Strony ruszają się kafelkami albo wodą, więc nie maleją i nie gasną w całości. */
-    val movesTiles: Boolean get() = motion == HomeMotion.DROP || motion != HomeMotion.CALM && motionAllowed()
+    /** Strony ruszają się kafelkami, więc nie maleją i nie gasną w całości. */
+    val movesTiles: Boolean get() = motion != HomeMotion.CALM && motionAllowed()
 
     private var asleep by mutableStateOf(false)
 
@@ -139,34 +139,26 @@ class HomeEntrance {
 
     private val duration: Float get() = when {
         !rising -> DURATION_MS
-        else -> (if (motion == HomeMotion.DROP) DROP_MS else RISE_MS) * (if (asleep) 1f else AWAY_PACE)
+        else -> RISE_MS * (if (asleep) 1f else AWAY_PACE)
     }
 
     /** Ile najdłużej czekać, aż nic nie zasłania pulpitu, i chwila na ostatnie klatki tego, co z niego schodzi. */
     private val coveredMs: Float get() = if (asleep) COVERED_MS else AWAY_COVERED_MS
     private val settleMs: Float get() = if (asleep) SETTLE_MS else 0f
 
-    /** Jak daleko doszedł krąg po kropli. 1 to koniec. */
-    val drop: Float get() =
-        if (motion != HomeMotion.DROP || !rising || progress >= 1f) 1f else 1f - (1f - progress) * (1f - progress * 0.55f)
-
     /**
-     * Jak bardzo widać kafelek o środku w ([x], [y]), w ułamkach ekranu, którego wysokość to [aspect] szerokości.
-     * Kaskada idzie od dołu do góry, a kropla odsłania to, do czego doszedł krąg.
+     * Jak bardzo widać kafelek o środku w ([x], [y]), w ułamkach ekranu.
+     * Kaskada i domino idą od dołu do góry, a harmonijka rozkłada się od środka na boki.
      */
-    fun reveal(x: Float, y: Float, aspect: Float): Float {
+    fun reveal(x: Float, y: Float): Float {
         if (!rising || progress >= 1f) return 1f
-        if (motion == HomeMotion.DROP) {
-            val far = hypot(x - 0.5f, (y - DROP_Y) * aspect) / dropReach(1f, aspect)
-            val left = 1f - ((drop - far * 0.86f) / 0.14f).coerceIn(0f, 1f)
-            return 1f - left * left
-        }
-        val left = 1f - ((progress * RISE_MS - (1f - y.coerceIn(0f, 1f)) * RISE_SPREAD_MS) / (RISE_MS - RISE_SPREAD_MS)).coerceIn(0f, 1f)
+        val wait = if (motion == HomeMotion.ACCORDION) abs(x - 0.5f) * 1.2f else 1f - y
+        val left = 1f - ((progress * RISE_MS - wait.coerceIn(0f, 1f) * RISE_SPREAD_MS) / (RISE_MS - RISE_SPREAD_MS)).coerceIn(0f, 1f)
         return 1f - left * left * left
     }
 
     /** Dock stoi zawsze w tym samym miejscu. */
-    val dock: Float get() = reveal(0.5f, 0.92f, 2f)
+    val dock: Float get() = reveal(0.5f, 0.92f)
 
     /** Czy pulpit naprawdę widać. Po odblokowaniu system przez chwilę zsuwa z niego jeszcze ekran blokady. */
     var uncovered: () -> Boolean = { true }
@@ -219,7 +211,6 @@ class HomeEntrance {
         const val AWAY_PACE = 0.66f
         const val RISE_MS = 700f
         const val RISE_SPREAD_MS = 320f
-        const val DROP_MS = 950f
 
         /** Pierwsze klatki po powrocie bywają długie: ruch wtedy zwalnia, zamiast przeskoczyć. */
         fun advance(progress: Float, frameMs: Float, duration: Float = DURATION_MS): Float =

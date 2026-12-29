@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -208,6 +209,9 @@ fun AppLibraryPage(
         if (!isCurrent) {
             searchQuery = ""
             isListMode = false
+            // Dopiero gdy strony już nie widać, żeby lista nie przeskakiwała na oczach.
+            snapshotFlow { latestIsBusy() }.first { !it }
+            reorder.grid.scrollToItem(0)
         }
     }
 

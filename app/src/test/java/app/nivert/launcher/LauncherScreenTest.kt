@@ -362,13 +362,12 @@ class LauncherScreenTest {
         repeat(2) { swipe(RIGHT, LEFT) }
         tap("Ustawienia Nivert")
         tap("Animacje")
-        assertShown("Domyślne", "Kaskada", "Kropla", "Domino")
+        assertShown("Domyślne", "Kaskada", "Harmonijka", "Domino")
         tap("Kaskada")
         assertEquals(HomeMotion.CASCADE, model.state.value.settings.homeMotion)
-        tap("Kropla")
-        assertEquals(HomeMotion.DROP, model.state.value.settings.homeMotion)
-        // Bez tapety w szkle opis mówi, czego brakuje.
-        assertTrue(shown().any { it.startsWith("Kropla potrzebuje") })
+        tap("Harmonijka")
+        assertEquals(HomeMotion.ACCORDION, model.state.value.settings.homeMotion)
+        assertTrue(shown().any { it.startsWith("Kolumny ruszają") })
     }
 
     @Test fun weatherOnTodayCanBeTurnedOff() {

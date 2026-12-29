@@ -322,15 +322,26 @@ uniform float light;
 
 half4 through(float2 p, float4 g, float r, float d) {
     // Czyste grube szkło: środek stoi spokojnie, a im bliżej brzegu, tym mocniej obraz ucieka w głąb, jak pod kroplą.
-    // Jedno odczytanie, bez rozmycia i bez rozszczepiania kolorów.
+    // Brzeg jest ostry i bez rozszczepiania kolorów. Rozmywa się tylko środek paska, tam gdzie leży napis albo znak.
     float t = clamp(1.0 + d / min(look.y, r), 0.0, 1.0);
-    half4 c = content.eval(p - outward(p, g, r) * look.x * (1.0 - sqrt(max(0.0, 1.0 - t * t))));
+    float2 from = p - outward(p, g, r) * look.x * (1.0 - sqrt(max(0.0, 1.0 - t * t)));
+    half4 c = content.eval(from);
     // Kolory zostają żywe. Cichnie tylko obraz pod samym napisem, a na karcie, gdzie leżą przyciski, cały środek.
     float card = smoothstep(28.5 * dp, 32.0 * dp, g.w);
-    float2 q = (p - g.xy) / float2(min(g.z, 64.0 * dp), 16.0 * dp);
-    float quiet = mix(0.48 * exp(-dot(q, q)), 0.10 + 0.42 * (1.0 - t), card);
+    float calm = (1.0 - card) * (1.0 - smoothstep(0.35, 0.95, t));
+    if (calm > 0.0) {
+        float2 turn = float2(1.0, 0.0);
+        for (int i = 1; i < 14; i++) {
+            turn = float2(-0.737 * turn.x - 0.676 * turn.y, 0.676 * turn.x - 0.737 * turn.y);
+            c += content.eval(from + turn * sqrt(float(i) / 13.0) * 11.0 * dp * calm);
+        }
+        c /= 14.0;
+    }
+    float quiet = mix(0.36 + 0.36 * calm, 0.10 + 0.42 * (1.0 - t), card);
     c.rgb = half3(mix(float3(c.rgb), float3(c.a * light), quiet));
-    return c;
+    // Cienka zasłona pod napisem, żeby był czytelny także między ikonami.
+    half veil = half(0.20 * calm * above);
+    return half4(c.rgb * (1.0 - veil) + half3(half(light) * veil), c.a + veil * (1.0 - c.a));
 }
 
 half4 main(float2 p) {

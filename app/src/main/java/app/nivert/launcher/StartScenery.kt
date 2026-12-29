@@ -100,7 +100,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         lensOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { WallpaperCopy.refresh(context, wantsWallpaperLens) }
     }
     val rimPen = remember(wallpaperPhoto, wantsWallpaperLens) { if (wantsWallpaperLens) rimPenOf(wallpaperPhoto) else null }
-    val homeMotion = settings.homeMotion.playable(isLight, waterReady = rimPen != null)
+    val homeMotion = settings.homeMotion.playable(isLight)
     SideEffect { if (homeEntrance.motion != homeMotion) homeEntrance.motion = homeMotion }
     val wallpaperRims = remember { WallpaperRims() }
     val blurAmountState = remember {
@@ -211,7 +211,6 @@ private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<
 /** Tło pod całym pulpitem: zdjęcie w brzegach szkła, przyciemnienie pod oknami i zasłona stron bocznych. */
 internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryBackdrop
-        .waterOnWallpaper(stage, scenery.rimPen?.photo)
         // Przed przyciemnieniem stron Dzisiaj i Biblioteka, żeby ściemniało kopię tak samo jak tapetę.
         .wallpaperRims(
             scenery.rims, scenery.rimPen, scenery.clearPen,
@@ -219,6 +218,7 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
         ) {
             // Karty jadą ze stronami, a przy efekcie 3D lekko za żyroskopem, więc brzeg musi jechać z nimi.
             pagerState.currentPageOffsetFraction
+            accordion.at(0f)
             if (settings.depth3DMode != Depth3DMode.OFF) scenery.tilt.value
             WallpaperFit.strength(
                 homeScale = scenery.depthScale.value,
@@ -271,7 +271,6 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
 /** Pulpit cofa się i rozmywa pod oknami, a w szkle okien załamuje się jego obraz. */
 internal fun Modifier.sceneryDepth(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryDepth
-        .waterOnContent(stage)
         .graphicsLayer {
             // Przeciąganie nakładki w dół oddaje pulpitowi skalę razem z palcem (jak rozmycie).
             val depth = maxOf(1f - scenery.depthScale.value, 0.035f * searchPull.progress)

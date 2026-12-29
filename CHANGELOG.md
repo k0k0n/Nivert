@@ -4,7 +4,33 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.31 (180)
+## 7.9.32 (181)
+
+### Added
+- New Accordion animations: columns move one after another, stretch and spring into place, and after unlocking the home screen unfolds from the middle
+
+### Updated
+- Accordion replaces Droplet. It works in every theme and does not need a photo in glass
+- Domino: rows keep a more even distance, the dock moves together with them and the leaving page fades slightly
+
+### Fixed
+- Icons passing under the Library search bar no longer mix with its text and buttons
+- The Library starts from the top again after you leave it
+
+**Polski**
+
+### Dodano
+- Nowe animacje Harmonijka: kolumny ruszają jedna po drugiej, rozciągają się i na końcu sprężynują, a po odblokowaniu pulpit rozkłada się od środka
+
+### Zaktualizowano
+- Harmonijka zastępuje Kroplę. Działa w każdym motywie i nie potrzebuje zdjęcia w szkle
+- Domino: rzędy trzymają równiejszy odstęp, dok jedzie razem z nimi, a znikająca strona lekko gaśnie
+
+### Naprawiono
+- Ikony przejeżdżające pod paskiem Biblioteki nie mieszają się już z napisem i przyciskami
+- Biblioteka po wyjściu z niej znów zaczyna się od góry
+
+## 7.9.31 (180) – 2026-12-29
 
 ### Added
 - Cascade and Domino now also move the cards on Today and in the Library, not only on home pages: column by column or row by row

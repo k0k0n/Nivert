@@ -53,11 +53,13 @@ class LiquidLensTest {
         assertTrue("uniform float${LensSurface.MAX_GLASSES} corners;" in LENS_SHADER)
     }
 
-    /** Tęcza i smugi na ikonach pod paskiem: obraz czytany jest raz, więc nie ma z czego zrobić rozmycia ani rozszczepienia. */
+    /** Pasek nie rozszczepia kolorów, a rozmywa się tylko spokojny środek pod napisem: brzeg zostaje ostry. */
     @Test
     fun barsAboveListsAreClear() {
         val water = LENS_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")
-        assertEquals(1, Regex("content\\.eval").findAll(water).count())
+        assertEquals("ostry obraz i rozmyty środek", 2, Regex("content\\.eval").findAll(water).count())
+        assertTrue("rozmycie tylko w środku", "if (calm > 0.0)" in water)
+        assertFalse("bez tęczy", Regex("c\\.[rb] =").containsMatchIn(water))
         assertEquals("okna", 1, Regex("content\\.eval").findAll(WINDOW_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")).count())
         assertTrue("w pasku zostaje spokojny środek", LensLook.DEPTH < PAGE_PILL / 2)
     }

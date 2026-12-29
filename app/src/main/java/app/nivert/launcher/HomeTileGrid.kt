@@ -587,7 +587,7 @@ private fun GridItemSlot(
     }
     // Szkło karty jest rysowane pod stronami, więc musi gasnąć razem z nią.
     val rimFade: () -> Float = remember(motion, pageFade, slotX) {
-        if (motion == null) pageFade else ({ pageFade() * risen() * (1f - motion.gone(slotX)) })
+        if (motion == null) pageFade else ({ pageFade() * risen() * (1f - motion.gone(slotX)) * (1f - motion.faded(slotY())) })
     }
     Box(
         modifier = Modifier
@@ -688,15 +688,16 @@ private fun GridItemSlot(
                         slotHalf[0] = size.height / 2f
                         val up = risen()
                         val gone = motion?.gone(slotX) ?: 0f
-                        translationX = dragOffset.x + (motion?.slide(slotY()) ?: 0f)
+                        val pull = motion?.stretch(slotX) ?: 0f
+                        translationX = dragOffset.x + (motion?.let { it.slide(slotX, slotY()) + it.unfold(slotX, up) } ?: 0f)
                         rotationX = motion?.tilt(up) ?: 0f
                         cameraDistance = TURN_CAMERA
                         translationY = dragOffset.y + ((1f - up) * (motion?.rise ?: 0f) + 0.5f * gone) * TILE_RISE.toPx()
                         val scale = scaleState.value * (0.75f + 0.25f * up) * (1f - 0.55f * gone)
-                        scaleX = scale
-                        scaleY = scale
+                        scaleX = scale * (1f + TileMotion.STRETCH_X * pull)
+                        scaleY = scale * (1f - TileMotion.STRETCH_Y * pull)
                         rotationZ = jiggleAngle?.value ?: 0f
-                        alpha = pushedAlpha * up * (1f - gone)
+                        alpha = pushedAlpha * up * (1f - gone) * (1f - (motion?.faded(slotY()) ?: 0f))
                         // Ikona wjeżdżająca pod kosz albo nad dock załamuje się na jego krawędzi.
                         renderEffect = if (isDragging && lensOn && !item.isWidget) {
                             dragGlass(dockDrag, slotAnchorBounds.toRoot(Offset.Zero), dragOffset, scale)

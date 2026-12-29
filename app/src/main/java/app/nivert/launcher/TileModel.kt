@@ -66,18 +66,13 @@ enum class Depth3DMode(
 enum class HomeMotion(@StringRes private val labelRes: Int, @StringRes private val aboutRes: Int) {
     CALM(R.string.motion_default, R.string.motion_default_about),
     CASCADE(R.string.motion_cascade, R.string.motion_cascade_about),
-    /** Woda i szkło z tapetą, więc potrzebuje zdjęcia w szkle ([wantsLens]). Bez niego działa kaskada. */
-    DROP(R.string.motion_drop, R.string.motion_drop_about),
+    ACCORDION(R.string.motion_accordion, R.string.motion_accordion_about),
     DOMINO(R.string.motion_domino, R.string.motion_domino_about);
 
     val label: String get() = str(labelRes)
     val about: String get() = str(aboutRes)
 
-    fun playable(isLight: Boolean, waterReady: Boolean): HomeMotion = when {
-        isLight -> CALM
-        this == DROP && !waterReady -> CASCADE
-        else -> this
-    }
+    fun playable(isLight: Boolean): HomeMotion = if (isLight) CALM else this
 }
 
 enum class NativeWidgetSize(

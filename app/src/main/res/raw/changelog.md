@@ -1,5 +1,10 @@
 ### Added
-- Cascade and Domino now also move the cards on Today and in the Library, not only on home pages: column by column or row by row
+- New Accordion animations: columns move one after another, stretch and spring into place, and after unlocking the home screen unfolds from the middle
+
+### Updated
+- Accordion replaces Droplet. It works in every theme and does not need a photo in glass
+- Domino: rows keep a more even distance, the dock moves together with them and the leaving page fades slightly
 
 ### Fixed
-- Cards entering the Library no longer end just before the edge of the screen
+- Icons passing under the Library search bar no longer mix with its text and buttons
+- The Library starts from the top again after you leave it

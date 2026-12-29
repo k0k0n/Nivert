@@ -402,7 +402,8 @@ object LauncherStateCodec {
                 // Dawne 100% z motywu „Klasyczny” zapisywało się samo; przenosimy tylko wartość zmienioną suwakiem.
                 cardOpacity = (s.cardOpacity ?: s.oldCardOpacity?.takeIf { it < 1f } ?: DEFAULT_CARD_OPACITY)
                     .coerceIn(MIN_CARD_OPACITY, 1f),
-                homeMotion = enumOrDefault(s.homeMotion, HomeMotion.CALM),
+                // Harmonijka zastąpiła Kroplę w 7.9.32.
+                homeMotion = if (s.homeMotion == "DROP") HomeMotion.ACCORDION else enumOrDefault(s.homeMotion, HomeMotion.CALM),
                 weatherOnToday = s.weatherOnToday,
                 themeMode = s.appearance?.let { enumOrDefault(it, ThemeMode.SYSTEM) }
                     ?: if (s.themeMode == ThemeMode.LIGHT.name) ThemeMode.LIGHT else ThemeMode.SYSTEM

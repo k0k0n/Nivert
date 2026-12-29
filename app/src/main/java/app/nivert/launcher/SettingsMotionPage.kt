@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,39 +19,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 
 // Ustawienia: animacje pulpitu z ruchomym podglądem.
 
-/** Kropla tylko tam, gdzie telefon ma szkło z shaderem. Bez tapety w szkle opis mówi, czego brakuje. */
 @Composable
 internal fun MotionPage(settings: LauncherSettings, onUpdateSettings: (LauncherSettings) -> Unit) {
-    val photo by WallpaperCopy.photo.collectAsStateWithLifecycle()
     val powerSaving = rememberPowerSaveMode().value
-    val waterReady = photo != null && settings.wallpaperLensEnabled && settings.wantsLens(powerSaving)
-    val options = HomeMotion.entries.filter { it != HomeMotion.DROP || lensSupported() }
-    val chosen = settings.homeMotion.takeIf { it in options } ?: HomeMotion.CASCADE
+    val chosen = settings.homeMotion
     SettingsGroup(
         header = str(R.string.home_motion),
         footer = when {
             !motionAllowed() -> str(R.string.not_working_animations_are_turned_off)
             chosen != HomeMotion.CALM && settings.isLight(powerSaving) -> str(R.string.motion_off_battery_saver)
-            chosen == HomeMotion.DROP && !waterReady -> str(R.string.motion_drop_needs_glass)
             else -> chosen.about
         }
     ) {
         SettingsCustomRow { MotionPreview(chosen) }
-        options.forEach { option ->
+        HomeMotion.entries.forEach { option ->
             SettingsCheckRow(
                 label = option.label,
                 selected = option == chosen,
@@ -95,25 +83,11 @@ private fun MotionPreview(motion: HomeMotion) {
         val t = time.value
         val swipe = smooth((t - 0.10f) / 0.26f)
         if (t < 0.56f) {
-            if (motion == HomeMotion.DROP && swipe > 0f && swipe < 1f) {
-                val spill = PageDrop.spill(0, swipe, false, 0.6f, size)
-                val water = Path().apply { addOval(Rect(spill.center, spill.radius)) }
-                clipPath(water, ClipOp.Difference) { previewPage(HomeMotion.CALM, FIRST, 0f, 1f) }
-                clipPath(water) { previewPage(HomeMotion.CALM, SECOND, 0f, 1f) }
-                drawCircle(Color.White.copy(alpha = 0.7f * (1f - swipe)), spill.radius, spill.center, style = Stroke(5.dp.toPx()))
-            } else {
-                previewPage(motion, FIRST, -swipe, 1f)
-                previewPage(motion, SECOND, 1f - swipe, 1f)
-            }
+            previewPage(motion, FIRST, -swipe, 1f)
+            previewPage(motion, SECOND, 1f - swipe, 1f)
         } else {
             val up = ((t - 0.62f) / 0.24f).coerceIn(0f, 1f)
             previewPage(motion, SECOND, 0f, up)
-            if (motion == HomeMotion.DROP && up > 0f && up < 1f) {
-                drawCircle(
-                    Color.White.copy(alpha = 0.6f * (1f - up)), radius = up * hypot(size.width / 2f, size.height), style = Stroke(5.dp.toPx()),
-                    center = Offset(size.width / 2f, size.height * DROP_Y)
-                )
-            }
         }
     }
 }
@@ -121,8 +95,6 @@ private fun MotionPreview(motion: HomeMotion) {
 /** Kafelki w siatce 4×3: kolumna, rząd, szerokość. */
 private val FIRST = listOf(Triple(0, 0, 2), Triple(2, 0, 1), Triple(3, 0, 1), Triple(0, 1, 1), Triple(1, 1, 1), Triple(2, 1, 2), Triple(0, 2, 1), Triple(1, 2, 1), Triple(2, 2, 1), Triple(3, 2, 1))
 private val SECOND = listOf(Triple(0, 0, 1), Triple(1, 0, 1), Triple(2, 0, 1), Triple(3, 0, 1), Triple(0, 1, 4), Triple(0, 2, 1), Triple(1, 2, 1), Triple(2, 2, 2))
-
-private fun smooth(x: Float): Float = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
 /** [offset] jak w pagerze: 0 na środku, 1 po prawej. [up]: jak daleko zaszło odblokowanie. */
 private fun DrawScope.previewPage(motion: HomeMotion, tiles: List<Triple<Int, Int, Int>>, offset: Float, up: Float) {
@@ -143,17 +115,22 @@ private fun DrawScope.previewPage(motion: HomeMotion, tiles: List<Triple<Int, In
             HomeMotion.CASCADE -> TileMotion.cascade(offset, x).let {
                 scaleX = 1f - 0.55f * it; scaleY = scaleX; alpha = 1f - it; shift += Offset(0f, it * tile * 0.5f)
             }
-            HomeMotion.DOMINO -> if (offset != 0f) shift = Offset(TileMotion.row(offset, y) * size.width, 0f)
+            HomeMotion.DOMINO -> if (offset != 0f) TileMotion.row(offset, y).let { shift = Offset(it * size.width, 0f); alpha = 1f - 0.55f * abs(it) }
+            HomeMotion.ACCORDION -> if (offset != 0f) {
+                shift = Offset(TileMotion.column(offset, x) * size.width, 0f)
+                val pull = TileMotion.pulled(offset, x)
+                scaleX = 1f + TileMotion.STRETCH_X * pull; scaleY = 1f - TileMotion.STRETCH_Y * pull
+            }
             else -> Unit
         }
         if (up < 1f) {
-            val delay = if (motion == HomeMotion.DROP) hypot(x - 0.5f, y - DROP_Y) else 1f - y
+            val delay = if (motion == HomeMotion.ACCORDION) abs(x - 0.5f) * 1.2f else 1f - y
             val shown = if (motion == HomeMotion.CALM) up else smooth(up * 1.6f - 0.6f * delay)
             alpha *= shown
             when (motion) {
                 HomeMotion.CASCADE -> shift += Offset(0f, (1f - shown) * tile)
                 HomeMotion.DOMINO -> scaleY = cos(Math.toRadians((1f - shown) * 80.0)).toFloat()
-                HomeMotion.DROP -> { scaleX = 0.75f + 0.25f * shown; scaleY = scaleX }
+                HomeMotion.ACCORDION -> shift += Offset((0.5f - x) * size.width * 0.9f * (1f - TileMotion.opened(shown)), 0f)
                 HomeMotion.CALM -> Unit
             }
         }

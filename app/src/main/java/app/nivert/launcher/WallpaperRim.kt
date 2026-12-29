@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
@@ -113,7 +112,6 @@ internal class WallpaperRims {
         val water: Boolean,
         val order: () -> Float,
         val turn: () -> Offset,
-        val cut: SpillCut?,
         val strength: () -> Float
     ) {
         var place: LayoutCoordinates? = null
@@ -187,10 +185,6 @@ internal class WallpaperRims {
             }
             val canvas = drawContext.canvas.nativeCanvas
             canvas.save()
-            card.cut?.of(size)?.let { spill ->
-                val shape = card.cut.drop.shape(spill).asAndroidPath()
-                if (card.cut.op(spill) == ClipOp.Intersect) canvas.clipPath(shape) else canvas.clipOutPath(shape)
-            }
             if (turn != Offset.Zero) canvas.concat(turnedAround(rect.center, turn))
             val offset = card.stack?.order?.invoke()?.unaryMinus() ?: 0f
             if (card.stack != null && offset > 0.001f) {
@@ -388,9 +382,8 @@ internal fun Modifier.wallpaperRim(
     val surface = LocalRimSurface.current
     val lift by rememberUpdatedState(LocalRimLift.current)
     val turn by rememberUpdatedState(LocalRimTurn.current)
-    val cut = LocalSpillCut.current
-    val card = remember(rims, corner, surface, depth, stack, layer, water, cut) {
-        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }, cut) { latestStrength() * pageFade() }
+    val card = remember(rims, corner, surface, depth, stack, layer, water) {
+        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }) { latestStrength() * pageFade() }
     }
     DisposableEffect(rims, card) {
         rims.add(card)

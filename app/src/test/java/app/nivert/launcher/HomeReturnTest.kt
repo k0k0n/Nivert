@@ -46,15 +46,13 @@ class HomeReturnTest {
     @Test
     fun unlockUncoversTilesOnlyInTheChosenSets() {
         fun entrance(motion: HomeMotion, asleep: Boolean) = HomeEntrance().apply { this.motion = motion; onLeave(asleep) }
-        assertEquals(1f, entrance(HomeMotion.CALM, true).reveal(0.5f, 0f, 2f), 0f)
+        assertEquals(1f, entrance(HomeMotion.CALM, true).reveal(0.5f, 0f), 0f)
         for (motion in HomeMotion.entries - HomeMotion.CALM) {
-            assertEquals("powrót z aplikacji", 0f, entrance(motion, false).reveal(0.5f, 0f, 2f), 0f)
+            assertEquals("powrót z aplikacji", 0f, entrance(motion, false).reveal(0.5f, 0f), 0f)
             val slept = entrance(motion, true)
-            assertEquals(0f, slept.reveal(0.5f, 0f, 2f), 0f)
+            assertEquals(0f, slept.reveal(0.5f, 0f), 0f)
             assertEquals(0f, slept.dock, 0f)
         }
-        assertEquals(0f, entrance(HomeMotion.DROP, true).drop, 0f)
-        assertEquals(1f, entrance(HomeMotion.CASCADE, true).drop, 0f)
     }
 
     @Test
@@ -88,9 +86,9 @@ class HomeReturnTest {
             val at = step / 20f
             val side = motion(at, true)
             val home = motion(at - 1f, false)
-            assertEquals(1000f, (at * 1000f + side.hold() + side.slide(y)) - ((at - 1f) * 1000f + home.slide(y)), 0.5f)
+            assertEquals(1000f, (at * 1000f + side.hold() + side.slide(0.5f, y)) - ((at - 1f) * 1000f + home.slide(0.5f, y)), 0.5f)
         }
-        for (at in listOf(-1f, 0f, 1f)) assertEquals("w spoczynku nic nie jest przesunięte", 0f, motion(at, true).hold() + motion(at, true).slide(0.5f), 0f)
+        for (at in listOf(-1f, 0f, 1f)) assertEquals("w spoczynku nic nie jest przesunięte", 0f, motion(at, true).hold() + motion(at, true).slide(0.5f, 0.5f), 0f)
     }
 
     @Test
@@ -109,7 +107,7 @@ class HomeReturnTest {
             }
             val entrance = HomeEntrance().apply { motion = HomeMotion.DOMINO; uncovered = { frames >= uncoveredAt }; onLeave(asleep) }
             runBlocking(clock) { entrance.play() }
-            assertEquals(1f, entrance.reveal(0.5f, 0.1f, 2f), 0f)
+            assertEquals(1f, entrance.reveal(0.5f, 0.1f), 0f)
             return frames
         }
         val open = framesFor(0, asleep = true)
@@ -126,26 +124,58 @@ class HomeReturnTest {
     @Test
     fun sleepIsRememberedUntilTheEntrance() {
         val entrance = HomeEntrance().apply { motion = HomeMotion.CASCADE; onLeave(asleep = true); onLeave(asleep = false) }
-        assertEquals(0f, entrance.reveal(0.5f, 0.1f, 2f), 0.001f)
+        assertEquals(0f, entrance.reveal(0.5f, 0.1f), 0.001f)
+    }
+
+    /** Harmonijka: kolumny ruszają po kolei od przodu, a kafelki obu stron nigdy na siebie nie wjeżdżają. */
+    @Test
+    fun accordionColumnsStretchApartAndMeetAtTheEnd() {
+        val columns = listOf(0.125f, 0.375f, 0.625f, 0.875f)
+        for (x in columns) {
+            assertEquals(-1f, TileMotion.column(-1f, x), 0.001f)
+            assertEquals(0f, TileMotion.column(-0.0001f, x), 0.001f)
+            assertEquals(1f, TileMotion.column(1f, x), 0.001f)
+            assertEquals(0f, TileMotion.column(0.0001f, x), 0.001f)
+        }
+        for (step in 1..49) {
+            val at = step / 50f
+            val row = columns.map { it + TileMotion.column(-at, it) } + columns.map { it + TileMotion.column(1f - at, it) }
+            row.zipWithNext { left, right -> assertTrue("$at: $row", right - left >= 0.2499f) }
+        }
+        assertTrue(TileMotion.pulled(-0.4f, 0.25f) > 0.5f)
     }
 
     @Test
-    fun waterCoversTheWholeScreenAtTheEnd() {
-        val screen = androidx.compose.ui.geometry.Size(1080f, 2400f)
-        for (fromRight in listOf(true, false)) for (touch in listOf(0.2f, 0.5f, 0.8f)) {
-            val full = PageDrop.spill(1, if (fromRight) 0.01f else 0.99f, fromRight, touch, screen)
-            for (x in listOf(0f, 1080f)) for (y in listOf(0f, 2400f)) assertTrue(kotlin.math.hypot(x - full.center.x, y - full.center.y) < full.radius)
-            assertEquals(if (fromRight) 1 else 2, full.entering)
-            val start = PageDrop.spill(1, if (fromRight) 0.99f else 0.01f, fromRight, touch, screen)
-            assertTrue(start.radius < 40f)
+    fun accordionSpringSwingsOnceAndRests() {
+        val spring = AccordionSpring()
+        assertEquals(0f, spring.at(0.5f), 0f)
+        repeat(4) { spring.step(16f, 4f) }
+        assertTrue(spring.active)
+        assertTrue("pierwsza kolumna jest przed ostatnią", spring.at(0f) > spring.at(1f))
+        repeat(16) { spring.step(16f, 4f) }
+        var frames = 0
+        var back = 0f
+        while (!spring.calm && frames < 400) { spring.step(16f, 0f); back = minOf(back, spring.at(0f)); frames++ }
+        assertTrue("wraca za swoje miejsce: $back", back < -0.05f)
+        assertTrue("bez ruchu nie ma pracy, klatek: $frames", frames < 120)
+        spring.rest()
+        assertEquals(0f, spring.at(0f), 0f)
+    }
+
+    /** Dock w domino jedzie jak ostatni rząd, a rzędy w połowie ruchu są od siebie równo oddalone. */
+    @Test
+    fun dominoRowsKeepAnEvenGap() {
+        for (step in 7..13) {
+            val rows = (0..4).map { TileMotion.row(-step / 20f, 0.1f + it * 0.2f) }
+            val gaps = rows.zipWithNext { upper, lower -> upper - lower }
+            assertTrue("$step: $gaps", gaps.max() < 2f * gaps.min())
         }
     }
 
     @Test
-    fun dropFallsBackWithoutGlass() {
-        assertEquals(HomeMotion.DROP, HomeMotion.DROP.playable(isLight = false, waterReady = true))
-        assertEquals(HomeMotion.CASCADE, HomeMotion.DROP.playable(isLight = false, waterReady = false))
-        assertEquals(HomeMotion.CALM, HomeMotion.CASCADE.playable(isLight = true, waterReady = true))
+    fun motionIsOffInTheLightMode() {
+        assertEquals(HomeMotion.ACCORDION, HomeMotion.ACCORDION.playable(isLight = false))
+        assertEquals(HomeMotion.CALM, HomeMotion.CASCADE.playable(isLight = true))
     }
 
     @Test

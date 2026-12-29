@@ -354,7 +354,6 @@ private fun StartStage.HomePager(
             { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page).absoluteValue < 0.999f && !anyOverlayOpen && !islandExpanded.value }
         }
         val calm = homeEntrance.motion == HomeMotion.CALM
-        val spillCut = remember(page, homeEntrance.motion) { if (homeEntrance.motion == HomeMotion.DROP) SpillCut({ page }, pageDrop) else null }
         val side = page == 0 || page == appLibraryPageIndex
         // W edycji strona rusza się w całości, jak zwykła lista.
         val edited = page == 0 && isTodayEditMode || page == appLibraryPageIndex && isLibraryEditMode
@@ -365,13 +364,14 @@ private fun StartStage.HomePager(
                 height = { pagerState.layoutInfo.viewportSize.height.toFloat() },
                 offset = { page - pagerState.currentPage - pagerState.currentPageOffsetFraction },
                 step = { (pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing).toFloat() },
-                pinned = { side }
+                pinned = { side },
+                spring = accordion
             )
         }
         // Biblioteka i Dzisiaj dociągają się w całości (pullBack), bo rozciągana lista odjeżdżała od ramek kart.
         val stretch = if (side) null else listOverscroll
-        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalSpillCut provides spillCut, LocalOverscrollConfiguration provides stretch) {
-            Box(Modifier.fillMaxSize().underWater(this@HomePager, page, spillCut)) {
+        CompositionLocalProvider(LocalRimFade provides pageFade, LocalPageSeen provides pageSeen, LocalTileMotion provides tileMotion, LocalOverscrollConfiguration provides stretch) {
+            Box(Modifier.fillMaxSize()) {
                 when (page) {
                     0 -> TodayPage(page, widgetExtras, edgePull)
                     appLibraryPageIndex -> AppLibraryPage(page, smartSuggestions, edgePull)
@@ -385,7 +385,6 @@ private fun StartStage.HomePager(
 /** Widok Dzisiaj i Biblioteka lekko maleją i gasną, gdy odjeżdżają na bok. W zestawach animacji ruszają się same karty. */
 private fun Modifier.sidePageMotion(stage: StartStage, page: Int, motion: TileMotion?): Modifier =
     graphicsLayer {
-        if (stage.homeEntrance.motion == HomeMotion.DROP) return@graphicsLayer
         if (motion != null && stage.homeEntrance.movesTiles) {
             translationX = motion.hold()
             return@graphicsLayer
@@ -702,19 +701,15 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
     }
 }
 
+/** Wysokość docka w ułamku ekranu, do ruchu rzędami. */
+private const val DOCK_Y = 0.92f
+
 /** Pigułka „Szukaj”, dock i pasek wyszukiwania. Zjeżdża na bok razem ze stronami pulpitu. */
 @Composable
 private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<String>, modifier: Modifier) {
     val liveDataMap by NotificationHub.notifications.collectAsStateWithLifecycle()
     val tiltState = LocalTiltState.current
     val tonalColors = LocalGlassPalette.current.tonal
-    val spillCut = remember(homeEntrance.motion, homePageCount) {
-        if (homeEntrance.motion != HomeMotion.DROP) null else SpillCut({
-            val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
-            // Dock jest wspólny dla stron pulpitu, więc woda dotyczy go tylko na skraju.
-            if (at < 1f) 1 else if (at > homePageCount) homePageCount else -9
-        }, pageDrop)
-    }
     val dockDepthFactor = if (isEditMode || dockDrag.active) 0f else settings.depth3DMode.tiltFactor
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -724,17 +719,22 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             .graphicsLayer {
                 val scrollPos = pagerState.currentPage +
                     pagerState.currentPageOffsetFraction
-                // W kropli dock stoi, a przykrywa go woda.
-                fun slide(by: Float) = by.coerceIn(0f, 1f).let { if (homeEntrance.motion == HomeMotion.DROP && it < 1f - PageDrop.STILL) 0f else it }
-                val leftSlide = slide(1f - scrollPos)
-                val rightSlide = slide(scrollPos - homePageCount)
+                val leftSlide = (1f - scrollPos).coerceIn(0f, 1f)
+                val rightSlide = (scrollPos - homePageCount).coerceIn(0f, 1f)
                 val edgeSlide = maxOf(leftSlide, rightSlide)
                 val restFactor = (1f - edgeSlide * 1.5f).coerceIn(0f, 1f)
 
                 val fullyHidden = edgeSlide >= 0.985f
                 val offscreenPad = if (fullyHidden) 96.dp.toPx() else 12.dp.toPx()
-                val dockSlideX = (leftSlide - rightSlide) * (size.width + offscreenPad)
-                val dockScale = lerpFloat(1f, 0.955f, edgeSlide)
+                val away = leftSlide - rightSlide
+                // Domino i harmonijka: dock jedzie jak kafelek z tego samego miejsca strony, więc nic pod niego nie wjeżdża.
+                val along = if (fullyHidden || away == 0f || !homeEntrance.movesTiles) null else when (homeEntrance.motion) {
+                    HomeMotion.DOMINO -> TileMotion.row(away, DOCK_Y)
+                    HomeMotion.ACCORDION -> TileMotion.column(away, 0.5f)
+                    else -> null
+                }
+                val dockSlideX = (along ?: away) * (size.width + offscreenPad)
+                val dockScale = if (along != null) 1f else lerpFloat(1f, 0.955f, edgeSlide)
 
                 var gyroTx = 0f
                 var gyroTy = 0f
@@ -755,9 +755,9 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
                 translationY = gyroTy + (1f - risen) * TILE_RISE.toPx()
                 scaleX = dockScale
                 scaleY = dockScale
-                alpha = if (fullyHidden) 0f else (1f - edgeSlide * 0.95f).coerceIn(0f, 1f) * risen
+                val seen = if (along == null) 1f - edgeSlide * 0.95f else if (homeEntrance.motion == HomeMotion.DOMINO) 1f - 0.55f * along.absoluteValue else 1f
+                alpha = if (fullyHidden) 0f else seen.coerceIn(0f, 1f) * risen
             }
-            .cutBySpill(spillCut)
             .pointerInput(Unit) { homeSwipes(this@HomeDock, fromDock = true) }
     ) {
         SearchPillOrPageDots(
@@ -775,7 +775,7 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             }
         )
 
-        CompositionLocalProvider(LocalSpillCut provides spillCut, LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
+        CompositionLocalProvider(LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
             dockPackages = state.dockPackages,
             dockFolders = state.dockFolders,
             appsByPackage = appsByPackage,

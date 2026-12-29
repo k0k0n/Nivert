@@ -172,8 +172,10 @@ class LauncherStateCodecTest {
         assertEquals(TemperatureUnit.FAHRENHEIT, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(fahrenheit, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.temperatureUnit)
         val dryToday = original.copy(settings = original.settings.copy(weatherOnToday = false))
         assertFalse(LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(dryToday, includeNativeWidgetIds = true, includeCustomFiles = true))!!.settings.weatherOnToday)
-        val water = original.copy(settings = original.settings.copy(homeMotion = HomeMotion.DROP))
-        assertEquals(HomeMotion.DROP, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(water, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.homeMotion)
+        val water = original.copy(settings = original.settings.copy(homeMotion = HomeMotion.ACCORDION))
+        assertEquals(HomeMotion.ACCORDION, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(water, includeNativeWidgetIds = true, includeCustomFiles = true))?.settings?.homeMotion)
+        val old = LauncherStateCodec.encode(water, includeNativeWidgetIds = true, includeCustomFiles = true).replace("ACCORDION", "DROP")
+        assertEquals("dawna Kropla", HomeMotion.ACCORDION, LauncherStateCodec.decodeOrNull(old)?.settings?.homeMotion)
         assertEquals(original, decoded)
     }
 

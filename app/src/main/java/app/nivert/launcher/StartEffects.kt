@@ -69,6 +69,9 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
         // Bez collectLatest: wyjście w połowie ruchu cofa postęp, a ten sam ruch po prostu leci dalej.
         snapshotFlow { homeEntrance.round }.collect { homeEntrance.play() }
     }
+    LaunchedEffect(homeEntrance.motion, pagerState) {
+        if (homeEntrance.motion == HomeMotion.ACCORDION) accordion.follow(pagerState)
+    }
     // Pole tekstowe zostaje złożone na sąsiedniej stronie, więc klawiatura zostawała nad pulpitem.
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
