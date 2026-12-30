@@ -1,0 +1,316 @@
+package app.nivert.launcher
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.os.Build
+import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.abs
+
+// Tapeta z głębią: Nivert rysuje zdjęcie sam, nad tapetą systemu i pod ikonami. Tylko tak szkło kart może jechać razem z nim,
+// a postać z przodu może zasłonić zegar.
+
+/** Warstwy na ekran i ich pomniejszone wersje do szkła kart. [front] = null, gdy na zdjęciu nie ma wyraźnej postaci. */
+internal class DepthPhoto(
+    val id: Int, val back: Bitmap, val front: Bitmap?,
+    val smallBack: Bitmap, val smallFront: Bitmap?,
+    /** Maska w siatce [COVER_W]×[COVER_H], do sprawdzania, co postać zasłania. */
+    val cover: FloatArray?
+) {
+    companion object {
+        const val COVER_W = 45
+        const val COVER_H = 96
+    }
+}
+
+internal object DepthWallpaper {
+    sealed interface Status {
+        data object Off : Status
+        /** Nie ma pełnego zdjęcia: tapety nie ustawił Nivert albo zrobiła to starsza wersja. */
+        data object NeedsPhoto : Status
+        data object Preparing : Status
+        class Ready(val photo: DepthPhoto) : Status
+    }
+
+    private const val TAG = "Nivert/Glebia"
+    private const val BACK = "_tlo.jpg"
+    private const val FRONT = "_przod.webp"
+    private const val NOTHING = "_brak"
+    private const val SMALL = 2
+    private val lock = Mutex()
+    private val _status = MutableStateFlow<Status>(Status.Off)
+    val status: StateFlow<Status> = _status.asStateFlow()
+
+    /** Woła się przy każdym powrocie na pulpit. Gotowe warstwy są na dysku, a postać wycinana jest raz na zdjęcie. */
+    suspend fun load(context: Context, mode: WallpaperDepth) {
+        if (mode == WallpaperDepth.STILL || !lensSupported()) {
+            _status.value = Status.Off
+            return
+        }
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                val file = WallpaperCopy.fullPhoto(context)
+                if (file == null) {
+                    _status.value = Status.NeedsPhoto
+                    return@withLock
+                }
+                val id = file.name.substringBefore('_').toInt()
+                val full = mode == WallpaperDepth.FULL
+                val now = (_status.value as? Status.Ready)?.photo
+                if (now?.id == id && (now.front != null) == (full && !File(file.parentFile, "$id$NOTHING").exists())) return@withLock
+                try {
+                    if (full && !File(file.parentFile, "$id$BACK").exists() && !File(file.parentFile, "$id$NOTHING").exists()) {
+                        _status.value = Status.Preparing
+                        split(context, file, id)
+                    }
+                    _status.value = Status.Ready(read(file, id, full))
+                } catch (e: CancellationException) {
+                    if (_status.value == Status.Preparing) _status.value = Status.Off
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Nie udało się przygotować tapety", e)
+                    _status.value = Status.NeedsPhoto
+                } catch (e: OutOfMemoryError) {
+                    Log.w(TAG, "Za mało pamięci na warstwy tapety", e)
+                    _status.value = Status.Off
+                }
+            }
+        }
+    }
+
+    private fun read(file: File, id: Int, full: Boolean): DepthPhoto {
+        fun open(from: File) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(from)) // Od razu w pamięci karty graficznej.
+        fun small(from: File) = BitmapFactory.decodeFile(from.path, BitmapFactory.Options().apply { inSampleSize = SMALL })
+        val backFile = File(file.parentFile, "$id$BACK").takeIf { full && it.exists() } ?: file
+        val frontFile = File(file.parentFile, "$id$FRONT").takeIf { full && it.exists() }
+        val smallFront = frontFile?.let(::small)
+        return DepthPhoto(id, open(backFile), frontFile?.let(::open), small(backFile), smallFront, smallFront?.let(::coverOf))
+    }
+
+    private fun coverOf(front: Bitmap): FloatArray {
+        val tiny = Bitmap.createScaledBitmap(front, DepthPhoto.COVER_W, DepthPhoto.COVER_H, true)
+        val pixels = IntArray(tiny.width * tiny.height)
+        tiny.getPixels(pixels, 0, tiny.width, 0, 0, tiny.width, tiny.height)
+        return FloatArray(pixels.size) { (pixels[it] ushr 24) / 255f }
+    }
+
+    /** Dzieli zdjęcie na postać i tło z domalowanym miejscem po niej. Trwa kilka sekund. */
+    private suspend fun split(context: Context, file: File, id: Int) {
+        val dir = file.parentFile
+        val photo = BitmapFactory.decodeFile(file.path) ?: error("Zdjęcie się nie wczytało")
+        val scope = currentCoroutineContext()
+        val net = context.resources.openRawResource(R.raw.pierwszy_plan).use(PhotoCutout::read)
+        val layers = split(photo, net) { !scope.isActive }
+        if (!scope.isActive) throw CancellationException()
+        if (layers == null) {
+            File(dir, "$id$NOTHING").createNewFile()
+            return
+        }
+        @Suppress("DEPRECATION")
+        val webp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+        File(dir, "$id$FRONT").outputStream().use { layers.second.compress(webp, 92, it) }
+        // Tło na końcu: jest znakiem, że obie warstwy są zapisane w całości.
+        val part = File(dir, "$id$BACK.czesc")
+        part.outputStream().use { layers.first.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        part.renameTo(File(dir, "$id$BACK"))
+    }
+
+    /** Para: tło i postać. Null, gdy na zdjęciu nie ma czego wyciąć. */
+    internal fun split(photo: Bitmap, net: PhotoCutout, stopped: () -> Boolean = { false }): Pair<Bitmap, Bitmap>? {
+        fun planes(w: Int, h: Int): Array<FloatArray> {
+            val small = Bitmap.createScaledBitmap(photo, w, h, true)
+            val p = IntArray(w * h)
+            small.getPixels(p, 0, w, 0, 0, w, h)
+            if (small !== photo) small.recycle()
+            return Array(3) { c -> FloatArray(w * h) { (p[it] shr 16 - 8 * c and 0xFF) / 255f } }
+        }
+        val seen = planes(PhotoCutout.SIZE, PhotoCutout.SIZE)
+        val mask = net.mask(seen[0] + seen[1] + seen[2], stopped) ?: return null
+        if (!DepthLayers.hasSubject(mask)) return null
+
+        val w = photo.width; val h = photo.height
+        val mw = w / 2; val mh = h / 2
+        val rgb = planes(mw, mh)
+        val luma = FloatArray(mw * mh) { 0.30f * rgb[0][it] + 0.59f * rgb[1][it] + 0.11f * rgb[2][it] }
+        val alpha = DepthLayers.refine(DepthLayers.scale(mask, PhotoCutout.SIZE, PhotoCutout.SIZE, mw, mh), luma, mw, mh)
+
+        val fw = w / 6; val fh = h / 6
+        val small = planes(fw, fh)
+        val hole = DepthLayers.grow(DepthLayers.scale(alpha, mw, mh, fw, fh), fw, fh, r = fw / 45)
+        DepthLayers.fill(small, hole, fw, fh)
+        val soft = DepthLayers.box(FloatArray(fw * fh) { if (hole[it]) 1f else 0f }, fw, fh, 1)
+
+        val back = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val front = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val row = IntArray(w)
+        val over = IntArray(w)
+        for (y in 0 until h) {
+            photo.getPixels(row, 0, w, 0, y, w, 1)
+            val fy = (y + 0.5f) / h
+            for (x in 0 until w) {
+                val fx = (x + 0.5f) / w
+                val color = row[x]
+                over[x] = (DepthLayers.at(alpha, mw, mh, fx, fy) * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24 or (color and 0xFFFFFF)
+                val painted = DepthLayers.at(soft, fw, fh, fx, fy)
+                if (painted > 0f) {
+                    var mixed = 0xFF
+                    for (c in 0 until 3) {
+                        val was = (color shr 16 - 8 * c and 0xFF).toFloat()
+                        val now = DepthLayers.at(small[c], fw, fh, fx, fy) * 255f
+                        mixed = mixed shl 8 or (was + (now - was) * painted + 0.5f).toInt().coerceIn(0, 255)
+                    }
+                    row[x] = mixed
+                }
+            }
+            back.setPixels(row, 0, w, 0, y, w, 1)
+            front.setPixels(over, 0, w, 0, y, w, 1)
+        }
+        return back to front
+    }
+}
+
+/** Gdzie teraz jest jedna warstwa zdjęcia względem miejsca, w którym rysuje ją system. */
+internal class PhotoPlace(val zoom: Float, val x: Float, val y: Float) {
+    companion object { val Still = PhotoPlace(1f, 0f, 0f) }
+}
+
+/** Ruch warstw na tę klatkę. Czytać tylko przy rysowaniu. */
+@Stable
+internal class DepthMotion(private val tilt: State<TiltState>, private val seen: () -> Float) {
+    var photo by mutableStateOf<DepthPhoto?>(null)
+
+    /** Zapas zdjęcia za brzegiem ekranu. Rośnie po wejściu na pulpit, więc zdjęcie nie przeskakuje względem tapety systemu. */
+    private fun zoom() = 1f + ROOM * seen().coerceIn(0f, 1f)
+
+    fun back(size: Size, density: Density): PhotoPlace = place(size, density, -BACK_DP)
+    fun front(size: Size, density: Density): PhotoPlace = place(size, density, FRONT_DP)
+
+    private fun place(size: Size, density: Density, reach: Float): PhotoPlace = with(density) {
+        val zoom = zoom()
+        val room = (zoom - 1f) / 2f
+        val shown = (zoom - 1f) / ROOM
+        val x = (tilt.value.x * reach.dp.toPx() * shown).coerceIn(-size.width * room, size.width * room)
+        val y = (tilt.value.y * reach.dp.toPx() * shown).coerceIn(-size.height * room, size.height * room)
+        PhotoPlace(zoom, x, y)
+    }
+
+    companion object {
+        private const val ROOM = 0.09f
+        const val FULL_ZOOM = 1f + ROOM
+        private const val BACK_DP = 17f
+        private const val FRONT_DP = 10f
+    }
+}
+
+/** Postać do narysowania nad zegarem. Null poza stronami pulpitu i bez Efektu 3D. */
+@Stable
+internal class DepthFront(val motion: DepthMotion, private val seen: () -> Float, val screen: () -> Size) {
+    /** Gdzie na ekranie są cyfry zegara, który może się schować za postacią. */
+    var digits: LayoutAnchor? = null
+
+    /** Zmienia się z rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich powiększeniem. */
+    var digitsSize by mutableStateOf(IntSize.Zero)
+
+    /** Jak mocno postać przechodzi przed zegarem: 0, gdy zasłoniłaby za dużo cyfr albo strona się rusza. */
+    fun over(): Float {
+        val cover = motion.photo?.cover ?: return 0f
+        digitsSize
+        val at = digits?.place ?: return 0f
+        val size = screen()
+        if (size.minDimension < 1f) return 0f
+        val covered = DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, at.left / size.width, at.top / size.height, at.right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
+        return seen() * DepthLayers.overClock(covered)
+    }
+}
+
+/** Tapeta z głębią dla stron pulpitu. */
+internal val LocalDepthMotion = staticCompositionLocalOf<DepthMotion?> { null }
+
+internal val LocalDepthFront = staticCompositionLocalOf<DepthFront?> { null }
+
+private val layerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+/** Rysuje warstwę tak, jak system rysuje tapetę: powiększoną od środka ekranu [screen]. */
+private fun DrawScope.layer(photo: Bitmap, screen: Size, place: PhotoPlace, matrix: Matrix, alpha: Float = 1f) {
+    val scale = screen.width * WallpaperCopy.systemZoom / photo.width * place.zoom
+    matrix.setScale(scale, scale)
+    matrix.postTranslate(screen.width / 2f + place.x - photo.width / 2f * scale, screen.height / 2f + place.y - photo.height / 2f * scale)
+    layerPaint.alpha = (alpha * 255f).toInt().coerceIn(0, 255)
+    drawIntoCanvas { it.nativeCanvas.drawBitmap(photo, matrix, layerPaint) }
+}
+
+/** Warstwy pod całym pulpitem. Szkło kart rysuje się zaraz po nich, więc od razu dostaje to samo przesunięcie. */
+internal fun Modifier.depthWallpaper(motion: DepthMotion, backGlass: () -> List<RimPen?>, frontGlass: () -> Pair<RimPen, RimPen>?): Modifier {
+    val matrix = Matrix()
+    return drawBehind {
+        val photo = motion.photo?.takeIf { WallpaperFit.matches(it.back.width, it.back.height, size.width, size.height) }
+        val back = if (photo == null) PhotoPlace.Still else motion.back(size, this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) backGlass().forEach { it?.place = back }
+        if (photo == null) return@drawBehind
+        layer(photo.back, size, back, matrix)
+        val front = motion.front(size, this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) frontGlass()?.run { first.place = front; second.place = front }
+        photo.front?.let { layer(it, size, front, matrix) }
+    }
+}
+
+/** Zegar na pulpicie: to, co na zdjęciu jest z przodu, przechodzi także przed nim. */
+@Composable
+internal fun Modifier.behindSubject(front: DepthFront?): Modifier {
+    val photo = front?.motion?.photo
+    val subject = photo?.front
+    if (front == null || subject == null || photo.cover == null) return this
+    val anchor = rememberLayoutAnchor()
+    val matrix = remember { Matrix() }
+    return this.then(anchor.modifier).drawWithContent {
+        drawContent()
+        val screen = front.screen()
+        val alpha = front.over()
+        val at = anchor.place ?: return@drawWithContent
+        if (alpha <= 0.01f || screen.minDimension < 1f || !WallpaperFit.matches(subject.width, subject.height, screen.width, screen.height)) return@drawWithContent
+        val scale = if (at.width > 1f) size.width / at.width else 1f
+        drawIntoCanvas { canvas ->
+            canvas.save()
+            canvas.scale(scale, scale)
+            canvas.translate(-at.left, -at.top)
+            layer(subject, screen, front.motion.front(screen, this), matrix, alpha)
+            canvas.restore()
+        }
+    }
+}
+
+/** Czy strona stoi na środku. W ruchu postać chowa się za zegar, zanim karta odjedzie. */
+internal fun stillPage(offset: Float): Float = (1f - abs(offset) * 7f).coerceIn(0f, 1f)

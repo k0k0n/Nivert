@@ -78,6 +78,7 @@ internal fun LookPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     } else {
         FlatThemeGroup(settings, onUpdateSettings)
     }
+    if (lensSupported()) WallpaperDepthGroup(settings, actions)
 }
 
 /** Motywy bez szkła: krycie kart i to, co ma tylko jeden z nich. */
@@ -222,6 +223,39 @@ private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDial
             SettingsNavRow(
                 label = str(R.string.wallpaper_photo),
                 value = if (isChosen) str(R.string.change) else str(R.string.choose),
+                onClick = actions.onPickGlassWallpaper
+            )
+        }
+    }
+}
+
+/** Tapeta z głębią. Potrzebuje zdjęcia wybranego w Nivert, bo tapety systemu launcher nie może odczytać. */
+@Composable
+internal fun WallpaperDepthGroup(settings: LauncherSettings, actions: SettingsDialogActions) {
+    val status by DepthWallpaper.status.collectAsStateWithLifecycle()
+    val isLight = settings.isLight(rememberPowerSaveMode().value)
+    val mode = settings.wallpaperDepth
+    val now = status
+    SettingsGroup(
+        header = str(R.string.wallpaper_depth),
+        footer = when {
+            mode == WallpaperDepth.STILL -> mode.about
+            isLight || !motionAllowed() -> str(R.string.wallpaper_depth_paused)
+            now is DepthWallpaper.Status.NeedsPhoto -> str(R.string.wallpaper_depth_needs_photo)
+            now is DepthWallpaper.Status.Preparing -> str(R.string.wallpaper_depth_preparing)
+            mode == WallpaperDepth.FULL && now is DepthWallpaper.Status.Ready && now.photo.front == null -> str(R.string.wallpaper_depth_no_subject)
+            else -> mode.about
+        }
+    ) {
+        SettingsSegmentedRow(
+            options = WallpaperDepth.entries.map { it.label },
+            selectedIndex = mode.ordinal,
+            onSelect = { index -> actions.onUpdateSettings(settings.copy(wallpaperDepth = WallpaperDepth.entries[index])) }
+        )
+        if (mode != WallpaperDepth.STILL) {
+            SettingsNavRow(
+                label = str(R.string.wallpaper_photo),
+                value = str(if (now is DepthWallpaper.Status.NeedsPhoto) R.string.choose else R.string.change),
                 onClick = actions.onPickGlassWallpaper
             )
         }

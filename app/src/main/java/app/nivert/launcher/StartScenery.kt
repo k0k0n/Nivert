@@ -53,7 +53,10 @@ internal class StartScenery(
     val islandBlur: State<Float>,
     val depthScale: State<Float>,
     val rimEditing: State<Float>,
-    val underCard: State<Float>
+    val underCard: State<Float>,
+    val depth: DepthMotion,
+    /** Postać z tapety w szkle kart: ostra i w kolorach kart. */
+    val frontPens: Pair<RimPen, RimPen>?
 )
 
 @Composable
@@ -61,7 +64,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     val powerSaving by rememberPowerSaveMode()
     val isLight = settings.isLight(powerSaving)
     val tiltState = rememberDepthTiltState(
-        enabled = settings.depth3DMode != Depth3DMode.OFF && !isLight && !isEditMode && !isTodayEditMode && !anyOverlayOpen,
+        enabled = (settings.depth3DMode != Depth3DMode.OFF || settings.wallpaperDepth != WallpaperDepth.STILL) && !isLight && !isEditMode && !isTodayEditMode && !anyOverlayOpen,
         // Przy rozwiniętej wyspie efekt 3D stoi: pulpit jest rozmyty, a każdy ruch telefonu liczyłby go od nowa.
         isPausedProvider = { pagerState.isScrollInProgress || islandExpanded.value },
         isRestingProvider = { screenRest.resting }
@@ -99,7 +102,15 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     LaunchedEffect(wantsWallpaperLens, systemPalette, lensOwner) {
         lensOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { WallpaperCopy.refresh(context, wantsWallpaperLens) }
     }
-    val rimPen = remember(wallpaperPhoto, wantsWallpaperLens) { if (wantsWallpaperLens) rimPenOf(wallpaperPhoto) else null }
+    val depthMode = if (isLight || !motionAllowed()) WallpaperDepth.STILL else settings.wallpaperDepth
+    LaunchedEffect(depthMode, systemPalette, lensOwner) {
+        lensOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { DepthWallpaper.load(context, depthMode) }
+    }
+    val depthStatus by DepthWallpaper.status.collectAsStateWithLifecycle()
+    val depthPhoto = (depthStatus as? DepthWallpaper.Status.Ready)?.photo.takeIf { depthMode != WallpaperDepth.STILL }
+    // Pod szkłem kart musi być to samo tło co obok nich, czyli już bez postaci.
+    val glassPhoto = if (depthPhoto?.front != null) depthPhoto.smallBack else wallpaperPhoto
+    val rimPen = remember(glassPhoto, wallpaperPhoto, wantsWallpaperLens) { if (wantsWallpaperLens && wallpaperPhoto != null) rimPenOf(glassPhoto) else null }
     val homeMotion = settings.homeMotion.playable(isLight)
     SideEffect { if (homeEntrance.motion != homeMotion) homeEntrance.motion = homeMotion }
     val wallpaperRims = remember { WallpaperRims() }
@@ -125,8 +136,17 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         softPen = if (photo == null) null else withContext(Dispatchers.Default) { rimPenOf(softPhoto(photo, softForLight)) }
     }
     val cardTone = GlassTone.photo(settings, softForLight, glassPalette.isLightWallpaper)
-    LaunchedEffect(wallpaperPhoto, wantsWallpaperLens, softForLight, cardTone) {
-        val photo = wallpaperPhoto?.takeIf { wantsWallpaperLens }
+    var frontPens by remember { mutableStateOf<Pair<RimPen, RimPen>?>(null) }
+    LaunchedEffect(depthPhoto, wantsWallpaperLens, softForLight, cardTone) {
+        val subject = depthPhoto?.smallFront?.takeIf { wantsWallpaperLens }
+        frontPens = if (subject == null) null else withContext(Dispatchers.Default) {
+            val sharp = rimPenOf(subject)
+            val toned = rimPenOf(clearPhoto(subject, softForLight, cardTone))
+            if (sharp != null && toned != null) sharp to toned else null
+        }
+    }
+    LaunchedEffect(glassPhoto, wallpaperPhoto, wantsWallpaperLens, softForLight, cardTone) {
+        val photo = glassPhoto?.takeIf { wantsWallpaperLens && wallpaperPhoto != null }
         clearPen = if (photo == null) null else withContext(Dispatchers.Default) { rimPenOf(clearPhoto(photo, softForLight, cardTone)) }
     }
     // Ostra jak pod kartami, ale w kolorach okna. Pełna jasność robiła z brzegu kart w Ustawieniach jasną ramkę.
@@ -177,6 +197,10 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         animationSpec = tween(if (cardOpen) CARD_GROW_MS else CARD_SHRINK_MS),
         label = "underCard"
     )
+    val depth = remember(tiltState) {
+        DepthMotion(tiltState) { homeEntrance.alpha * (1f - maxOf(blurAmountState.value, islandBlurAnim.value)) }
+    }
+    SideEffect { if (depth.photo !== depthPhoto) depth.photo = depthPhoto }
     return StartScenery(
         palette = glassPalette,
         photoTone = photoTone,
@@ -192,7 +216,9 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         islandBlur = islandBlurAnim.asState(),
         depthScale = homeDepthScaleState,
         rimEditing = rimEditing,
-        underCard = underCard
+        underCard = underCard,
+        depth = depth,
+        frontPens = frontPens
     )
 }
 
@@ -211,15 +237,18 @@ private fun Density.homeGlasses(stage: StartStage, scenery: StartScenery): List<
 /** Tło pod całym pulpitem: zdjęcie w brzegach szkła, przyciemnienie pod oknami i zasłona stron bocznych. */
 internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery): Modifier = with(stage) {
     this@sceneryBackdrop
+        .depthWallpaper(scenery.depth, { listOf(scenery.rimPen, scenery.clearPen) }, { scenery.frontPens })
         // Przed przyciemnieniem stron Dzisiaj i Biblioteka, żeby ściemniało kopię tak samo jak tapetę.
         .wallpaperRims(
             scenery.rims, scenery.rimPen, scenery.clearPen,
+            front = { scenery.frontPens },
             body = { (1f - scenery.rimEditing.value) * homeEntrance.alpha * homeShown(stage, scenery) }
         ) {
             // Karty jadą ze stronami, a przy efekcie 3D lekko za żyroskopem, więc brzeg musi jechać z nimi.
             pagerState.currentPageOffsetFraction
             accordion.at(0f)
             if (settings.depth3DMode != Depth3DMode.OFF) scenery.tilt.value
+            if (scenery.depth.photo != null) scenery.tilt.value
             WallpaperFit.strength(
                 homeScale = scenery.depthScale.value,
                 blur = maxOf(scenery.blur.value, scenery.islandBlur.value),

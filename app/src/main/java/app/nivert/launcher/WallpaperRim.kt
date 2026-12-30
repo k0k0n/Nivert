@@ -112,6 +112,8 @@ internal class WallpaperRims {
         val water: Boolean,
         val order: () -> Float,
         val turn: () -> Offset,
+        /** Ile postaci z tapety widać w szkle tej karty. Zegar, przed którym przechodzi, nie może mieć jej drugi raz. */
+        val subject: () -> Float,
         val strength: () -> Float
     ) {
         var place: LayoutCoordinates? = null
@@ -157,7 +159,8 @@ internal class WallpaperRims {
     fun draw(
         scope: DrawScope, pen: RimPen, middle: RimPen?, strength: Float, body: Float,
         tone: ColorFilter? = null,
-        shown: Rect? = null
+        shown: Rect? = null,
+        front: Pair<RimPen, RimPen>? = null
     ) = with(scope) {
         changes
         if (maxOf(strength, body) <= 0.01f || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@with
@@ -181,6 +184,15 @@ internal class WallpaperRims {
                 if (own * strength > 0.01f) {
                     // Kopia środka ma już gotowe kolory, więc brzeg bierze je z niej, zamiast liczyć w każdej klatce.
                     (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
+                }
+                // Tapeta z głębią: postać jedzie inaczej niż tło, więc w szkle też jest osobną warstwą.
+                val seenFront = if (front == null) 0f else card.subject().coerceIn(0f, 1f)
+                if (front != null && seenFront > 0.01f) {
+                    val (edge, clear) = front
+                    if (middle != null && own * body > 0.01f) clear.under(this, rect, corner, own * body * seenFront, zone, tone)
+                    if (own * strength > 0.01f) {
+                        (if (middle != null) clear else edge).draw(this, rect, corner, own * strength * seenFront, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
+                    }
                 }
             }
             val canvas = drawContext.canvas.nativeCanvas
@@ -251,6 +263,9 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     private val plainPhoto = BitmapShader(photo, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
     private val matrix = Matrix()
 
+    /** Przesunięcie zdjęcia, gdy tapeta ma głębię. Ustawiane przed rysowaniem klatki. */
+    var place: PhotoPlace = PhotoPlace.Still
+
     init {
         val image = BitmapShader(photo, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
         image.filterMode = BitmapShader.FILTER_MODE_LINEAR
@@ -267,6 +282,8 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         val scale = size.width * WallpaperCopy.systemZoom / photo.width
         matrix.setScale(scale, scale)
         matrix.postTranslate(center.x - photo.width / 2f * scale, center.y - photo.height / 2f * scale)
+        matrix.postScale(place.zoom, place.zoom, center.x, center.y)
+        matrix.postTranslate(place.x, place.y)
         matrix.postScale(CARD_ZOOM, CARD_ZOOM, card.center.x, card.center.y)
         plainPhoto.setLocalMatrix(matrix)
         plain.colorFilter = tone
@@ -322,8 +339,8 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         shader.setFloatUniform("curve", RIM_CURVE)
         shader.setFloatUniform("card", card.center.x, card.center.y, card.width / 2f, card.height / 2f)
         shader.setFloatUniform("rim", radius, depth, bend, rainbow)
-        shader.setFloatUniform("mid", center.x, center.y, photo.width / 2f, photo.height / 2f)
-        shader.setFloatUniform("zoom", photo.width / (size.width * WallpaperCopy.systemZoom))
+        shader.setFloatUniform("mid", center.x + place.x, center.y + place.y, photo.width / 2f, photo.height / 2f)
+        shader.setFloatUniform("zoom", photo.width / (size.width * WallpaperCopy.systemZoom * place.zoom))
         shader.setFloatUniform("power", strength)
         shader.setFloatUniform("zone", zone.top, zone.top + zone.topFade, zone.bottom - zone.bottomFade, zone.bottom)
     }
@@ -374,16 +391,18 @@ internal fun Modifier.wallpaperRim(
     layer: Int = 0,
     water: Boolean = false,
     rims: WallpaperRims? = LocalWallpaperRims.current,
+    subject: () -> Float = { 1f },
     strength: () -> Float = { 1f }
 ): Modifier {
     if (rims == null || !enabled) return this
     val latestStrength by rememberUpdatedState(strength)
+    val latestSubject by rememberUpdatedState(subject)
     val pageFade by rememberUpdatedState(LocalRimFade.current)
     val surface = LocalRimSurface.current
     val lift by rememberUpdatedState(LocalRimLift.current)
     val turn by rememberUpdatedState(LocalRimTurn.current)
     val card = remember(rims, corner, surface, depth, stack, layer, water) {
-        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }) { latestStrength() * pageFade() }
+        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }, { latestSubject() }) { latestStrength() * pageFade() }
     }
     DisposableEffect(rims, card) {
         rims.add(card)
@@ -410,9 +429,10 @@ internal fun Modifier.wallpaperRims(
     rims: WallpaperRims?,
     pen: RimPen?,
     middle: RimPen? = null,
+    front: () -> Pair<RimPen, RimPen>? = { null },
     body: () -> Float = { 0f },
     strength: () -> Float
-): Modifier = if (rims == null || pen == null) this else drawBehind { rims.draw(this, pen, middle, strength(), body()) }
+): Modifier = if (rims == null || pen == null) this else drawBehind { rims.draw(this, pen, middle, strength(), body(), front = front()) }
 
 internal const val WALLPAPER_SHADER = LENS_MATH + """
 uniform shader photo;
@@ -454,8 +474,9 @@ half4 main(float2 p) {
         float lit = dot(o, float2(-0.6, -0.8));
         float wet = smoothstep(0.945, 0.995, t) * (0.50 * max(lit, 0.0) + 0.26 * max(-lit, 0.0)) * gloss;
         float shade = 0.12 * gloss * smoothstep(0.30, 0.92, t);
-        c = mix(c * (1.0 - shade), float3(1.0), wet);
+        c = mix(c * (1.0 - shade), float3(g.a), wet);
     }
-    return half4(half3(c), 1.0) * half(seen);
+    // Warstwa z samą postacią jest wokół niej przezroczysta.
+    return half4(half3(c), g.a) * half(seen);
 }
 """

@@ -67,4 +67,4 @@ A release is created only when `app/build.gradle.kts` has a new `versionCode` an
 ## License
 [GPL-3.0](LICENSE). You may use, change and share Nivert, but changed versions you share must also be open source under this license.
 
-Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com), and [NBP](https://api.nbp.pl/) in Poland.
+Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com), and [NBP](https://api.nbp.pl/) in Poland. Separating people from the background in photos: [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0, [licence](licenses/U2-Net.txt)).

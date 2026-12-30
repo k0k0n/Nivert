@@ -598,7 +598,18 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 pagerState.settledPage == page && !pagerState.isScrollInProgress
             }
         }
-        HomePageGrid(
+        val depth = LocalDepthMotion.current
+        val view = androidx.compose.ui.platform.LocalView.current
+        val depthFront = remember(depth, pagerState, page) {
+            depth?.let { motion ->
+                DepthFront(
+                    motion,
+                    seen = { stillPage(pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * homeEntrance.alpha },
+                    screen = { view.rootView.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) } }
+                )
+            }
+        }
+        CompositionLocalProvider(LocalDepthFront provides depthFront) { HomePageGrid(
             pageItems = pageItems,
             currentPage = homePage,
             appsByPackage = appsByPackage,
@@ -697,7 +708,7 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
             syncedIconSize = metrics.iconSize,
             swipeUpPackages = swipeUpPackages,
             isPageVisible = isHomePageVisible
-        )
+        ) }
     }
 }
 

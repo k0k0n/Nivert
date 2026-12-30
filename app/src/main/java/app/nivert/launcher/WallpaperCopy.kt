@@ -82,9 +82,10 @@ internal object WallpaperCopy {
                 val id = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned
                 if (id <= 0) return@withLock false
                 val small = Bitmap.createScaledBitmap(full, width / SHRINK, height / SHRINK, true)
-                if (small !== full) full.recycle()
                 val folder = dir(context).apply { mkdirs() }
                 folder.listFiles()?.forEach { it.delete() }
+                full.compress(folder, id)
+                if (small !== full) full.recycle()
                 File(folder, fileName(id)).outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                 measure(context, small)
                 _photo.value = small
@@ -98,6 +99,25 @@ internal object WallpaperCopy {
                 false
             }
         }
+    }
+
+    private const val FULL = "_pelna.jpg"
+
+    /** Zdjęcie w pełnym rozmiarze, do tapety z głębią. */
+    private fun Bitmap.compress(folder: File, id: Int) {
+        File(folder, "$id$FULL").outputStream().use { compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    }
+
+    /** Pełne zdjęcie, o ile dalej jest tapetą. Null także wtedy, gdy ustawiła je wersja, która zachowywała tylko małe. */
+    suspend fun fullPhoto(context: Context): File? = lock.withLock {
+        val file = dir(context).listFiles()?.firstOrNull { it.name.endsWith(FULL) } ?: return@withLock null
+        val id = try {
+            WallpaperManager.getInstance(context).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+        } catch (e: Exception) {
+            Log.w(TAG, "Nie da się sprawdzić tapety", e)
+            0
+        }
+        file.takeIf { id > 0 && it.name == "$id$FULL" }
     }
 
     /** Wczytuje kopię, jeśli na pulpicie wciąż jest tapeta z Nivert. Zmieniona poza Nivert kasuje kopię. */
@@ -123,7 +143,7 @@ internal object WallpaperCopy {
                 when {
                     id <= 0 -> _photo.value = null
                     id != idOf(file.name) -> {
-                        file.delete()
+                        dir(context).listFiles()?.forEach { it.delete() }
                         _photo.value = null
                     }
                     _photo.value == null -> _photo.value = BitmapFactory.decodeFile(file.path)?.also { measure(context, it) }

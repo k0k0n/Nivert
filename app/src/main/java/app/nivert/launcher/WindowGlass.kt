@@ -235,7 +235,7 @@ internal object SoftBlur {
             val full = (base + (v - lum) * vivid).coerceIn(0f, 1f) * dim
             return ((v + (full - v) * amount) * 255f).roundToInt()
         }
-        return (0xFF shl 24) or (out(r) shl 16) or (out(g) shl 8) or out(b)
+        return (color ushr 24 shl 24) or (out(r) shl 16) or (out(g) shl 8) or out(b)
     }
 
     /** Średnia z kwadratu o boku 2·[radius]+1, najpierw w poziomie, potem w pionie. */

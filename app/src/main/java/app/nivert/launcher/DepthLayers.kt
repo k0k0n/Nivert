@@ -1,0 +1,118 @@
+package app.nivert.launcher
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** Obróbka zdjęcia na warstwy: czysta matematyka na tablicach, bez Androida, żeby dało się ją sprawdzić w testach. */
+internal object DepthLayers {
+    /** Czy sieć naprawdę coś znalazła. Prawie pusta albo prawie pełna maska to krajobraz lub zdjęcie z bardzo bliska. */
+    fun hasSubject(mask: FloatArray): Boolean = (mask.count { it > 0.5f } / mask.size.toFloat()) in 0.02f..0.72f
+
+    /**
+     * Maska z sieci jest mała i ma rozmyty brzeg. Filtr prowadzony dopasowuje ją do krawędzi widocznych na zdjęciu.
+     * [guide] to jasność zdjęcia w tym samym rozmiarze.
+     */
+    fun refine(mask: FloatArray, guide: FloatArray, w: Int, h: Int, radius: Int = max(2, w / 60), noise: Float = 0.0004f): FloatArray {
+        val meanG = box(guide, w, h, radius)
+        val meanM = box(mask, w, h, radius)
+        val corrGG = box(FloatArray(w * h) { guide[it] * guide[it] }, w, h, radius)
+        val corrGM = box(FloatArray(w * h) { guide[it] * mask[it] }, w, h, radius)
+        val a = FloatArray(w * h) { (corrGM[it] - meanG[it] * meanM[it]) / (corrGG[it] - meanG[it] * meanG[it] + noise) }
+        val b = FloatArray(w * h) { meanM[it] - a[it] * meanG[it] }
+        val meanA = box(a, w, h, radius)
+        val meanB = box(b, w, h, radius)
+        return FloatArray(w * h) { smooth((meanA[it] * guide[it] + meanB[it] - 0.28f) / 0.5f) }
+    }
+
+    /** Średnia z kwadratu, liczona sumą kroczącą, więc promień nic nie kosztuje. */
+    fun box(v: FloatArray, w: Int, h: Int, r: Int): FloatArray {
+        fun pass(from: FloatArray, length: Int, lines: Int, step: Int, lineStep: Int): FloatArray {
+            val to = FloatArray(from.size)
+            for (line in 0 until lines) {
+                val start = line * lineStep
+                var sum = 0f
+                for (i in 0..min(r, length - 1)) sum += from[start + i * step]
+                var count = min(r, length - 1) + 1
+                for (i in 0 until length) {
+                    to[start + i * step] = sum / count
+                    if (i + r + 1 < length) { sum += from[start + (i + r + 1) * step]; count++ }
+                    if (i - r >= 0) { sum -= from[start + (i - r) * step]; count-- }
+                }
+            }
+            return to
+        }
+        return pass(pass(v, w, h, 1, w), h, w, w, 1)
+    }
+
+    /** Skalowanie z łagodnym przejściem między punktami. */
+    fun scale(v: FloatArray, w: Int, h: Int, toW: Int, toH: Int): FloatArray = FloatArray(toW * toH).also { out ->
+        for (y in 0 until toH) for (x in 0 until toW) out[y * toW + x] = at(v, w, h, (x + 0.5f) / toW, (y + 0.5f) / toH)
+    }
+
+    /** Wartość w miejscu podanym w ułamkach szerokości i wysokości. */
+    fun at(v: FloatArray, w: Int, h: Int, x: Float, y: Float): Float {
+        val fx = (x * w - 0.5f).coerceIn(0f, w - 1f)
+        val fy = (y * h - 0.5f).coerceIn(0f, h - 1f)
+        val x0 = fx.toInt(); val y0 = fy.toInt()
+        val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1)
+        val dx = fx - x0; val dy = fy - y0
+        return (v[y0 * w + x0] * (1 - dx) + v[y0 * w + x1] * dx) * (1 - dy) + (v[y1 * w + x0] * (1 - dx) + v[y1 * w + x1] * dx) * dy
+    }
+
+    /** Powiększa zaznaczony obszar o [r] punktów, żeby pod domalowanym tłem nie została obwódka postaci. */
+    fun grow(alpha: FloatArray, w: Int, h: Int, r: Int): BooleanArray {
+        val near = box(FloatArray(w * h) { if (alpha[it] > 0.04f) 1f else 0f }, w, h, r)
+        return BooleanArray(w * h) { near[it] > 0.001f }
+    }
+
+    /**
+     * Domalowuje tło w dziurze po postaci: kolory z jej brzegu rozchodzą się do środka przez coraz mniejsze kopie obrazu.
+     * Widać tylko wąski pasek przy krawędzi, bo tyle odsłania ruch. [rgb] to trzy płaszczyzny.
+     */
+    fun fill(rgb: Array<FloatArray>, hole: BooleanArray, w: Int, h: Int) {
+        class Level(val w: Int, val h: Int, val c: Array<FloatArray>, val known: FloatArray)
+        val levels = ArrayList<Level>()
+        levels += Level(w, h, Array(3) { c -> FloatArray(w * h) { if (hole[it]) 0f else rgb[c][it] } }, FloatArray(w * h) { if (hole[it]) 0f else 1f })
+        while (levels.last().let { it.w > 1 || it.h > 1 }) {
+            val from = levels.last()
+            val nw = (from.w + 1) / 2; val nh = (from.h + 1) / 2
+            val next = Level(nw, nh, Array(3) { FloatArray(nw * nh) }, FloatArray(nw * nh))
+            for (y in 0 until nh) for (x in 0 until nw) {
+                var sum = 0f
+                val i = y * nw + x
+                for (yy in 2 * y..min(2 * y + 1, from.h - 1)) for (xx in 2 * x..min(2 * x + 1, from.w - 1)) {
+                    val j = yy * from.w + xx
+                    sum += from.known[j]
+                    for (c in 0 until 3) next.c[c][i] += from.c[c][j] * from.known[j]
+                }
+                if (sum > 0f) { for (c in 0 until 3) next.c[c][i] /= sum; next.known[i] = min(1f, sum) }
+            }
+            levels += next
+        }
+        for (n in levels.size - 2 downTo 0) {
+            val fine = levels[n]; val rough = levels[n + 1]
+            for (y in 0 until fine.h) for (x in 0 until fine.w) {
+                val i = y * fine.w + x
+                if (fine.known[i] >= 1f) continue
+                for (c in 0 until 3) {
+                    val guess = at(rough.c[c], rough.w, rough.h, (x + 0.5f) / fine.w, (y + 0.5f) / fine.h)
+                    fine.c[c][i] = fine.c[c][i] * fine.known[i] + guess * (1f - fine.known[i])
+                }
+            }
+        }
+        for (c in 0 until 3) for (i in hole.indices) if (hole[i]) rgb[c][i] = levels[0].c[c][i]
+    }
+
+    /** Ile pola zasłania postać, 0..1. [cover] to pomniejszona maska, pole w ułamkach ekranu, a [zoom] mówi, jak bardzo zdjęcie jest na nim powiększone. */
+    fun covered(cover: FloatArray, w: Int, h: Int, left: Float, top: Float, right: Float, bottom: Float, zoom: Float = 1f): Float {
+        fun inPhoto(at: Float) = 0.5f + (at - 0.5f) / zoom
+        val x0 = (inPhoto(left) * w).toInt().coerceIn(0, w - 1); val x1 = (inPhoto(right) * w).toInt().coerceIn(x0, w - 1)
+        val y0 = (inPhoto(top) * h).toInt().coerceIn(0, h - 1); val y1 = (inPhoto(bottom) * h).toInt().coerceIn(y0, h - 1)
+        var sum = 0f
+        for (y in y0..y1) for (x in x0..x1) sum += cover[y * w + x]
+        return sum / ((x1 - x0 + 1) * (y1 - y0 + 1))
+    }
+
+    /** Postać może zasłonić kawałek zegara, ale godzina ma być czytelna. Gdy zasłania za dużo, zostaje za zegarem. */
+    fun overClock(covered: Float): Float = 1f - smooth((covered - 0.30f) / 0.10f)
+}

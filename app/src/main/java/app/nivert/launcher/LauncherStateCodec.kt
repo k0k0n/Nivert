@@ -329,6 +329,7 @@ object LauncherStateCodec {
                 cardOpacity = settings.cardOpacity,
                 appearance = settings.themeMode.name,
                 homeMotion = settings.homeMotion.name,
+                wallpaperDepth = settings.wallpaperDepth.name,
                 weatherOnToday = settings.weatherOnToday
             ),
             usageCounts = usageCounts.filterValues { it > 0 },
@@ -404,6 +405,7 @@ object LauncherStateCodec {
                     .coerceIn(MIN_CARD_OPACITY, 1f),
                 // Harmonijka zastąpiła Kroplę w 7.9.32.
                 homeMotion = if (s.homeMotion == "DROP") HomeMotion.ACCORDION else enumOrDefault(s.homeMotion, HomeMotion.CALM),
+                wallpaperDepth = enumOrDefault(s.wallpaperDepth, WallpaperDepth.STILL),
                 weatherOnToday = s.weatherOnToday,
                 themeMode = s.appearance?.let { enumOrDefault(it, ThemeMode.SYSTEM) }
                     ?: if (s.themeMode == ThemeMode.LIGHT.name) ThemeMode.LIGHT else ThemeMode.SYSTEM
@@ -785,6 +787,7 @@ private data class LauncherSettingsDto(
     @JsonNames("iosCardOpacity") val oldCardOpacity: Float? = null,
     val appearance: String? = null,
     val homeMotion: String = "CALM",
+    val wallpaperDepth: String = "STILL",
     val weatherOnToday: Boolean = true,
     /** Pole z 5.2.0: „DARK” zapisywało się tam samo, bez wyboru użytkownika, więc czytamy tylko „LIGHT”. */
     val themeMode: String? = null

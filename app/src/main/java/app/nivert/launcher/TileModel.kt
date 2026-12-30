@@ -62,6 +62,16 @@ enum class Depth3DMode(
     val label: String get() = str(labelRes)
 }
 
+/** Tapeta pod ikonami: nieruchoma, jadąca w całości albo podzielona na postać i tło. */
+enum class WallpaperDepth(@StringRes private val labelRes: Int, @StringRes private val aboutRes: Int) {
+    STILL(R.string.wallpaper_still, R.string.wallpaper_still_about),
+    SIMPLE(R.string.wallpaper_simple, R.string.wallpaper_simple_about),
+    FULL(R.string.n3d_effect, R.string.wallpaper_full_about);
+
+    val label: String get() = str(labelRes)
+    val about: String get() = str(aboutRes)
+}
+
 /** Zestaw animacji pulpitu: zmiana strony i wejście po odblokowaniu. */
 enum class HomeMotion(@StringRes private val labelRes: Int, @StringRes private val aboutRes: Int) {
     CALM(R.string.motion_default, R.string.motion_default_about),
@@ -365,6 +375,7 @@ data class LauncherSettings(
     val cardOpacity: Float = DEFAULT_CARD_OPACITY,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val homeMotion: HomeMotion = HomeMotion.CALM,
+    val wallpaperDepth: WallpaperDepth = WallpaperDepth.STILL,
     /** Pogoda na całym ekranie strony Dzisiaj. Wyłączona zostaje tylko na widżecie i karcie pogody. */
     val weatherOnToday: Boolean = true
 ) {

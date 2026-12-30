@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -960,6 +961,7 @@ fun WidgetCard(
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
+    val depthFront = if (widgetType == WidgetType.CLOCK_WIDE && !isEditMode) LocalDepthFront.current else null
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
@@ -975,7 +977,7 @@ fun WidgetCard(
         // No Modifier.shadow() on translucent glass — RenderNode shadow bleeds through semi-transparent
         // cards as a dark inner rectangle that resizes during 3D tilt and pager motion.
         Modifier
-            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, strength = rimStrength)
+            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, subject = { 1f - (depthFront?.over() ?: 0f) }, strength = rimStrength)
             .then(if (weatherTouch != null) Modifier.weatherTouch(weatherTouch, widgetCornerRadius(widgetType)) else Modifier)
             .clip(shape)
             .then(
@@ -1012,6 +1014,7 @@ fun WidgetCard(
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
                 .then(surfaceModifier)
+                .behindSubject(depthFront)
                 .then(
                     if (!isEditMode) {
                         Modifier.combinedClickable(
@@ -1592,6 +1595,13 @@ private fun ClockWideWidget(
             .replaceFirstChar { it.uppercase(plLocale) }
     }
     val totalNotifs = liveDataMap.values.sumOf { it.count }
+    val depthFront = LocalDepthFront.current
+    val hasSubject = depthFront?.motion?.photo?.front != null
+    val digits = rememberLayoutAnchor()
+    DisposableEffect(depthFront, digits) {
+        depthFront?.digits = digits
+        onDispose { if (depthFront?.digits === digits) depthFront.digits = null }
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1610,11 +1620,13 @@ private fun ClockWideWidget(
         ) {
             Text(
                 text = timeText,
+                modifier = digits.modifier.onSizeChanged { depthFront?.digitsSize = it },
                 style = TextStyle(
                     color = LiquidColors.Ink,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.ExtraLight,
-                    letterSpacing = (-1.5).sp,
+                    // Przed zegarem przechodzi postać z tapety, więc cyfry są większe i grubsze: część z nich będzie zasłonięta.
+                    fontSize = if (hasSubject) 84.sp else 48.sp,
+                    fontWeight = if (hasSubject) FontWeight.Normal else FontWeight.ExtraLight,
+                    letterSpacing = if (hasSubject) (-3).sp else (-1.5).sp,
                     shadow = GlassStyle.labelShadow
                 )
             )

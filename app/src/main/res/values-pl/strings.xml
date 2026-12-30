@@ -1255,4 +1255,14 @@
     <string name="remove_shortcut">Usuń skrót</string>
     <string name="shortcut_removed">Skrót usunięty</string>
     <string name="shortcuts_need_default">Skróty działają, gdy Nivert jest domyślną aplikacją ekranu głównego</string>
+    <string name="wallpaper_depth">Głębia tapety</string>
+    <string name="wallpaper_still">Stała</string>
+    <string name="wallpaper_simple">Prosta głębia</string>
+    <string name="wallpaper_still_about">Tapeta stoi w miejscu.</string>
+    <string name="wallpaper_simple_about">Całe zdjęcie lekko przesuwa się, gdy przechylasz telefon.</string>
+    <string name="wallpaper_full_about">Postać lub przedmiot rusza się osobno od tła i przechodzi przed dużym zegarem. Gdyby zasłonił godzinę, zostaje za zegarem.</string>
+    <string name="wallpaper_depth_needs_photo">Wybierz tutaj zdjęcie. Android nie pozwala launcherowi odczytać obecnej tapety.</string>
+    <string name="wallpaper_depth_preparing">Trwa dzielenie zdjęcia na warstwy. Potrwa to chwilę, dzieje się raz i tylko w telefonie.</string>
+    <string name="wallpaper_depth_no_subject">Na tym zdjęciu nie ma wyraźnej postaci ani przedmiotu, więc rusza się cała tapeta. Spróbuj z innym zdjęciem.</string>
+    <string name="wallpaper_depth_paused">Wstrzymane: trwa oszczędzanie baterii albo animacje są wyłączone.</string>
 </resources>

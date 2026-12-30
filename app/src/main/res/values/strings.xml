@@ -1220,4 +1220,14 @@
     <string name="remove_shortcut">Remove shortcut</string>
     <string name="shortcut_removed">Shortcut removed</string>
     <string name="shortcuts_need_default">Shortcuts work when Nivert is the default home app</string>
+    <string name="wallpaper_depth">Wallpaper depth</string>
+    <string name="wallpaper_still">Still</string>
+    <string name="wallpaper_simple">Simple depth</string>
+    <string name="wallpaper_still_about">The wallpaper stays in place.</string>
+    <string name="wallpaper_simple_about">The whole photo moves gently as you tilt the phone.</string>
+    <string name="wallpaper_full_about">The person or object moves apart from the background and passes in front of the large clock. If it would hide the time, it stays behind the clock.</string>
+    <string name="wallpaper_depth_needs_photo">Choose a photo here. Android does not let a home screen read the current wallpaper.</string>
+    <string name="wallpaper_depth_preparing">Separating the photo into layers. This takes a moment and happens once, on the phone.</string>
+    <string name="wallpaper_depth_no_subject">No clear person or object was found in this photo, so the whole wallpaper moves. Try another photo.</string>
+    <string name="wallpaper_depth_paused">Paused: battery saver is on or animations are turned off.</string>
 </resources>

@@ -151,6 +151,7 @@ private val settingsIndex: List<Pair<Int, SettingsRoute>> = listOf(
     R.string.lens to SettingsRoute.LOOK,
     R.string.refracted_wallpaper_in_glass to SettingsRoute.LOOK,
     R.string.prism_refraction to SettingsRoute.LOOK,
+    R.string.wallpaper_depth to SettingsRoute.LOOK,
     R.string.adapt_glass_to_the_wallpaper to SettingsRoute.LOOK,
     R.string.icon_style to SettingsRoute.ICONS,
     R.string.icon_size to SettingsRoute.ICONS,

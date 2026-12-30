@@ -75,6 +75,7 @@ fun StartScreen(
             LocalOverlayMotion provides overlayMotion,
             LocalMarqueeRound provides rememberMarqueeRound(returnFromAppTrigger),
             LocalLiquidLens provides scenery.lens,
+            LocalDepthMotion provides scenery.depth,
             LocalLightLook provides scenery.isLight,
             LocalScreenResting provides { screenRest.resting },
             LocalWallpaperRims provides scenery.rims.takeIf { scenery.rimPen != null },

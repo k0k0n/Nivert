@@ -238,7 +238,7 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { uri ->
         if (uri == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@rememberLauncherForActivityResult
         val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-        launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height())
+        launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height(), forDepth = !settings.wantsLens(powerSaving = false))
     }
     // Systemowy wybór zdjęć pokazuje też albumy z chmury, jeśli telefon ma ją podłączoną, a nie prosi o żadną zgodę.
     val widgetPhotos = rememberLauncherForActivityResult(

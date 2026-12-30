@@ -67,4 +67,4 @@ Wydanie powstaje tylko wtedy, gdy w `app/build.gradle.kts` jest nowy `versionCod
 ## Licencja
 [GPL-3.0](LICENSE). Możesz używać, zmieniać i udostępniać Nivert, ale zmienione wersje też muszą mieć otwarty kod na tej licencji.
 
-Dane pogodowe: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Kursy walut: [NBP](https://api.nbp.pl/), a poza Polską [Rates By Exchange Rate API](https://www.exchangerate-api.com).
+Dane pogodowe: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Kursy walut: [NBP](https://api.nbp.pl/), a poza Polską [Rates By Exchange Rate API](https://www.exchangerate-api.com). Oddzielanie postaci od tła na zdjęciach: [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0, [licencja](licenses/U2-Net.txt)).
