@@ -89,7 +89,7 @@ class RimStack(val frameCorner: Dp, val peek: Dp, val coverCorner: Dp, val clock
 
 /** Zegar na wierzchu stosu, przed którym przechodzi postać z tapety. Karta pod nim nie może wtedy załamywać jej drugi raz. */
 @Stable
-class StackClock {
+class StackClock internal constructor(internal val frame: LayoutAnchor) {
     internal var front by mutableStateOf<DepthFront?>(null)
 }
 
@@ -121,6 +121,8 @@ internal class WallpaperRims {
         val turn: () -> Offset,
         /** Ile postaci z tapety widać w szkle tej karty. Zegar, przed którym przechodzi, nie może mieć jej drugi raz. */
         val subject: () -> Float,
+        /** Szkło bez załamania: sam odcień i brzeg. Tak wygląda zegar, gdy tapeta ma Efekt 3D. */
+        val isStraight: () -> Boolean,
         val strength: () -> Float
     ) {
         var place: LayoutCoordinates? = null
@@ -131,10 +133,14 @@ internal class WallpaperRims {
     private val frame = Path()
     private val under = Path()
     private val cover = Path()
+    private val bare = Path()
     private val turned = Matrix()
 
     /** Czy środek kart to kopia tapety. Wtedy mleczne warstwy na szkle robią się cieńsze. */
     var clear by mutableStateOf(false)
+
+    /** Rysuje samą postać z tapety tam, gdzie teraz jest. */
+    var plainSubject: (DrawScope.(Float) -> Unit)? = null
 
     /** Zdjęcia do brzegów kart z [GlassDrops]: na stronie obok pulpitu i w oknie, gdzie tapeta jest przygaszona. */
     var pagePen by mutableStateOf<RimPen?>(null)
@@ -186,20 +192,27 @@ internal class WallpaperRims {
             // Niesiona karta ma inną skalę, więc jej rogi też.
             val corner = card.corner.toPx() * rect.width / at.size.width
             val window = card.stack?.frame?.invoke()?.takeIf { rect.top < it.top - 0.5f }
+            val isStraight = card.isStraight()
             val glass = {
-                if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone, tone)
+                if (middle != null && own * body > 0.01f) middle.under(this, rect, corner, own * body, zone, tone, isStraight)
                 if (own * strength > 0.01f) {
                     // Kopia środka ma już gotowe kolory, więc brzeg bierze je z niej, zamiast liczyć w każdej klatce.
-                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
+                    (middle ?: pen).draw(this, rect, corner, own * strength, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone, isStraight = isStraight)
                 }
                 // Tapeta z głębią: postać jedzie inaczej niż tło, więc w szkle też jest osobną warstwą.
-                val seenFront = if (front == null) 0f else card.subject().coerceIn(0f, 1f)
+                val seenFront = if (front == null || isStraight) 0f else card.subject().coerceIn(0f, 1f)
                 if (front != null && seenFront > 0.01f) {
                     val (edge, clear) = front
                     if (middle != null && own * body > 0.01f) clear.under(this, rect, corner, own * body * seenFront, zone, tone)
                     if (own * strength > 0.01f) {
                         (if (middle != null) clear else edge).draw(this, rect, corner, own * strength * seenFront, zone, toned = if (middle == null) 0f else body, deep = card.depth.toPx(), water = card.water, tone = tone)
                     }
+                }
+                val straight = own * maxOf(strength, body)
+                if (isStraight && straight > 0.01f) plainSubject?.let { draw ->
+                    bare.rewind()
+                    bare.addRoundRect(RoundRect(rect, CornerRadius(corner)))
+                    clipPath(bare) { draw(straight) }
                 }
             }
             val canvas = drawContext.canvas.nativeCanvas
@@ -282,7 +295,8 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** Środek karty bez wygięcia. Shader wchodzi tylko na pasek, w którym karta znika pod nieruchomą górą listy lub przy dole. */
-    fun under(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, tone: ColorFilter? = null) = with(scope) {
+    fun under(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, tone: ColorFilter? = null, isStraight: Boolean = false) = with(scope) {
+        val magnify = if (isStraight) 1f else CARD_ZOOM
         val radius = minOf(corner, card.width / 2f, card.height / 2f)
         val clearTop = zone.top + zone.topFade
         val clearBottom = zone.bottom - zone.bottomFade
@@ -292,7 +306,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         val moved = place(card)
         matrix.postScale(moved.zoom, moved.zoom, center.x, center.y)
         matrix.postTranslate(moved.x, moved.y)
-        matrix.postScale(CARD_ZOOM, CARD_ZOOM, card.center.x, card.center.y)
+        matrix.postScale(magnify, magnify, card.center.x, card.center.y)
         plainPhoto.setLocalMatrix(matrix)
         plain.colorFilter = tone
         solid.colorFilter = tone
@@ -313,7 +327,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
             // Równe piksele, żeby między częściami nie było szpary.
             val from = ceil(maxOf(card.top, clearTop))
             val to = floor(minOf(card.bottom, clearBottom))
-            place(scope, card, radius, 1f, 0f, strength, zone, CARD_ZOOM)
+            place(scope, card, radius, 1f, 0f, strength, zone, magnify)
             shader.setFloatUniform("whole", 1f)
             shader.setFloatUniform("gloss", 0f)
             solid.shader = shader
@@ -355,15 +369,15 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     /** [toned] = 1 daje brzegowi to samo powiększenie co środkowi. Inaczej w karcie widać ramkę. */
-    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float, water: Boolean, tone: ColorFilter? = null) = with(scope) {
+    fun draw(scope: DrawScope, card: Rect, corner: Float, strength: Float, zone: RimZone, toned: Float, deep: Float, water: Boolean, tone: ColorFilter? = null, isStraight: Boolean = false) = with(scope) {
         val half = minOf(card.width, card.height) / 2f
         val radius = minOf(corner, half)
         // Pasek wygina tapetę tak samo jak ikony, które pod nim przejeżdżają.
         val depth = if (water) minOf(LensLook.DEPTH.toPx(), deep, radius) else minOf(deep, half)
         // Węższy brzeg wygina słabiej, bo inaczej w małym przycisku widać tylko strzępy obrazu z daleka.
         val narrow = minOf(1f, deep / LensLook.DEPTH.toPx())
-        val bend = if (water) LensLook.BEND.toPx() * narrow else RIM_BEND.toPx() * depth / RIM_DEPTH.toPx()
-        place(this, card, radius, depth, bend, strength, zone, 1f + (CARD_ZOOM - 1f) * toned, rainbow = if (water) 0f else RIM_RAINBOW)
+        val bend = if (isStraight) 0f else if (water) LensLook.BEND.toPx() * narrow else RIM_BEND.toPx() * depth / RIM_DEPTH.toPx()
+        place(this, card, radius, depth, bend, strength, zone, if (isStraight) 1f else 1f + (CARD_ZOOM - 1f) * toned, rainbow = if (water || isStraight) 0f else RIM_RAINBOW)
         if (water) shader.setFloatUniform("curve", WATER_CURVE * narrow)
         shader.setFloatUniform("whole", 0f)
         shader.setFloatUniform("joined", toned)
@@ -401,17 +415,19 @@ internal fun Modifier.wallpaperRim(
     water: Boolean = false,
     rims: WallpaperRims? = LocalWallpaperRims.current,
     subject: () -> Float = { 1f },
+    isStraight: () -> Boolean = { false },
     strength: () -> Float = { 1f }
 ): Modifier {
     if (rims == null || !enabled) return this
     val latestStrength by rememberUpdatedState(strength)
     val latestSubject by rememberUpdatedState(subject)
+    val latestStraight by rememberUpdatedState(isStraight)
     val pageFade by rememberUpdatedState(LocalRimFade.current)
     val surface = LocalRimSurface.current
     val lift by rememberUpdatedState(LocalRimLift.current)
     val turn by rememberUpdatedState(LocalRimTurn.current)
     val card = remember(rims, corner, surface, depth, stack, layer, water) {
-        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }, { latestSubject() }) { latestStrength() * pageFade() }
+        WallpaperRims.Card(corner, surface, depth, stack, layer, water, { lift() + (stack?.order?.invoke() ?: 0f) }, { turn() }, { latestSubject() }, { latestStraight() }) { latestStrength() * pageFade() }
     }
     DisposableEffect(rims, card) {
         rims.add(card)

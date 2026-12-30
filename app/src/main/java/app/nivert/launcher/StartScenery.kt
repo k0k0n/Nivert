@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import android.graphics.Matrix
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,9 +8,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
@@ -55,6 +59,7 @@ internal class StartScenery(
     val rimEditing: State<Float>,
     val underCard: State<Float>,
     val depth: DepthMotion,
+    val veil: SceneryVeil,
     /** Postać z tapety w szkle kart: ostra i w kolorach kart. */
     val frontPens: Pair<RimPen, RimPen>?
 )
@@ -201,7 +206,19 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     val depth = remember(tiltState) {
         DepthMotion(tiltState) { homeEntrance.alpha * (1f - maxOf(blurAmountState.value, islandBlurAnim.value)) }
     }
-    SideEffect { if (depth.photo !== depthPhoto) depth.photo = depthPhoto }
+    val isClear = clearPen != null
+    val veil = remember(glassPalette, isClear, ActiveTheme.isFlat) {
+        SceneryVeil(glassPalette, isClear, dim = { blurAmountState.value }, aside = {
+            val at = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            if (at < 1f) (1f - at).coerceIn(0f, 1f) else (at - homePageCount).coerceIn(0f, 1f)
+        })
+    }
+    val plainSubject: DrawScope.(Float) -> Unit = remember(depth) { val pen = Matrix(); { alpha -> plainSubject(depth, pen, alpha) } }
+    SideEffect {
+        if (depth.photo !== depthPhoto) depth.photo = depthPhoto
+        if (depth.veil !== veil) depth.veil = veil
+        wallpaperRims.plainSubject = plainSubject
+    }
     return StartScenery(
         palette = glassPalette,
         photoTone = photoTone,
@@ -219,6 +236,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
         rimEditing = rimEditing,
         underCard = underCard,
         depth = depth,
+        veil = veil,
         frontPens = frontPens
     )
 }
@@ -256,46 +274,36 @@ internal fun Modifier.sceneryBackdrop(stage: StartStage, scenery: StartScenery):
                 editing = scenery.rimEditing.value
             )
         }
-        .drawWithCache {
-            val glassPalette = scenery.palette
-            val baseTint = if (glassPalette.adaptiveEnabled) {
-                lerp(Color(0xFF060910), glassPalette.primaryTint, 0.14f)
-            } else {
-                Color(0xFF060910)
-            }
-            val lightSide = glassPalette.tonal?.takeIf { it.isLight }?.surface
-                ?: glassPalette.classic?.takeIf { it.isLight }?.page
-                ?: glassPalette.lightGlass?.let { LightGlassTokens.Sheet }
-            val overlayDim = if (glassPalette.lightGlass?.hasLightScrim == true) LightGlassTokens.Scrim.copy(alpha = 0.6f) else Color.Black
-            // Ciemne Szkło ma przepuszczać tapetę, więc pulpit gaśnie pod nim słabiej.
-            val scrimMax = if (ActiveTheme.isFlat || glassPalette.lightGlass != null) OVERLAY_SCRIM_MAX_ALPHA else GLASS_SCRIM_MAX_ALPHA
-            val sideScrimBrush = if (lightSide != null) Brush.verticalGradient(
-                colors = if (glassPalette.lightGlass != null) LightGlassTokens.sidePage(scenery.clearPen != null)
-                else listOf(0.86f, 0.80f, 0.88f).map { lightSide.copy(alpha = it) }
-            ) else Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.00f to baseTint.copy(alpha = 0.44f),
-                    0.45f to baseTint.copy(alpha = 0.30f),
-                    1.00f to baseTint.copy(alpha = 0.48f)
-                )
-            )
-            onDrawBehind {
-                val dim = scenery.blur.value
-                if (dim > 0.01f) {
-                    drawRect(overlayDim, alpha = scrimMax * dim)
-                }
-                val scrollPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                val edgeProgress = when {
-                    scrollPos < 1f -> (1f - scrollPos).coerceIn(0f, 1f)
-                    scrollPos > homePageCount.toFloat() -> (scrollPos - homePageCount.toFloat()).coerceIn(0f, 1f)
-                    else -> 0f
-                }
-                if (edgeProgress > 0.005f) {
-                    drawRect(brush = sideScrimBrush, alpha = edgeProgress)
-                }
-                if (scenery.softPen != null) windowPhotos(scenery.softPen, homeGlasses(stage, scenery))
-            }
+        .drawBehind {
+            scenery.veil.draw(this)
+            if (scenery.softPen != null) windowPhotos(scenery.softPen, homeGlasses(stage, scenery))
         }
+}
+
+/** Przyciemnienie tapety pod oknami i zasłona stron bocznych. Tak samo gaśnie postać z tapety, która stoi przed zegarem. */
+internal class SceneryVeil(palette: WallpaperGlassPalette, isClear: Boolean, private val dim: () -> Float, private val aside: () -> Float) {
+    private val overlay = if (palette.lightGlass?.hasLightScrim == true) LightGlassTokens.Scrim.copy(alpha = 0.6f) else Color.Black
+    // Ciemne Szkło ma przepuszczać tapetę, więc pulpit gaśnie pod nim słabiej.
+    private val most = if (ActiveTheme.isFlat || palette.lightGlass != null) OVERLAY_SCRIM_MAX_ALPHA else GLASS_SCRIM_MAX_ALPHA
+    private val side: Brush = run {
+        val lightSide = palette.tonal?.takeIf { it.isLight }?.surface
+            ?: palette.classic?.takeIf { it.isLight }?.page
+            ?: palette.lightGlass?.let { LightGlassTokens.Sheet }
+        if (lightSide != null) Brush.verticalGradient(
+            colors = if (palette.lightGlass != null) LightGlassTokens.sidePage(isClear)
+            else listOf(0.86f, 0.80f, 0.88f).map { lightSide.copy(alpha = it) }
+        ) else {
+            val base = if (palette.adaptiveEnabled) lerp(Color(0xFF060910), palette.primaryTint, 0.14f) else Color(0xFF060910)
+            Brush.verticalGradient(0.00f to base.copy(alpha = 0.44f), 0.45f to base.copy(alpha = 0.30f), 1.00f to base.copy(alpha = 0.48f))
+        }
+    }
+
+    val isDrawn: Boolean get() = dim() > 0.01f || aside() > 0.005f
+
+    fun draw(scope: DrawScope, screen: Size = scope.size, blend: BlendMode = BlendMode.SrcOver) = with(scope) {
+        if (dim() > 0.01f) drawRect(overlay, size = screen, alpha = most * dim(), blendMode = blend)
+        if (aside() > 0.005f) drawRect(side, size = screen, alpha = aside(), blendMode = blend)
+    }
 }
 
 /** Pulpit cofa się i rozmywa pod oknami, a w szkle okien załamuje się jego obraz. */

@@ -798,7 +798,7 @@ class LauncherScreenTest {
         assertShown(gear)
     }
 
-    /** W stosie z trzech kart zegar bywa złożony dwa razy naraz. Postać z tapety ma być przed nim zawsze, gdy stoi, i nigdy w ruchu. */
+    /** W stosie z trzech kart zegar bywa złożony dwa razy naraz. Postać z tapety ma być przed nim zawsze i nigdy załamana w jego szkle. */
     @Test fun subjectStaysBeforeTheClockInAStack() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
         val file = java.io.File(context.cacheDir, "tapeta.png")
@@ -838,22 +838,31 @@ class LauncherScreenTest {
         assertTrue("przechył naprawdę działał: $moved", moved[0] - moved[1] > 8)
         model.updateSettings { it.copy(depth3DMode = Depth3DMode.OFF) }
         pass(1_000)
+        // Zmiana strony: karta jedzie za postacią, a szkło nie wygina jej drugiej kopii. Lewy brzeg stoi prosto na karcie i pod nią.
+        for (style in listOf(ThemeStyle.CLASSIC, ThemeStyle.GLASS)) {
+            model.updateSettings { it.copy(themeStyle = style).withWallpaperInGlass(true) }
+            pass(3_000)
+            val screen = rule.onAllNodes(isRoot()).onFirst()
+            screen.performTouchInput { down(Offset(650f, 1_250f)) }
+            for (i in 1..8) { screen.performTouchInput { moveTo(Offset(650f - 25f * i, 1_250f)) }; rule.mainClock.advanceTimeByFrame() }
+            pass(200)
+            val all = picture().let { picture() }
+            fun red(x: Int, y: Int) = all.getPixel(x, y).let { android.graphics.Color.red(it) > 2 * android.graphics.Color.green(it) + 40 }
+            val edges = (350..540).map { y -> (0 until all.width).firstOrNull { red(it, y) } ?: -1 }
+            assertTrue("$style: krawędź postaci w ruchu ${edges.min()}..${edges.max()}", edges.min() > 0 && edges.max() - edges.min() <= 2)
+            screen.performTouchInput { moveTo(Offset(650f, 1_250f)); up() }
+            pass(1_500)
+            home()
+        }
+        model.updateSettings { it.copy(themeStyle = ThemeStyle.CLASSIC) }
+        pass(1_000)
         val low = Offset(120f, 420f)
         val high = Offset(120f, 180f)
         // Każda litera to przesunięcie: g = w górę, d = w dół. Zegar jest pierwszą z trzech kart.
         var card = 0
         for (move in "gddggddddggg") {
-            val screen = rule.onAllNodes(isRoot()).onFirst()
             val (from, to) = if (move == 'g') low to high else high to low
-            if (card == 0) {
-                screen.performTouchInput { down(from); moveTo(from + (to - from) * 0.6f) }
-                pass(100)
-                screen.performTouchInput { moveTo(from + (to - from) * 0.7f) }
-                pass(100)
-                assertFalse("w ruchu ($move)", isBefore())
-                screen.performTouchInput { moveTo(to); up() }
-                pass(1_500)
-            } else swipe(from, to)
+            swipe(from, to)
             card = Math.floorMod(card + if (move == 'g') 1 else -1, 3)
             assertEquals("po przesunięciu $move na kartę $card", card == 0, isBefore())
         }

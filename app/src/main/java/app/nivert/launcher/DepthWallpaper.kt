@@ -322,6 +322,9 @@ internal class PhotoPlace(val zoom: Float, val x: Float, val y: Float) {
 internal class DepthMotion(private val tilt: State<TiltState>, private val seen: () -> Float) {
     var photo by mutableStateOf<DepthPhoto?>(null)
 
+    /** Zasłona, pod którą jest teraz tapeta. */
+    var veil by mutableStateOf<SceneryVeil?>(null)
+
     /** Zapas zdjęcia za brzegiem ekranu. Rośnie po wejściu na pulpit, więc zdjęcie nie przeskakuje względem tapety systemu. */
     private fun zoom() = 1f + ROOM * seen().coerceIn(0f, 1f)
 
@@ -407,14 +410,17 @@ internal class PageLean {
 internal class DepthFront(
     val motion: DepthMotion,
     val page: PageLean,
-    /** 1, gdy strona stoi, a w ruchu znika. */
+    /** 0, dopóki kafelki dopiero wstają w sposób, którego nie da się tu odtworzyć. */
     val seen: () -> Float,
-    /** Nic się nie rusza, nie licząc przechyłu telefonu. */
+    /** Kafelki stoją na swoich miejscach. */
     val still: () -> Boolean,
     val screen: () -> Size,
     /** Cyfry zegara, który może się schować za postacią, i cała jego karta. */
     val digits: LayoutAnchor = LayoutAnchor(),
-    val card: LayoutAnchor = LayoutAnchor()
+    val card: LayoutAnchor = LayoutAnchor(),
+    /** Miejsce karty, gdy nic się nie rusza: w stosie jego ramka, a poza nim sama karta. */
+    private val frame: LayoutAnchor = card,
+    private val order: () -> Float = { 0f }
 ) {
     /** Zmienia się z miejscem i rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich ruchem. */
     var digitsAt by mutableStateOf(Rect.Zero)
@@ -423,34 +429,38 @@ internal class DepthFront(
     private var decidedFor: DepthPhoto? = null
 
     /** Osobny dla każdej karty: w krótkim stosie ten sam zegar bywa przez chwilę złożony dwa razy. */
-    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, order: () -> Float) =
-        DepthFront(motion, page, { seen() * stillPage(order()) }, { still() && abs(order()) < 0.01f }, screen, digits, card)
+    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, order: () -> Float) =
+        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order)
 
-    /** Jak mocno postać przechodzi przed zegarem: 0, gdy zasłoniłaby za dużo cyfr albo coś się rusza. */
-    fun over(): Float {
-        val shown = seen()
-        return if (isBefore()) shown else 0f
-    }
+    /** Efekt 3D działa. Szkło zegara nic wtedy nie załamuje: wygięta kopia postaci kłóciłaby się z tą prawdziwą. */
+    val isStraight: Boolean get() = motion.photo?.front != null
+
+    /** Jak mocno postać przechodzi przed zegarem. Karta przesuwa się za nią, więc w ruchu nic się nie zmienia. */
+    fun over(): Float = if (isBefore()) seen() else 0f
+
+    /** To samo wokół karty. W stosie leży tam następna karta, więc tylko gdy zegar jest na wierzchu i stoi. */
+    fun around(): Float = over() * stillPage(order())
 
     /**
-     * Czy postać stoi przed cyframi, czy za nimi. Zawsze jedno albo drugie, rozstrzygane tylko na nieruchomym pulpicie:
+     * Czy postać stoi przed cyframi, czy za nimi. Zawsze jedno albo drugie, rozstrzygane dla miejsca w spoczynku:
      * liczone w ruchu zmieniało zdanie od przechyłu telefonu i przez cyfry prześwitywał duch.
      */
-    private fun isBefore(): Boolean {
+    fun isBefore(): Boolean {
         val photo = motion.photo
         val cover = photo?.cover ?: return false
-        if (decidedFor !== photo) before = null
         digitsAt
-        if (still()) {
-            val at = page.resting(digits)
+        val isNew = before == null || decidedFor !== photo
+        if (isNew || still()) {
+            val inCard = digits.now?.let { card.now?.localBoundingBoxOf(it, clipBounds = false) }
+            val at = page.resting(frame)?.topLeft?.let { inCard?.translate(it) }
             val size = screen()
             if (at != null && size.minDimension >= 1f) {
                 val covered = DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, at.left / size.width, at.top / size.height, at.right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
-                before = DepthLayers.beforeClock(covered, before)
+                before = DepthLayers.beforeClock(covered, before.takeIf { !isNew })
                 decidedFor = photo
             }
         }
-        return before == true
+        return before == true && decidedFor === photo
     }
 }
 
@@ -521,6 +531,12 @@ internal fun Modifier.depthWallpaper(motion: DepthMotion, backGlass: () -> List<
     }
 }
 
+/** Sama postać w swoim miejscu na ekranie. */
+internal fun DrawScope.plainSubject(motion: DepthMotion, matrix: Matrix, alpha: Float) {
+    val picture = motion.photo?.front ?: return
+    if (WallpaperFit.matches(picture.width, picture.height, size.width, size.height)) layer(picture, size, motion.front(size, this), matrix, alpha)
+}
+
 /** Cyfry zegara na pulpicie: to, co na zdjęciu jest z przodu, przechodzi także przed nimi. Data i reszta karty zostają na wierzchu. */
 internal fun Modifier.behindSubject(front: DepthFront?): Modifier {
     if (front == null) return this
@@ -528,7 +544,7 @@ internal fun Modifier.behindSubject(front: DepthFront?): Modifier {
     // Karta przycina wszystko do swojego kształtu, więc tu granic nie trzeba.
     return then(front.digits.modifier).onGloballyPositioned { front.digits.place?.let { at -> front.digitsAt = at } }.drawWithContent {
         drawContent()
-        with(pen) { subject(front, front.digits) }
+        with(pen) { subject(front, front.digits, front.over()) }
     }
 }
 
@@ -544,7 +560,7 @@ internal fun Modifier.lightOnSubject(front: DepthFront?): Modifier {
         drawIntoCanvas { canvas ->
             canvas.saveLayer(Rect(Offset.Zero, size), white)
             drawContent()
-            with(pen) { subject(front, own, cut = true) }
+            with(pen) { subject(front, own, front.over(), cut = true) }
             canvas.restore()
         }
     }
@@ -565,7 +581,7 @@ internal fun Modifier.subjectAround(corner: Dp, front: () -> DepthFront?): Modif
         val spare = 3.dp.toPx()
         card.rewind()
         card.addRoundRect(RoundRect(inside.deflate(spare), CornerRadius((corner.toPx() - spare).coerceAtLeast(0f))))
-        with(pen) { subject(now, own, Rect(-spare, -spare, size.width + spare, size.height + spare), card) }
+        with(pen) { subject(now, own, now.around(), Rect(-spare, -spare, size.width + spare, size.height + spare), card) }
     }
 }
 
@@ -574,13 +590,13 @@ private class SubjectPen {
     private val matrix = Matrix()
     private val way = Matrix()
     private val back = Matrix()
+    private val layerOnly = androidx.compose.ui.graphics.Paint()
 
     /** Tylko w [part] i poza [without], w układzie pola [own]. [cut] = zamiast rysować, zostawia z obrazu to, co leży na postaci. */
-    fun DrawScope.subject(front: DepthFront, own: LayoutAnchor, part: Rect? = null, without: Path? = null, cut: Boolean = false) {
+    fun DrawScope.subject(front: DepthFront, own: LayoutAnchor, alpha: Float, part: Rect? = null, without: Path? = null, cut: Boolean = false) {
         val picture = front.motion.photo?.front ?: return
         val screen = front.screen()
         val place = front.motion.front(screen, this)
-        val alpha = front.over()
         if (alpha <= 0.01f || screen.minDimension < 1f || !WallpaperFit.matches(picture.width, picture.height, screen.width, screen.height)) return
         if (!front.page.toScreen(own, way) || !way.invert(back)) return
         drawIntoCanvas { canvas ->
@@ -588,13 +604,20 @@ private class SubjectPen {
             if (part != null) canvas.clipRect(part)
             if (without != null) canvas.clipPath(without, ClipOp.Difference)
             canvas.nativeCanvas.concat(back)
+            // Pod zasłoną, np. po drodze na stronę Dzisiaj, postać gaśnie tak samo jak reszta tapety.
+            val veil = front.motion.veil?.takeIf { !cut && it.isDrawn }
+            if (veil != null) canvas.saveLayer(Rect(Offset.Zero, screen), layerOnly)
             layerPaint.blendMode = if (cut) BlendMode.DST_IN else null
             layer(picture, screen, place, matrix, alpha)
             layerPaint.blendMode = null
+            if (veil != null) {
+                veil.draw(this, screen, androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                canvas.restore()
+            }
             canvas.restore()
         }
     }
 }
 
-/** Czy strona stoi na środku. W ruchu postać chowa się za zegar, zanim karta odjedzie. */
+/** Czy karta albo strona stoi na swoim miejscu. */
 internal fun stillPage(offset: Float): Float = (1f - abs(offset) * 7f).coerceIn(0f, 1f)

@@ -610,8 +610,8 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 DepthFront(
                     motion,
                     lean,
-                    seen = { stillPage(pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * homeEntrance.landed },
-                    still = { pagerState.currentPage == page && pagerState.currentPageOffsetFraction == 0f && !homeEntrance.isPending && !accordion.active },
+                    seen = { homeEntrance.landed },
+                    still = { pagerState.currentPage == page && pagerState.currentPageOffsetFraction == 0f && !homeEntrance.isPending && !accordion.active && !isEditMode },
                     screen = { view.rootView.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) } }
                 )
             }

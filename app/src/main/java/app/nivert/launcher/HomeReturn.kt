@@ -157,8 +157,8 @@ class HomeEntrance {
         return 1f - left * left * left
     }
 
-    /** To, co należy do gotowego pulpitu: czeka, aż kafelki staną na swoich miejscach. */
-    val landed: Float get() = if (rising) smooth((progress - 0.8f) / 0.2f) else alpha
+    /** Domino wstaje w perspektywie, więc postać przed zegarem czeka, aż kafelki staną. W innych zestawach wchodzi razem z nimi. */
+    val landed: Float get() = if (rising && motion == HomeMotion.DOMINO) smooth((progress - 0.8f) / 0.2f) else 1f
 
     /** Dock stoi zawsze w tym samym miejscu. */
     val dock: Float get() = reveal(0.5f, 0.92f)

@@ -646,7 +646,7 @@ fun WidgetStackCard(
     val isFlatTheme = ActiveTheme.isFlat
     val stackPeekDp = 10.dp
     val stackFrame = rememberLayoutAnchor()
-    val stackClock = remember { StackClock() }
+    val stackClock = remember(stackFrame) { StackClock(stackFrame) }
     val stackTopRadius = remember(widgets, ActiveTheme.tonal, ActiveTheme.classic) { widgets.minOf { widgetCornerRadius(it) } }
 
     // Smart Stack context intelligence: observe ONLY hubs relevant to widgets in this stack!
@@ -823,6 +823,7 @@ fun WidgetStackCard(
                     hasNotificationAccess = hasNotificationAccess,
                     widgetExtras = widgetExtras,
                     isEditMode = isEditMode || !isFrontCard,
+                    isFrontCard = isFrontCard,
                     showEditBorder = isEditMode,
                     isHighlighted = isHighlighted,
                     isFrameless = isFrameless,
@@ -903,6 +904,7 @@ fun WidgetCard(
     /** Ile szkła ma karta; w stosie tylna dostaje je dopiero, gdy zaczyna się odsłaniać. */
     rimStrength: () -> Float = { 1f },
     rimStack: RimStack? = null,
+    isFrontCard: Boolean = true,
     /** Klocki widżetu [WidgetType.OWN]. */
     own: OwnWidget? = null,
     modifier: Modifier = Modifier
@@ -966,11 +968,9 @@ fun WidgetCard(
     val pageFront = if (widgetType == WidgetType.CLOCK_WIDE) LocalDepthFront.current else null
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
-    // W ruchu stosu postać znika, tak jak przy zmianie strony, i wraca, gdy karta stanie.
-    val clockFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard) { rimStack?.order?.invoke() ?: 0f } }
-    val depthFront = clockFront.takeIf { !isEditMode }
-    val around = remember(clockFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { clockFront } }
-    if (rimStack != null && depthFront != null) DisposableEffect(rimStack.clock, depthFront) {
+    val depthFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame) { rimStack?.order?.invoke() ?: 0f } }
+    val around = remember(depthFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { depthFront } }
+    if (rimStack != null && depthFront != null && isFrontCard) DisposableEffect(rimStack.clock, depthFront) {
         rimStack.clock.front = depthFront
         onDispose { if (rimStack.clock.front === depthFront) rimStack.clock.front = null }
     }
@@ -989,7 +989,7 @@ fun WidgetCard(
         // No Modifier.shadow() on translucent glass — RenderNode shadow bleeds through semi-transparent
         // cards as a dark inner rectangle that resizes during 3D tilt and pager motion.
         Modifier
-            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, subject = { 1f - ((depthFront ?: rimStack?.clock?.front)?.over() ?: 0f) }, strength = rimStrength)
+            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, subject = { 1f - (rimStack?.clock?.front?.takeIf { it !== depthFront }?.around() ?: 0f) }, isStraight = { depthFront?.isStraight == true }, strength = rimStrength)
             .then(if (weatherTouch != null) Modifier.weatherTouch(weatherTouch, widgetCornerRadius(widgetType)) else Modifier)
             .clip(shape)
             .then(
@@ -1025,7 +1025,7 @@ fun WidgetCard(
             modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
-                .then(if (clockFront == null) Modifier else clockFront.card.modifier)
+                .then(if (depthFront == null) Modifier else depthFront.card.modifier)
                 // W stosie obrys rysuje cały stos, bo jego ramka ucina karty.
                 .then(if (depthFront == null || rimStack != null) Modifier else around)
                 .then(surfaceModifier)
@@ -1056,7 +1056,7 @@ fun WidgetCard(
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.CLOCK_WIDE -> ClockWideWidget(
-                    depthFront = clockFront,
+                    depthFront = depthFront,
                     liveDataMap = liveDataMap,
                     isEditMode = isEditMode,
                     onLongClick = onEnterEditMode
@@ -1613,7 +1613,7 @@ private fun ClockWideWidget(
     val totalNotifs = liveDataMap.values.sumOf { it.count }
     val hasSubject = depthFront?.motion?.photo?.front != null
     val isLight = ActiveTheme.isLight
-    val dateInk = remember(depthFront, isEditMode, isLight) { if (isLight && !isEditMode) Modifier.lightOnSubject(depthFront) else Modifier }
+    val dateInk = remember(depthFront, isLight) { if (isLight) Modifier.lightOnSubject(depthFront) else Modifier }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1635,7 +1635,7 @@ private fun ClockWideWidget(
         ) {
             Text(
                 text = timeText,
-                modifier = Modifier.behindSubject(depthFront.takeIf { !isEditMode }),
+                modifier = Modifier.behindSubject(depthFront),
                 style = TextStyle(
                     color = LiquidColors.Ink,
                     // Przed zegarem przechodzi postać z tapety, więc cyfry są większe i grubsze: część z nich będzie zasłonięta.

@@ -4,7 +4,21 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.10.4 (188)
+## 7.10.5 (189)
+
+### Fixed
+- 3D wallpaper: when you change pages, move a widget stack or unlock the phone, the person or object no longer turns into a bent shape in the glass of the clock. The clock card now simply slides behind it
+- With the 3D effect on, the clock does not refract the wallpaper. With “Still” and “Simple depth” it refracts it as before, and the other widgets always do
+- On the way to the Today page and the Library, the person or object in front of the clock dims together with the wallpaper
+
+**Polski**
+
+### Naprawiono
+- Tapeta 3D: przy zmianie strony, przesuwaniu stosu i po odblokowaniu postać nie zamienia się już w wygięty kształt w szkle zegara. Karta zegara po prostu przesuwa się za nią
+- Przy włączonym Efekcie 3D zegar nie załamuje tapety. Przy „Stała” i „Prosta głębia” załamuje ją jak dawniej, a pozostałe widżety robią to zawsze
+- Po drodze na stronę Dzisiaj i do Biblioteki postać przed zegarem ciemnieje razem z tapetą
+
+## 7.10.4 (188) – 2026-12-30
 
 ### Updated
 - Update notification with “What's new?”. It opens the updates page with the list of changes and the “Update” button, and starts nothing by itself. Tapping the notification downloads and installs right away
