@@ -9,12 +9,14 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 ### Fixed
 - 3D wallpaper: when the clock is in a widget stack, the person or object no longer appears and disappears at random. It hides while the stack moves and always comes back once the clock stops
 - In a stack the person or object is no longer cut off at the edge of the next card, and it no longer covers the date under the clock
+- Search: typing “tik” no longer shows apps that only have these letters scattered across the name. Guesses for typos appear only when no app name contains the typed text
 
 **Polski**
 
 ### Naprawiono
 - Tapeta 3D: gdy zegar jest w stosie widżetów, postać lub przedmiot nie pojawia się już i nie znika przypadkowo. Chowa się w czasie przesuwania stosu i zawsze wraca, gdy zegar się zatrzyma
 - W stosie postać lub przedmiot nie jest już ucięty na brzegu następnej karty i nie zasłania daty pod zegarem
+- Wyszukiwarka: po wpisaniu „tik” nie pokazuje już aplikacji, które mają te litery tylko porozrzucane w nazwie. Podpowiedzi przy literówce pojawiają się dopiero wtedy, gdy żadna nazwa nie zawiera wpisanego tekstu
 
 ## 7.10.2 (186) – 2026-12-30
 

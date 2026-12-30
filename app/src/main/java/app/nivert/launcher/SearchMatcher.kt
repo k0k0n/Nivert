@@ -11,15 +11,30 @@ import java.util.Locale
  * 2. prefiks jednego ze słów („map” → Google Maps),
  * 3. podciąg w nazwie („tube” → YouTube),
  * 4. inicjały/akronim („gm” → Google Maps),
- * 5. podsekwencję z brakującymi literami („chrme” → Chrome, „sptfy” → Spotify),
+ * 5. podsekwencję z brakującymi literami w jednym słowie („chrme” → Chrome, „sptfy” → Spotify),
  * 6. literówki i przestawione litery przez odległość Damerau–Levenshteina („chorme” → Chrome, „gamil” → Gmail),
  * 7. dopasowanie po kategorii („gry”, „finanse”).
+ *
+ * Punkty 5 i 6 to domysły: [results] pokazuje je tylko wtedy, gdy żadna nazwa nie zawiera wpisanego tekstu.
  *
  * Czysty Kotlin bez zależności Androida — testowane w SearchMatcherTest.
  */
 object SearchMatcher {
     private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val WORD_SPLIT = Regex("[\\s._\\-/]+")
+
+    /** Wyniki domysłów: niżej niż każde prawdziwe trafienie w nazwę, wyżej niż kategoria. */
+    private val GUESS = 241..569
+
+    /** Pasujące pozycje, najlepsze na początku, a przy równym wyniku te częściej używane. */
+    fun <T> results(items: List<T>, score: (T) -> Int, usage: (T) -> Int): List<T> {
+        val found = items.map { it to score(it) }.filter { it.second > 0 }
+        val isSure = found.any { it.second > GUESS.last }
+        return found
+            .filterNot { isSure && it.second in GUESS }
+            .sortedWith(compareByDescending<Pair<T, Int>> { it.second }.thenByDescending { usage(it.first) })
+            .map { it.first }
+    }
 
     fun normalize(raw: String): String {
         if (raw.isEmpty()) return ""
@@ -54,7 +69,7 @@ object SearchMatcher {
 
         val normCat = normalize(category)
         if (normCat.isNotEmpty()) {
-            if (normCat.startsWith(q)) return 240
+            if (normCat.startsWith(q)) return 230
             if (normCat.contains(q)) return 180
         }
         return 0
@@ -85,7 +100,8 @@ object SearchMatcher {
         }
 
         if (q.length >= 3) {
-            val subseqScore = scoreSubsequence(q, text)
+            // Tylko w jednym słowie i od jego początku. Inaczej „tik” trafiało w „noTatkI Keep”.
+            val subseqScore = words.withIndex().maxOfOrNull { (i, word) -> scoreSubsequence(q, word, isFirst = i == 0) } ?: 0
             if (subseqScore > 0) return subseqScore
         }
 
@@ -116,7 +132,8 @@ object SearchMatcher {
         return 0
     }
 
-    private fun scoreSubsequence(q: String, text: String): Int {
+    private fun scoreSubsequence(q: String, text: String, isFirst: Boolean): Int {
+        if (text[0] != q[0]) return 0
         var qi = 0
         var firstPos = -1
         var lastPos = -1
@@ -136,7 +153,7 @@ object SearchMatcher {
         if (qi < q.length) return 0
         val span = lastPos - firstPos + 1
         if (maxGap > 3 || span > q.length * 2 + 1) return 0
-        val startBonus = if (firstPos == 0) 40 else 0
+        val startBonus = if (isFirst) 40 else 0
         return (520 + startBonus - (span - q.length) * 14).coerceAtLeast(440)
     }
 

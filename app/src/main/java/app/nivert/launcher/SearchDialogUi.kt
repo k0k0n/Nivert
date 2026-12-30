@@ -115,15 +115,11 @@ internal fun SearchDialog(
             apps
         } else {
             val q = query.trim()
-            apps.mapNotNull { app ->
-                val score = SearchMatcher.scoreMatch(q, app.label, categoryTitle(app.category), app.systemLabel)
-                if (score > 0) app to score else null
-            }
-                .sortedWith(
-                    compareByDescending<Pair<AppInfo, Int>> { it.second }
-                        .thenByDescending { usageCounts[it.first.packageName] ?: 0 }
-                )
-                .map { it.first }
+            SearchMatcher.results(
+                apps,
+                score = { SearchMatcher.scoreMatch(q, it.label, categoryTitle(it.category), it.systemLabel) },
+                usage = { usageCounts[it.packageName] ?: 0 }
+            )
         }
     }
 

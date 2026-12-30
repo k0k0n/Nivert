@@ -275,7 +275,17 @@ class LauncherScreenTest {
         }
     }
 
+    /** Domysły (tu inne „Apki”) nie blokują otwarcia jedynej aplikacji o wpisanej nazwie. */
+    @Test fun onlyMatchOpensByItself() {
+        tap("Szukaj")
+        rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Apka 11")
+        pass(1_500)
+        assertEquals("app.11", launched())
+    }
+
     @Test fun searchFindsAndLaunchesApp() {
+        ViewModelProvider(launcher.get())[LauncherViewModel::class.java].updateSettings { it.copy(searchAutoLaunch = false) }
+        pass(300)
         tap("Szukaj")
         rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).onFirst().performTextInput("Apka 11")
         pass(1_500)
