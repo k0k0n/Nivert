@@ -82,9 +82,16 @@ internal const val TURN_CAMERA = 24f
 /**
  * Karta w stosie: [order] układa przednią nad tylną, a [frame] przycina tę, która wyjeżdża górą.
  * Tylna wystaje o [peek] spod karty z rogami [coverCorner], która rzuca na nią cień.
+ * [clock] jest wspólny dla całego stosu.
  */
 @Stable
-class RimStack(val frameCorner: Dp, val peek: Dp, val coverCorner: Dp, val frame: () -> Rect?, val order: () -> Float)
+class RimStack(val frameCorner: Dp, val peek: Dp, val coverCorner: Dp, val clock: StackClock, val frame: () -> Rect?, val order: () -> Float)
+
+/** Zegar na wierzchu stosu, przed którym przechodzi postać z tapety. Karta pod nim nie może wtedy załamywać jej drugi raz. */
+@Stable
+class StackClock {
+    internal var front by mutableStateOf<DepthFront?>(null)
+}
 
 /** Lista, z którą karta się przewija: brzeg znika pod jej nieruchomą górą i przy dole ekranu, tak jak sama karta. */
 internal val LocalRimSurface = staticCompositionLocalOf<LensSurface?> { null }

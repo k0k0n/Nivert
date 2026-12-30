@@ -211,6 +211,11 @@ internal object DepthLayers {
         return sum / ((x1 - x0 + 1) * (y1 - y0 + 1))
     }
 
-    /** Postać może zasłonić kawałek zegara, ale godzina ma być czytelna. Gdy zasłania za dużo, zostaje za zegarem. */
-    fun overClock(covered: Float): Float = 1f - smooth((covered - 0.30f) / 0.10f)
+    /** Postać może zasłonić kawałek zegara, ale godzina ma być czytelna. Gdy zasłania za dużo, zostaje za zegarem. [now] = co było dotąd. */
+    fun beforeClock(covered: Float, now: Boolean?): Boolean = covered < when (now) {
+        // Zapas w obie strony: zmiana minuty lekko zmienia szerokość cyfr, a postać nie ma przez to przeskakiwać.
+        null -> 0.40f
+        true -> 0.47f
+        false -> 0.33f
+    }
 }

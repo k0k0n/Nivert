@@ -157,6 +157,9 @@ class HomeEntrance {
         return 1f - left * left * left
     }
 
+    /** To, co należy do gotowego pulpitu: czeka, aż kafelki staną na swoich miejscach. */
+    val landed: Float get() = if (rising) smooth((progress - 0.8f) / 0.2f) else alpha
+
     /** Dock stoi zawsze w tym samym miejscu. */
     val dock: Float get() = reveal(0.5f, 0.92f)
 

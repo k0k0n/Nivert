@@ -646,6 +646,7 @@ fun WidgetStackCard(
     val isFlatTheme = ActiveTheme.isFlat
     val stackPeekDp = 10.dp
     val stackFrame = rememberLayoutAnchor()
+    val stackClock = remember { StackClock() }
     val stackTopRadius = remember(widgets, ActiveTheme.tonal, ActiveTheme.classic) { widgets.minOf { widgetCornerRadius(it) } }
 
     // Smart Stack context intelligence: observe ONLY hubs relevant to widgets in this stack!
@@ -775,7 +776,8 @@ fun WidgetStackCard(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val clockAround = remember(stackClock) { Modifier.subjectAround(widgetCornerRadius(WidgetType.CLOCK_WIDE)) { stackClock.front } }
+    Box(modifier = modifier.fillMaxSize().then(if (WidgetType.CLOCK_WIDE in widgets) clockAround else Modifier)) {
         // Stos kart: następna leży pod spodem i odsłania się w całości, gdy przednia wyjeżdża w górę
         // (geometria i wycinanie w StackCarousel.kt).
         VerticalPager(
@@ -832,7 +834,7 @@ fun WidgetStackCard(
                     isLiveActive = isLiveActive && isFrontCard,
                     rimStrength = glassSeen,
                     rimStack = remember(page, stackTopRadius, stackPeekDp, coverType) {
-                        RimStack(stackTopRadius, stackPeekDp, widgetCornerRadius(coverType), { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
+                        RimStack(stackTopRadius, stackPeekDp, widgetCornerRadius(coverType), stackClock, { stackFrame.place }) { pagerState.currentPage + pagerState.currentPageOffsetFraction - page }
                     }
                 ) }
             }
@@ -965,8 +967,13 @@ fun WidgetCard(
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
     // W ruchu stosu postać znika, tak jak przy zmianie strony, i wraca, gdy karta stanie.
-    val clockFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard) { rimStack?.let { stillPage(it.order()) } ?: 1f } }
+    val clockFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard) { rimStack?.order?.invoke() ?: 0f } }
     val depthFront = clockFront.takeIf { !isEditMode }
+    val around = remember(clockFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { clockFront } }
+    if (rimStack != null && depthFront != null) DisposableEffect(rimStack.clock, depthFront) {
+        rimStack.clock.front = depthFront
+        onDispose { if (rimStack.clock.front === depthFront) rimStack.clock.front = null }
+    }
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
@@ -982,7 +989,7 @@ fun WidgetCard(
         // No Modifier.shadow() on translucent glass — RenderNode shadow bleeds through semi-transparent
         // cards as a dark inner rectangle that resizes during 3D tilt and pager motion.
         Modifier
-            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, subject = { 1f - (depthFront?.over() ?: 0f) }, strength = rimStrength)
+            .wallpaperRim(widgetCornerRadius(widgetType), stack = rimStack, subject = { 1f - ((depthFront ?: rimStack?.clock?.front)?.over() ?: 0f) }, strength = rimStrength)
             .then(if (weatherTouch != null) Modifier.weatherTouch(weatherTouch, widgetCornerRadius(widgetType)) else Modifier)
             .clip(shape)
             .then(
@@ -994,7 +1001,7 @@ fun WidgetCard(
             .liquidFrostGlassSurface(glass.glassFrost)
             .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(skyWeather, widgetCornerRadius(widgetType), moving = !isEditMode, touch = weatherTouch) else Modifier)
             .then(water)
-            .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled)
+            .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled, under = depthFront != null)
             .lightGlassEdge(shape, glass)
             .border(
                 width = if (isHighlighted) 1.8.dp else 1.2.dp,
@@ -1018,7 +1025,9 @@ fun WidgetCard(
             modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
-                .subjectOverLip(depthFront, rimStack?.peek ?: 0.dp) { rimStack?.order?.invoke() ?: 0f }
+                .then(if (clockFront == null) Modifier else clockFront.card.modifier)
+                // W stosie obrys rysuje cały stos, bo jego ramka ucina karty.
+                .then(if (depthFront == null || rimStack != null) Modifier else around)
                 .then(surfaceModifier)
                 .then(
                     if (!isEditMode) {
@@ -1603,6 +1612,8 @@ private fun ClockWideWidget(
     }
     val totalNotifs = liveDataMap.values.sumOf { it.count }
     val hasSubject = depthFront?.motion?.photo?.front != null
+    val isLight = ActiveTheme.isLight
+    val dateInk = remember(depthFront, isEditMode, isLight) { if (isLight && !isEditMode) Modifier.lightOnSubject(depthFront) else Modifier }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1610,6 +1621,9 @@ private fun ClockWideWidget(
         modifier = Modifier
             .fillMaxSize()
             .combinedClickable(
+                interactionSource = null,
+                // Zwykłe podświetlenie to ciemny prostokąt w środku karty.
+                indication = null,
                 enabled = !isEditMode,
                 onClick = { WidgetAppLauncher.openClockApp(context) },
                 onLongClick = onLongClick
@@ -1634,6 +1648,7 @@ private fun ClockWideWidget(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = dateText,
+                modifier = dateInk,
                 color = LiquidColors.ink(alpha = 0.85f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,

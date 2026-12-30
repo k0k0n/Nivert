@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
@@ -505,7 +506,9 @@ fun Modifier.convex3DIconOverlay(
 fun Modifier.liquid3DGlassHighlight(
     depth3DMode: Depth3DMode,
     tiltState: State<TiltState>,
-    prismEnabled: Boolean = true
+    prismEnabled: Boolean = true,
+    /** Połysk pod treścią: postać z tapety przed zegarem nie leży na szkle, więc nie może mieć jego odcienia. */
+    under: Boolean = false
 ): Modifier = if (depth3DMode == Depth3DMode.OFF) this else this.drawWithCache {
     val strength = depth3DMode.bevelStrength
     val padX = size.width * 0.45f
@@ -542,21 +545,24 @@ fun Modifier.liquid3DGlassHighlight(
         null
     }
 
-    onDrawWithContent {
-        drawContent()
-        if (strength <= 0f || cachedSweep == null) return@onDrawWithContent
-
+    fun DrawScope.shine() {
+        if (strength <= 0f || cachedSweep == null) return
         val tilt = tiltState.value
         val shiftX = tilt.x * size.width * 0.26f * depth3DMode.tiltFactor
         val shiftY = tilt.y * size.height * 0.26f * depth3DMode.tiltFactor
         if (abs(shiftX) < 0.1f && abs(shiftY) < 0.1f) {
             drawRect(brush = cachedSweep)
-            return@onDrawWithContent
+            return
         }
         clipRect {
             translate(left = shiftX, top = shiftY) {
                 drawRect(brush = cachedSweep, topLeft = oversizedTopLeft, size = oversizedSize)
             }
         }
+    }
+    onDrawWithContent {
+        if (under) shine()
+        drawContent()
+        if (!under) shine()
     }
 }

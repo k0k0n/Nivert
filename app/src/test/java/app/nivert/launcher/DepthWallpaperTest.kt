@@ -131,8 +131,9 @@ class DepthWallpaperTest {
         val cover = FloatArray(10 * 10) { if (it % 10 < 5) 1f else 0f }
         assertEquals(1f, DepthLayers.covered(cover, 10, 10, 0f, 0f, 0.4f, 1f), 0f)
         assertEquals(0f, DepthLayers.covered(cover, 10, 10, 0.6f, 0f, 1f, 1f), 0f)
-        assertEquals("kawałek zegara wolno zasłonić", 1f, DepthLayers.overClock(0.2f), 0f)
-        assertEquals("całej godziny już nie", 0f, DepthLayers.overClock(0.5f), 0f)
+        assertTrue("kawałek zegara wolno zasłonić", DepthLayers.beforeClock(0.2f, null))
+        assertFalse("całej godziny już nie", DepthLayers.beforeClock(0.5f, true))
+        for (now in listOf(true, false)) assertEquals("na granicy zostaje, jak było", now, DepthLayers.beforeClock(0.4f, now))
         // Powiększone zdjęcie sięga dalej: to, co było tuż obok pola, już na nie wchodzi.
         val corner = FloatArray(100 * 100) { if (it % 100 < 10) 1f else 0f }
         assertTrue(DepthLayers.covered(corner, 100, 100, 0f, 0f, 0.1f, 1f, zoom = 1.2f) < DepthLayers.covered(corner, 100, 100, 0f, 0f, 0.1f, 1f))

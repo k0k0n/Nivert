@@ -137,6 +137,7 @@ internal object TiltRest {
 internal class LayoutAnchor {
     private var coordinates: LayoutCoordinates? = null
     val modifier: Modifier = Modifier.onPlaced { coordinates = it }
+    val now: LayoutCoordinates? get() = coordinates?.takeIf { it.isAttached }
     fun toRoot(local: Offset): Offset? = coordinates?.takeIf { it.isAttached }?.localToRoot(local)
     /** Całe pole, także to, co wystaje poza ekran albo jest przycięte. */
     val place: Rect? get() = coordinates?.takeIf { it.isAttached }?.let {

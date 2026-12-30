@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -554,8 +555,10 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
     }
     val depthFactor = if (isEditMode || dockDrag.active) 0f else settings.depth3DMode.tiltFactor
 
+    val lean = remember { PageLean() }
     Box(
         modifier = Modifier
+            .then(lean.outside.modifier)
             .fillMaxSize()
             .pointerInput(Unit) { homeSwipes(this@HomePage, fromDock = false) }
             .graphicsLayer {
@@ -590,7 +593,9 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 scaleX = homeScale
                 scaleY = homeScale
                 alpha = lerpFloat(1f, 0.72f, edgeOut)
+                lean.set(Offset(rotationX, rotationY), Offset(translationX, translationY), homeScale, cameraDistance, size)
             }
+            .then(lean.inside.modifier)
             .padding(start = metrics.sidePadding, end = metrics.sidePadding, top = 8.dp, bottom = metrics.bottomPadding)
     ) {
         val isHomePageVisible by remember(pagerState, page) {
@@ -604,7 +609,9 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
             depth?.let { motion ->
                 DepthFront(
                     motion,
-                    seen = { stillPage(pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * homeEntrance.alpha },
+                    lean,
+                    seen = { stillPage(pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * homeEntrance.landed },
+                    still = { pagerState.currentPage == page && pagerState.currentPageOffsetFraction == 0f && !homeEntrance.isPending && !accordion.active },
                     screen = { view.rootView.let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) } }
                 )
             }
