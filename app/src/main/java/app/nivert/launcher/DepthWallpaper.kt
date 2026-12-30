@@ -249,12 +249,15 @@ internal object DepthWallpaper {
         DepthLayers.fill(small, hole, fw, fh)
         val soft = DepthLayers.box(FloatArray(fw * fh) { if (hole[it]) 1f else 0f }, fw, fh, 1)
 
-        // Gdzie tło jedzie razem z postacią, nic się nie odsłania, więc zostaje tam ostre zdjęcie.
+        // Gdzie całe otoczenie jedzie razem z postacią, nic się nie odsłania, więc zostaje tam ostre zdjęcie.
+        // Przy zewnętrznej krawędzi tło już się rozjeżdża i bez domalowania widać by było ducha postaci.
         val field = DepthLayers.field(mask, DepthLayers.MASK_W, DepthLayers.MASK_H)
-        for (i in soft.indices) {
-            val with = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, (i % fw + 0.5f) / fw, (i / fw + 0.5f) / fh)
-            soft[i] *= 1f - smooth((with - 0.62f) / 0.33f)
+        val together = FloatArray(fw * fh) {
+            if (DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, (it % fw + 0.5f) / fw, (it / fw + 0.5f) / fh) > 0.94f) 1f else 0f
         }
+        val around = DepthLayers.box(together, fw, fh, fw / 13)
+        val kept = DepthLayers.box(FloatArray(fw * fh) { if (around[it] > 0.99f) 1f else 0f }, fw, fh, 2)
+        for (i in soft.indices) soft[i] *= 1f - kept[i]
 
         val back = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val front = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

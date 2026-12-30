@@ -48,30 +48,51 @@ class DepthWallpaperTest {
         val front = layers.front
         assertTrue("środek kuli jest z przodu", Color.alpha(front.getPixel(150, 380)) > 240)
         assertTrue("tło nie jest z przodu", Color.alpha(front.getPixel(20, 40)) < 15)
-        val painted = back.getPixel(150, 300)
-        assertTrue("po kuli zostaje tło, a jest ${Integer.toHexString(painted)}", Color.blue(painted) > 150 && Color.red(painted) < 130)
+        // Przy krawędzi, bo tylko tam ruch odsłania to, co jest za kulą.
+        for (x in listOf(62, 238)) {
+            val painted = back.getPixel(x, 380)
+            assertTrue("po kuli zostaje tło, a jest ${Integer.toHexString(painted)}", Color.blue(painted) > 150 && Color.red(painted) < 130)
+        }
         assertEquals("reszta zdjęcia bez zmian", photo.getPixel(20, 40), back.getPixel(20, 40))
     }
 
     /** Postać rozrywała się w pół: tułów jechał w jedną stronę, a pominięte nogi i ziemia pod nimi w drugą. */
     @Test
     fun groundAndUnsurePartsMoveWithTheSubject() {
-        val w = 100; val h = 200
+        val w = 320; val h = 480
         // Tułów pewny, noga pod nim słabo widoczna, a po prawej u góry samo tło.
         val mask = FloatArray(w * h) { i ->
             val x = i % w; val y = i / w
-            when { x in 35..60 && y in 40..120 -> 1f; x in 40..52 && y in 121..160 -> 0.2f; else -> 0f }
+            when { x in 112..192 && y in 96..288 -> 1f; x in 125..170 && y in 289..384 -> 0.2f; else -> 0f }
         }
         val field = DepthLayers.field(mask, w, h)
         fun at(x: Float, y: Float) = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, x, y)
         assertTrue("noga trzyma się tułowia: ${at(0.46f, 0.7f)}", at(0.46f, 0.7f) > 0.95f)
         assertTrue("ziemia przy stopach też: ${at(0.9f, 0.85f)}", at(0.9f, 0.85f) > 0.95f)
         assertTrue("niebo jedzie osobno: ${at(0.95f, 0.05f)}", at(0.95f, 0.05f) < 0.05f)
-        // Sąsiednie miejsca siatki nie mogą się rwać.
+        // Sąsiednie miejsca siatki nie mogą się rwać ani zachodzić na siebie.
         for (y in 0 until DepthLayers.FIELD_H - 1) for (x in 0 until DepthLayers.FIELD_W - 1) {
             val i = y * DepthLayers.FIELD_W + x
-            assertTrue(kotlin.math.abs(field[i] - field[i + 1]) < 0.7f && kotlin.math.abs(field[i] - field[i + DepthLayers.FIELD_W]) < 0.7f)
+            assertTrue(kotlin.math.abs(field[i] - field[i + 1]) < 0.61f && kotlin.math.abs(field[i] - field[i + DepthLayers.FIELD_W]) < 0.61f)
         }
+    }
+
+    /** Plecak robota: góra, dół i bok rozpoznane, a ciemny środek nie. Środek ma jechać z krawędziami. */
+    @Test
+    fun hollowPartsMoveWithTheSubject() {
+        val w = 320; val h = 480
+        val mask = FloatArray(w * h) { i ->
+            val x = i % w; val y = i / w
+            if (x in 140..200 && y in 180..420 || x in 80..140 && (y in 190..205 || y in 255..275)) 1f else 0f
+        }
+        val field = DepthLayers.field(mask, w, h)
+        fun at(x: Int, y: Int) = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, x / w.toFloat(), y / h.toFloat())
+        assertTrue("środek plecaka: ${at(105, 230)}", at(105, 230) > 0.95f)
+        assertTrue("tło obok dalej jedzie osobno: ${at(290, 120)}", at(290, 120) < 0.1f)
+        val gap = BooleanArray(20 * 20) { it % 20 != 10 }
+        assertTrue("szpara się zamyka", DepthLayers.close(gap, 20, 20, 2, 2).all { it })
+        val dot = BooleanArray(20 * 20) { it == 210 }
+        assertEquals("pojedynczy punkt nie rośnie", 1, DepthLayers.close(dot, 20, 20, 3, 3).count { it })
     }
 
     /** Na ciemnym, wysokim zdjęciu sieć widziała tylko jasną głowę. Dolny kadr pokazuje całą postać, o ile jej nie ucina. */

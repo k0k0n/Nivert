@@ -79,13 +79,14 @@ internal object DepthLayers {
         return pass(pass(v, w, h, 1, w), h, w, w, 1)
     }
 
-    const val FIELD_W = 13
-    const val FIELD_H = 27
+    const val FIELD_W = 25
+    const val FIELD_H = 53
 
     /**
      * Jak mocno tło ma jechać razem z postacią: 0 to samo tło, 1 ten sam ruch co postać. Siatka [FIELD_W]×[FIELD_H] na całe zdjęcie.
      * Postać na czymś stoi, więc od jej stóp w dół ziemia rusza się z nią. Tak samo miejsca, których sieć nie była pewna:
-     * to zwykle ciemna noga albo ręka i odjeżdżały od reszty ciała. [mask] to surowa maska z sieci.
+     * to zwykle ciemna noga albo ręka i odjeżdżały od reszty ciała. I tak samo wnęki otoczone postacią z kilku stron:
+     * ciemny środek plecaka sieć brała za las, więc krawędzie jechały, a środek zostawał. [mask] to surowa maska z sieci.
      */
     fun field(mask: FloatArray, w: Int, h: Int): FloatArray {
         val rows = FloatArray(h) { y -> (0 until w).count { mask[y * w + it] > 0.5f } / w.toFloat() }
@@ -94,13 +95,51 @@ internal object DepthLayers {
         if (bottom < 0) return FloatArray(FIELD_W * FIELD_H)
         val unsure = box(box(FloatArray(w * h) { if (mask[it] in 0.04f..0.6f) 1f else 0f }, w, h, w / 26), w, h, w / 20)
         val near = box(box(mask, w, h, w / 18), w, h, w / 18)
+        val sure = BooleanArray(w * h) { mask[it] > 0.35f }
+        // Trochę szerzej niż postać i z łagodnym brzegiem: zbyt ostre przejście pofałdowałoby siatkę przy mocnym przechyle.
+        val filled = close(sure, w, h, w / 11, h / 14)
+        val wide = box(FloatArray(w * h) { if (filled[it]) 1f else 0f }, w, h, w / 40)
+        val inside = box(box(FloatArray(w * h) { if (wide[it] > 0.001f) 1f else 0f }, w, h, w / 36), w, h, w / 36)
         val rise = (bottom - top) * 0.45f
         return FloatArray(FIELD_W * FIELD_H) { i ->
             val x = (i % FIELD_W) / (FIELD_W - 1f)
             val y = (i / FIELD_W) / (FIELD_H - 1f)
             val ground = smooth((y * h - (bottom - rise)) / rise.coerceAtLeast(1f))
-            maxOf(ground, smooth(at(unsure, w, h, x, y) * 2.2f), 0.55f * smooth(at(near, w, h, x, y) * 1.6f))
+            maxOf(maxOf(ground, smooth(at(inside, w, h, x, y) * 1.25f)), smooth(at(unsure, w, h, x, y) * 1.7f), 0.55f * smooth(at(near, w, h, x, y) * 1.6f))
+        }.also(::ease)
+    }
+
+    /** Większa różnica między sąsiadami przesunęłaby przy pełnym przechyle jeden punkt siatki za drugi i tło by się pofałdowało. */
+    private const val STEEPEST = 0.6f
+
+    private fun ease(field: FloatArray) {
+        fun raise(i: Int, from: Int) { field[i] = max(field[i], field[from] - STEEPEST) }
+        for (y in 0 until FIELD_H) for (x in 0 until FIELD_W) {
+            val i = y * FIELD_W + x
+            if (x > 0) raise(i, i - 1)
+            if (y > 0) raise(i, i - FIELD_W)
         }
+        for (y in FIELD_H - 1 downTo 0) for (x in FIELD_W - 1 downTo 0) {
+            val i = y * FIELD_W + x
+            if (x < FIELD_W - 1) raise(i, i + 1)
+            if (y < FIELD_H - 1) raise(i, i + FIELD_W)
+        }
+    }
+
+    /** Zamyka wnęki i szpary węższe niż dwa promienie: najpierw powiększa kształt, a potem zmniejsza go z powrotem. */
+    fun close(shape: BooleanArray, w: Int, h: Int, rx: Int, ry: Int): BooleanArray {
+        fun spread(v: BooleanArray, value: Boolean): BooleanArray {
+            fun pass(from: BooleanArray, length: Int, lines: Int, step: Int, lineStep: Int, r: Int) = BooleanArray(from.size) { !value }.also { to ->
+                for (line in 0 until lines) {
+                    var until = -1
+                    for (i in 0 until length) { if (from[line * lineStep + i * step] == value) until = i + r; if (i <= until) to[line * lineStep + i * step] = value }
+                    until = length
+                    for (i in length - 1 downTo 0) { if (from[line * lineStep + i * step] == value) until = i - r; if (i >= until) to[line * lineStep + i * step] = value }
+                }
+            }
+            return pass(pass(v, w, h, 1, w, rx), h, w, w, 1, ry)
+        }
+        return spread(spread(shape, true), false)
     }
 
     /** Skalowanie z łagodnym przejściem między punktami. */
