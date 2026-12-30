@@ -1265,4 +1265,11 @@
     <string name="wallpaper_depth_preparing">Trwa dzielenie zdjęcia na warstwy. Potrwa to chwilę, dzieje się raz i tylko w telefonie.</string>
     <string name="wallpaper_depth_no_subject">Na tym zdjęciu nie ma wyraźnej postaci ani przedmiotu, więc rusza się cała tapeta. Spróbuj z innym zdjęciem.</string>
     <string name="wallpaper_depth_paused">Wstrzymane: trwa oszczędzanie baterii albo animacje są wyłączone.</string>
+    <string name="lock_wallpaper">Ekran blokady</string>
+    <string name="lock_wallpaper_set">Ustaw</string>
+    <string name="lock_wallpaper_on">Włączone</string>
+    <string name="lock_wallpaper_name">Nivert: zdjęcie z głębią</string>
+    <string name="lock_wallpaper_about">Twoje zdjęcie rusza się, gdy przechylasz telefon.</string>
+    <string name="lock_wallpaper_how">Telefon otworzy podgląd. Ustaw tam tapetę i wybierz „Ekran blokady”. Zegar systemu i powiadomienia zawsze zostają nad zdjęciem.</string>
+    <string name="lock_wallpaper_how_both">Telefon otworzy podgląd. W tej wersji Androida ruchoma tapeta obejmuje razem pulpit i ekran blokady. Zegar systemu i powiadomienia zawsze zostają nad zdjęciem.</string>
 </resources>

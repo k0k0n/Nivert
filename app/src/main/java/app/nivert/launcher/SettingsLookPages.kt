@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import android.os.Build
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // Ustawienia: jak wygląda i jak się rusza pulpit.
@@ -257,6 +259,23 @@ internal fun WallpaperDepthGroup(settings: LauncherSettings, actions: SettingsDi
                 label = str(R.string.wallpaper_photo),
                 value = str(if (now is DepthWallpaper.Status.NeedsPhoto) R.string.choose else R.string.change),
                 onClick = actions.onPickGlassWallpaper
+            )
+        }
+    }
+    if (mode != WallpaperDepth.STILL && now is DepthWallpaper.Status.Ready) {
+        val context = LocalContext.current
+        var onLock by remember { mutableStateOf(LockWallpaper.onLock(context)) }
+        LifecycleResumeEffect(Unit) {
+            onLock = LockWallpaper.onLock(context)
+            onPauseOrDispose {}
+        }
+        SettingsGroup(
+            footer = str(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) R.string.lock_wallpaper_how else R.string.lock_wallpaper_how_both)
+        ) {
+            SettingsNavRow(
+                label = str(R.string.lock_wallpaper),
+                value = str(if (onLock) R.string.lock_wallpaper_on else R.string.lock_wallpaper_set),
+                onClick = { LockWallpaper.openPreview(context) }
             )
         }
     }

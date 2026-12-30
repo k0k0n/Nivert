@@ -106,6 +106,7 @@ internal fun StartStage.rememberStartScenery(): StartScenery {
     LaunchedEffect(depthMode, systemPalette, lensOwner) {
         lensOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { DepthWallpaper.load(context, depthMode) }
     }
+    LaunchedEffect(settings.wallpaperDepth) { DepthWallpaper.choose(context, settings.wallpaperDepth) }
     val depthStatus by DepthWallpaper.status.collectAsStateWithLifecycle()
     val depthPhoto = (depthStatus as? DepthWallpaper.Status.Ready)?.photo.takeIf { depthMode != WallpaperDepth.STILL }
     // Pod szkłem kart musi być to samo tło co obok nich, czyli już bez postaci.

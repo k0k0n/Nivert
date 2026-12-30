@@ -74,6 +74,40 @@ internal object DepthWallpaper {
     private val _status = MutableStateFlow<Status>(Status.Off)
     val status: StateFlow<Status> = _status.asStateFlow()
 
+    private val _changes = MutableStateFlow(0)
+
+    /** Rośnie, gdy ekran blokady ma wczytać warstwy od nowa: inne zdjęcie albo inny tryb. */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("nivert_glebia", Context.MODE_PRIVATE)
+
+    /** Ekran blokady działa także bez launchera, więc tryb musi być zapisany osobno. */
+    fun choose(context: Context, mode: WallpaperDepth) {
+        if (prefs(context).getString("tryb", null) == mode.name) return
+        prefs(context).edit().putString("tryb", mode.name).apply()
+        _changes.value++
+    }
+
+    fun chosen(context: Context): WallpaperDepth =
+        WallpaperDepth.entries.find { it.name == prefs(context).getString("tryb", null) } ?: WallpaperDepth.STILL
+
+    /** Warstwy dla ekranu blokady: te same co na pulpicie, a gdy pulpit ich nie trzyma, prosto z dysku. */
+    suspend fun forLock(context: Context): DepthPhoto? = withContext(Dispatchers.IO) {
+        val file = WallpaperCopy.fullPhoto(context) ?: return@withContext null
+        val id = file.name.substringBefore('_').toInt()
+        val full = chosen(context) == WallpaperDepth.FULL
+        val ready = (_status.value as? Status.Ready)?.photo
+        try {
+            if (ready?.id == id && (ready.front != null || !full)) ready else read(file, id, full)
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "Ekran blokady bez zdjęcia", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "Za mało pamięci na ekran blokady", e)
+            null
+        }
+    }
+
     /** Woła się przy każdym powrocie na pulpit. Gotowe warstwy są na dysku, a postać wycinana jest raz na zdjęcie. */
     suspend fun load(context: Context, mode: WallpaperDepth) {
         if (mode == WallpaperDepth.STILL || !lensSupported()) {
@@ -95,6 +129,7 @@ internal object DepthWallpaper {
                     if (full && !File(file.parentFile, "$id$BACK").exists() && !File(file.parentFile, "$id$NOTHING").exists()) {
                         _status.value = Status.Preparing
                         split(context, file, id)
+                        _changes.value++
                     }
                     _status.value = Status.Ready(read(file, id, full))
                 } catch (e: CancellationException) {
@@ -125,6 +160,10 @@ internal object DepthWallpaper {
         val pixels = IntArray(tiny.width * tiny.height)
         tiny.getPixels(pixels, 0, tiny.width, 0, 0, tiny.width, tiny.height)
         return FloatArray(pixels.size) { (pixels[it] ushr 24) / 255f }
+    }
+
+    fun photoChanged() {
+        _changes.value++
     }
 
     /** Dzieli zdjęcie na postać i tło z domalowanym miejscem po niej. Trwa kilka sekund. */
@@ -263,13 +302,16 @@ internal val LocalDepthFront = staticCompositionLocalOf<DepthFront?> { null }
 
 private val layerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
+private fun DrawScope.layer(photo: Bitmap, screen: Size, place: PhotoPlace, matrix: Matrix, alpha: Float = 1f) =
+    drawIntoCanvas { it.nativeCanvas.photoLayer(photo, screen, place, matrix, alpha) }
+
 /** Rysuje warstwę tak, jak system rysuje tapetę: powiększoną od środka ekranu [screen]. */
-private fun DrawScope.layer(photo: Bitmap, screen: Size, place: PhotoPlace, matrix: Matrix, alpha: Float = 1f) {
+internal fun android.graphics.Canvas.photoLayer(photo: Bitmap, screen: Size, place: PhotoPlace, matrix: Matrix, alpha: Float = 1f) {
     val scale = screen.width * WallpaperCopy.systemZoom / photo.width * place.zoom
     matrix.setScale(scale, scale)
     matrix.postTranslate(screen.width / 2f + place.x - photo.width / 2f * scale, screen.height / 2f + place.y - photo.height / 2f * scale)
     layerPaint.alpha = (alpha * 255f).toInt().coerceIn(0, 255)
-    drawIntoCanvas { it.nativeCanvas.drawBitmap(photo, matrix, layerPaint) }
+    drawBitmap(photo, matrix, layerPaint)
 }
 
 /** Warstwy pod całym pulpitem. Szkło kart rysuje się zaraz po nich, więc od razu dostaje to samo przesunięcie. */

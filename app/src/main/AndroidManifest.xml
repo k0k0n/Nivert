@@ -28,6 +28,8 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <application
         android:name=".NivertApp"
         android:allowBackup="true"
@@ -86,6 +88,20 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- Zdjęcie z głębią na ekranie blokady. -->
+        <service
+            android:name=".LockWallpaper"
+            android:exported="true"
+            android:label="@string/lock_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/lock_wallpaper" />
         </service>
 
         <service

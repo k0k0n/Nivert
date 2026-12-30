@@ -1230,4 +1230,11 @@
     <string name="wallpaper_depth_preparing">Separating the photo into layers. This takes a moment and happens once, on the phone.</string>
     <string name="wallpaper_depth_no_subject">No clear person or object was found in this photo, so the whole wallpaper moves. Try another photo.</string>
     <string name="wallpaper_depth_paused">Paused: battery saver is on or animations are turned off.</string>
+    <string name="lock_wallpaper">Lock screen</string>
+    <string name="lock_wallpaper_set">Set</string>
+    <string name="lock_wallpaper_on">On</string>
+    <string name="lock_wallpaper_name">Nivert: photo with depth</string>
+    <string name="lock_wallpaper_about">Your photo moves as you tilt the phone.</string>
+    <string name="lock_wallpaper_how">The phone opens a preview. Set the wallpaper there and choose “Lock screen”. The system clock and notifications always stay on top of the photo.</string>
+    <string name="lock_wallpaper_how_both">The phone opens a preview. In this version of Android a moving wallpaper covers the home screen and the lock screen together. The system clock and notifications always stay on top of the photo.</string>
 </resources>

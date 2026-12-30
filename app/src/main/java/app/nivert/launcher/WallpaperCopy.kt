@@ -78,8 +78,11 @@ internal object WallpaperCopy {
                 val manager = WallpaperManager.getInstance(context)
                 if (!canSet(context) || width <= 0 || height <= 0) return@withLock false
                 val full = decode(context, uri, width, height)
-                val returned = manager.setBitmap(full, null, true, WallpaperManager.FLAG_SYSTEM)
-                val id = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned
+                // Na pulpicie leży już ruchoma tapeta Niverta: zwykły obraz by ją wyrzucił, także z ekranu blokady.
+                val id = if (LockWallpaper.onHome(context)) nextId(context) else {
+                    val returned = manager.setBitmap(full, null, true, WallpaperManager.FLAG_SYSTEM)
+                    manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned
+                }
                 if (id <= 0) return@withLock false
                 val small = Bitmap.createScaledBitmap(full, width / SHRINK, height / SHRINK, true)
                 val folder = dir(context).apply { mkdirs() }
@@ -90,6 +93,7 @@ internal object WallpaperCopy {
                 measure(context, small)
                 _photo.value = small
                 _checked.value = true
+                DepthWallpaper.photoChanged()
                 true
             } catch (e: Exception) {
                 Log.w(TAG, "Nie udało się ustawić tapety", e)
@@ -103,6 +107,12 @@ internal object WallpaperCopy {
 
     private const val FULL = "_pelna.jpg"
 
+    /** Numer tapety na pulpicie. Ruchoma tapeta Niverta pokazuje to samo zdjęcie [saved], choć system nadał jej własny numer. */
+    private fun currentId(context: Context, saved: Int): Int =
+        if (LockWallpaper.onHome(context)) saved else WallpaperManager.getInstance(context).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+
+    private fun nextId(context: Context): Int = (dir(context).listFiles()?.maxOfOrNull { idOf(it.name) ?: 0 } ?: 0) + 1
+
     /** Zdjęcie w pełnym rozmiarze, do tapety z głębią. */
     private fun Bitmap.compress(folder: File, id: Int) {
         File(folder, "$id$FULL").outputStream().use { compress(Bitmap.CompressFormat.JPEG, 95, it) }
@@ -112,7 +122,7 @@ internal object WallpaperCopy {
     suspend fun fullPhoto(context: Context): File? = lock.withLock {
         val file = dir(context).listFiles()?.firstOrNull { it.name.endsWith(FULL) } ?: return@withLock null
         val id = try {
-            WallpaperManager.getInstance(context).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+            currentId(context, file.name.removeSuffix(FULL).toIntOrNull() ?: 0)
         } catch (e: Exception) {
             Log.w(TAG, "Nie da się sprawdzić tapety", e)
             0
@@ -135,7 +145,7 @@ internal object WallpaperCopy {
                     return@withLock
                 }
                 val id = try {
-                    WallpaperManager.getInstance(context).getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+                    currentId(context, idOf(file.name) ?: 0)
                 } catch (e: Exception) {
                     Log.w(TAG, "Nie da się sprawdzić tapety", e)
                     0

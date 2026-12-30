@@ -44,6 +44,58 @@ data class TiltState(
     val y: Float = 0f
 )
 
+/**
+ * Przechył telefonu względem pozycji, w której ktoś go trzyma. Ta pozycja powoli podąża za ręką, więc obraz sam wraca na środek.
+ * Wspólne dla pulpitu i ekranu blokady.
+ */
+internal class PhoneLean {
+    private val rotMatrix = FloatArray(9)
+    private val neutralMatrix = FloatArray(9)
+    private var known = false
+
+    fun reset() {
+        known = false
+    }
+
+    /** Null przy pierwszym odczycie, bo dopiero on mówi, jak telefon jest trzymany. */
+    fun read(rotationVector: FloatArray): TiltState? {
+        SensorManager.getRotationMatrixFromVector(rotMatrix, rotationVector)
+        if (!known) {
+            System.arraycopy(rotMatrix, 0, neutralMatrix, 0, 9)
+            known = true
+            return null
+        }
+        // Gimbal-lock-free relative rotation in device tangent space: R_rel = neutralMatrix^T * rotMatrix
+        val relSinX = neutralMatrix[0] * rotMatrix[2] + neutralMatrix[3] * rotMatrix[5] + neutralMatrix[6] * rotMatrix[8]
+        val relSinY = -(neutralMatrix[1] * rotMatrix[2] + neutralMatrix[4] * rotMatrix[5] + neutralMatrix[7] * rotMatrix[8])
+
+        // Smoothly recenter neutral pose (~0.7s half-life at 30Hz) so tilt never gets stuck sideways
+        val blend = 0.053f
+        for (k in 0..8) neutralMatrix[k] += (rotMatrix[k] - neutralMatrix[k]) * blend
+        orthonormalize3x3(neutralMatrix)
+        val maxSin = 0.36f
+        return TiltState((relSinX / maxSin).coerceIn(-1f, 1f), (relSinY / maxSin).coerceIn(-1f, 1f))
+    }
+
+    private fun orthonormalize3x3(m: FloatArray) {
+        val len0 = sqrt(m[0] * m[0] + m[3] * m[3] + m[6] * m[6])
+        if (len0 < 1e-5f) return
+        m[0] /= len0; m[3] /= len0; m[6] /= len0
+
+        val dot01 = m[0] * m[1] + m[3] * m[4] + m[6] * m[7]
+        m[1] -= dot01 * m[0]
+        m[4] -= dot01 * m[3]
+        m[7] -= dot01 * m[6]
+        val len1 = sqrt(m[1] * m[1] + m[4] * m[4] + m[7] * m[7])
+        if (len1 < 1e-5f) return
+        m[1] /= len1; m[4] /= len1; m[7] /= len1
+
+        m[2] = m[3] * m[7] - m[6] * m[4]
+        m[5] = m[6] * m[1] - m[0] * m[7]
+        m[8] = m[0] * m[4] - m[3] * m[1]
+    }
+}
+
 private class TiltTargetHolder {
     @Volatile var targetX: Float = 0f
     @Volatile var targetY: Float = 0f
@@ -180,31 +232,12 @@ fun rememberDepthTiltState(
             return@DisposableEffect onDispose {}
         }
 
-        val rotMatrix = FloatArray(9)
-        val neutralMatrix = FloatArray(9)
+        val turned = PhoneLean()
         var initialized = false
         var wasPaused = false
         var neutralGravX = 0f
         var neutralGravY = 0f
         var isRegistered = false
-
-        fun orthonormalize3x3(m: FloatArray) {
-            val len0 = sqrt(m[0] * m[0] + m[3] * m[3] + m[6] * m[6])
-            if (len0 < 1e-5f) return
-            m[0] /= len0; m[3] /= len0; m[6] /= len0
-
-            val dot01 = m[0] * m[1] + m[3] * m[4] + m[6] * m[7]
-            m[1] -= dot01 * m[0]
-            m[4] -= dot01 * m[3]
-            m[7] -= dot01 * m[6]
-            val len1 = sqrt(m[1] * m[1] + m[4] * m[4] + m[7] * m[7])
-            if (len1 < 1e-5f) return
-            m[1] /= len1; m[4] /= len1; m[7] /= len1
-
-            m[2] = m[3] * m[7] - m[6] * m[4]
-            m[5] = m[6] * m[1] - m[0] * m[7]
-            m[8] = m[0] * m[4] - m[3] * m[1]
-        }
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
@@ -228,31 +261,11 @@ fun rememberDepthTiltState(
                 if (activeSensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR ||
                     activeSensor.type == Sensor.TYPE_ROTATION_VECTOR
                 ) {
-                    SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
-                    if (!initialized) {
-                        System.arraycopy(rotMatrix, 0, neutralMatrix, 0, 9)
-                        initialized = true
-                        return
-                    }
-
-                    // Gimbal-lock-free relative rotation in device tangent space: R_rel = neutralMatrix^T * rotMatrix
-                    val relSinX = neutralMatrix[0] * rotMatrix[2] +
-                        neutralMatrix[3] * rotMatrix[5] +
-                        neutralMatrix[6] * rotMatrix[8]
-                    val relSinY = -(neutralMatrix[1] * rotMatrix[2] +
-                        neutralMatrix[4] * rotMatrix[5] +
-                        neutralMatrix[7] * rotMatrix[8])
-
-                    // Smoothly recenter neutral pose (~0.7s half-life at 30Hz) so tilt never gets stuck sideways
-                    val blend = 0.053f
-                    for (k in 0..8) {
-                        neutralMatrix[k] += (rotMatrix[k] - neutralMatrix[k]) * blend
-                    }
-                    orthonormalize3x3(neutralMatrix)
-
-                    val maxSin = 0.36f
-                    targetHolder.targetX = (relSinX / maxSin).coerceIn(-1f, 1f)
-                    targetHolder.targetY = (relSinY / maxSin).coerceIn(-1f, 1f)
+                    if (!initialized) turned.reset()
+                    initialized = true
+                    val lean = turned.read(event.values) ?: return
+                    targetHolder.targetX = lean.x
+                    targetHolder.targetY = lean.y
                 } else {
                     val rawX = (-event.values[0] / 9.81f)
                     val rawY = (event.values[1] / 9.81f)

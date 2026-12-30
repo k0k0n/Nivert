@@ -8,12 +8,14 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 
 ### Added
 - Wallpaper depth in Settings → Look: still, simple depth or a 3D effect that moves as you tilt the phone. In the 3D effect the person or object from your photo moves apart from the background and passes in front of the large clock, but never hides the time
+- The same photo can move on the lock screen. The system clock stays on top of it there
 - Shortcuts from other apps, for example a website added from the browser with “Add to home screen”. They work like apps: on the home screen, in the dock, folders, the Library and search
 
 **Polski**
 
 ### Dodano
 - Głębia tapety w Ustawieniach → Wygląd: stała, prosta głębia albo efekt 3D, który rusza się, gdy przechylasz telefon. W efekcie 3D postać lub przedmiot ze zdjęcia odkleja się od tła i przechodzi przed dużym zegarem, ale nigdy nie zasłania godziny
+- To samo zdjęcie może ruszać się także na ekranie blokady. Zegar systemu zostaje tam nad zdjęciem
 - Skróty z innych aplikacji, np. strona dodana z przeglądarki przez „Dodaj do ekranu głównego”. Działają jak aplikacje: na pulpicie, w docku, folderach, Bibliotece i wyszukiwarce
 
 ## 7.9.33 (182) – 2026-12-29
