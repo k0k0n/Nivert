@@ -24,6 +24,7 @@ fun StartScreen(
     homePressTrigger: IntState = remember { mutableIntStateOf(0) },
     returnFromAppTrigger: IntState = remember { mutableIntStateOf(0) },
     runUpdateTrigger: Int = 0,
+    showNewsTrigger: Int = 0,
     openTasksTrigger: Int = 0,
     windowFocusTrigger: IntState = remember { mutableIntStateOf(0) },
     homeEntrance: HomeEntrance = remember { HomeEntrance() },
@@ -57,13 +58,12 @@ fun StartScreen(
         )
 
         KeepPagesInOrder()
-        AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger, openTasksTrigger)
+        AnswerHomeAndReturn(homePressTrigger, runUpdateTrigger, showNewsTrigger, openTasksTrigger)
         WatchRest()
         PrepareSearch()
         DropEmptyPages()
         KeepDataFresh()
         RemindAboutTasks()
-        TellWhatChanged()
         ShowGuide()
         FollowProfileSchedule()
         KeepSystemBars(scenery.palette, scenery.photoTone, windowFocusTrigger, returnFromAppTrigger)

@@ -84,6 +84,7 @@ class LauncherScreenTest {
         System.setProperty("https.proxyHost", "127.0.0.1")
         System.setProperty("https.proxyPort", "9")
         rule.mainClock.autoAdvance = false
+        shadowOf(context.getSystemService(android.hardware.SensorManager::class.java)).addSensor(gyroscope)
         shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
         repeat(12) { install("app.$it", "Apka $it") }
         fun app(i: Int, col: Int, row: Int, page: Int = 0) =
@@ -101,7 +102,6 @@ class LauncherScreenTest {
         ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
         TileStorage.saveState(context, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
         while (TileStorage.loadState(context)?.stepGoal != mark) Thread.sleep(5)
-        FreshNews.done(context)
         Guide.done(context)
         Tour.go(context, null)
         launcher = Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true)
@@ -144,7 +144,7 @@ class LauncherScreenTest {
             assertShown("Sprawdzaj w tle", "Pobieraj przez Wi-Fi", "Aktualizuj", "Co nowego")
             assertHidden("Zobacz")
             assertEquals(1, count(hasText("Nivert 9.0")))
-            assertHidden("Nowa karta aktualizacji") // O zmianach mówi dopiero okno po aktualizacji.
+            assertShown("Nowa karta aktualizacji") // Zmiany widać przed instalacją, a nie po niej.
             OtaHub.show(OtaHub.state.value.copy(status = OtaStatus.DOWNLOADING, downloadProgress = 0.45f))
             pass(1_500)
             assertShown("Pobieram 45%", "5,1 MB z 11,4 MB", "Anuluj")
@@ -183,24 +183,40 @@ class LauncherScreenTest {
         }
     }
 
-    /** Po podmianie wersji lista zmian otwiera się sama, ale tylko raz. Świeża instalacja jej nie dostaje. */
-    @Test fun changesAreShownOnceAfterAnUpdate() {
-        val prefs = context.getSharedPreferences("nivert_podpowiedzi", 0)
-        FreshNews.load(context, isNew = false)
-        pass(3_000)
-        assertHidden("Nivert jest zaktualizowany")
-        prefs.edit().putInt("opisana_wersja", BuildConfig.VERSION_CODE - 1).commit()
-        FreshNews.load(context, isNew = false)
-        pass(2_000)
-        assertShown("Nivert jest zaktualizowany", "Wersja ${BuildConfig.VERSION_NAME}")
-        tap("Gotowe")
-        assertHidden("Nivert jest zaktualizowany")
-        FreshNews.load(context, isNew = false)
-        pass(3_000)
-        assertHidden("Nivert jest zaktualizowany")
-        prefs.edit().remove("opisana_wersja").commit()
-        FreshNews.load(context, isNew = true)
-        assertFalse(FreshNews.waits.value)
+    /** „Co nowego?” z powiadomienia otwiera stronę z listą zmian i niczego samo nie zaczyna. Po podmianie wersji nic nie wyskakuje. */
+    @Test fun newsComeFromTheNotificationAndNotAfterTheUpdate() {
+        pass(5_000)
+        assertHidden("Co nowego w Nivert")
+        val news = ReleaseChangelog("v9.0", fixed = listOf("Zegar chodzi równo"))
+        val offer = OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("v9.0-b999", "9.0", 999L, "", "Nivert.apk", 12_000_000L, changelog = news))
+        fun tapNotification(build: Long) = launcher.newIntent(Intent().putExtra(OtaHub.EXTRA_SHOW_NEWS, true).putExtra("extra_from_build", build)).also { pass(1_000) }
+        try {
+            OtaHub.show(offer)
+            tapNotification(BuildConfig.VERSION_CODE - 1L)
+            assertHidden("Zegar chodzi równo")
+            tapNotification(BuildConfig.VERSION_CODE.toLong())
+            assertShown("Nivert 9.0", "Aktualizuj", "Zegar chodzi równo", "Zgłoś błąd")
+            assertEquals("samo nic nie pobiera", offer, OtaHub.state.value.copy(currentVersionName = offer.currentVersionName, currentVersionCode = offer.currentVersionCode))
+        } finally {
+            OtaHub.show(OtaUiState())
+        }
+        pass(500)
+        assertHidden("Zegar chodzi równo")
+    }
+
+    /** Kto ma powiadomienia, dostaje samo powiadomienie, bez drugiej wiadomości na pulpicie. */
+    @Test fun offerOnTheHomeScreenIsOnlyWithoutNotifications() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        try {
+            launcher.pause().resume()
+            pass(2_000)
+            OtaHub.show(OtaUiState(OtaStatus.UPDATE_AVAILABLE, availableRelease = OtaReleaseInfo("9.3", "9.3", 999L, "", "Nivert.apk", 12_000_000L)))
+            pass(3_000)
+            assertHidden("Nivert 9.3")
+        } finally {
+            OtaHub.show(OtaUiState())
+            shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     /** Okno otwarte z podstrony Ustawień zamyka się samo, a podstrona pod nim zostaje. */
@@ -232,15 +248,9 @@ class LauncherScreenTest {
         assertHidden("Tryby pulpitu")
     }
 
-    /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc lista zmian po aktualizacji raz o nią prosi. */
-    @Test fun newsAfterAnUpdateOfferNotificationsOnce() {
+    /** Bez zgody powiadomienie o wydaniu nie przyjdzie, więc prosi o nią strona aktualizacji. */
+    @Test fun updatesPageAsksForNotifications() {
         val offer = "Włącz powiadomienia o aktualizacjach"
-        fun updated() {
-            context.getSharedPreferences("nivert_podpowiedzi", 0).edit().putInt("opisana_wersja", BuildConfig.VERSION_CODE - 1).commit()
-            FreshNews.load(context, isNew = false)
-            pass(2_000)
-            assertShown("Nivert jest zaktualizowany")
-        }
         fun deny() {
             val asked = shadowOf(launcher.get()).lastRequestedPermission
             assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked.requestedPermissions.toList())
@@ -250,7 +260,9 @@ class LauncherScreenTest {
         fun openedSettings(): Boolean = generateSequence { shadowOf(context).nextStartedActivity }
             .any { it.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS }
         try {
-            updated()
+            repeat(2) { swipe(RIGHT, LEFT) }
+            tap("Ustawienia Nivert")
+            tap("Aktualizacje i co nowego")
             assertShown(offer)
             openedSettings()
             tap(offer)
@@ -263,12 +275,6 @@ class LauncherScreenTest {
             shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             launcher.pause().resume()
             pass(3_000)
-            assertHidden(offer)
-            assertShown("Gotowe")
-            tap("Gotowe")
-            shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
-            launcher.pause().resume()
-            updated()
             assertHidden(offer)
         } finally {
             shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -818,6 +824,20 @@ class LauncherScreenTest {
         // Pierwsza klatka dopiero ustawia położenie cyfr, a na telefonie zaraz jest następna.
         fun isBefore(): Boolean = picture().let { picture() }.let { all -> all.getPixel(560, 400).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 } }
         assertTrue("na starcie", isBefore())
+        // Przechył: strona obraca się w perspektywie, a postać na karcie ma dalej leżeć równo z tą na tapecie, bez kresek na krawędziach.
+        model.updateSettings { it.copy(depth3DMode = Depth3DMode.STRONG) }
+        val moved = listOf(1f, -1f).map { side ->
+            lean(side)
+            val all = picture().let { picture() }
+            fun red(x: Int, y: Int) = all.getPixel(x, y).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 && android.graphics.Color.blue(it) < 60 }
+            val edges = (400..540).map { y -> (0 until all.width).first { red(it, y) } }
+            assertTrue("krawędź postaci przy przechyle $side: ${edges.min()}..${edges.max()}", edges.max() - edges.min() <= 1)
+            for (x in listOf(420, 560)) assertEquals("kreski na postaci przy przechyle $side", emptyList<Int>(), (400..540).filterNot { red(x, it) })
+            edges.min()
+        }
+        assertTrue("przechył naprawdę działał: $moved", moved[0] - moved[1] > 8)
+        model.updateSettings { it.copy(depth3DMode = Depth3DMode.OFF) }
+        pass(1_000)
         val low = Offset(120f, 420f)
         val high = Offset(120f, 180f)
         // Każda litera to przesunięcie: g = w górę, d = w dół. Zegar jest pierwszą z trzech kart.
@@ -836,6 +856,24 @@ class LauncherScreenTest {
             } else swipe(from, to)
             card = Math.floorMod(card + if (move == 'g') 1 else -1, 3)
             assertEquals("po przesunięciu $move na kartę $card", card == 0, isBefore())
+        }
+    }
+
+    private val gyroscope = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
+
+    /** Telefon przechylony mocno w prawo i w dół (1) albo w lewo i w górę (-1). */
+    private fun lean(side: Float) {
+        val sensors = shadowOf(context.getSystemService(android.hardware.SensorManager::class.java))
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { down(Offset(400f, 1_250f)); up() } // Czujnik śpi, dopóki nikt nie dotyka ekranu.
+        for (i in 0..12) {
+            val half = side * 0.17f * i / 12f
+            val turn = floatArrayOf(-kotlin.math.sin(half), kotlin.math.sin(half), 0f, kotlin.math.cos(half))
+            sensors.sendSensorEventToListeners(org.robolectric.shadows.SensorEventBuilder.newBuilder().setSensor(gyroscope).setValues(turn).build())
+            repeat(2) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+                Snapshot.sendApplyNotifications()
+                rule.mainClock.advanceTimeByFrame()
+            }
         }
     }
 

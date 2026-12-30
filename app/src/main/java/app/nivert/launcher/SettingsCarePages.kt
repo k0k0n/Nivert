@@ -30,6 +30,12 @@ internal fun UpdatesPage(
     var autoInstall by remember { mutableStateOf(OtaHub.isAutoInstallEnabled(context)) }
 
     UpdateCard(otaState)
+    val waiting = otaState.availableRelease?.takeIf { otaState.hasUpdate }
+    if (waiting != null && !waiting.changelog.isEmpty) {
+        SettingsGroup(header = str(R.string.whats_new)) {
+            SettingsCustomRow { ChangeSections(waiting.changelog) }
+        }
+    }
 
     SettingsGroup {
         SettingsToggleRow(
@@ -93,9 +99,7 @@ internal fun UpdatesPage(
             label = str(R.string.whats_new),
             icon = LiquidIconKind.SPARKLES,
             iconColor = SettingsTokens.Purple,
-            onClick = {
-                actions.onOpenWhatsNew()
-            }
+            onClick = actions.onOpenWhatsNew
         )
         SettingsNavRow(
             label = str(R.string.report_a_bug),

@@ -115,7 +115,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 val (loaded, hasPreMig, abStatus) = withContext(Dispatchers.IO) {
                     val res = TileStorage.loadStateSafe(appContext)
                     Guide.load(appContext, isNew = res == LoadStateResult.Missing)
-                    FreshNews.load(appContext, isNew = res == LoadStateResult.Missing)
                     Triple(
                         res,
                         TileStorage.hasPreMigrationBackup(appContext),

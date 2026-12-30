@@ -132,7 +132,7 @@ internal fun UpdateCard(ota: OtaUiState) {
 }
 
 /**
- * Zaproszenie do aktualizacji na pulpicie. Zjeżdża z góry, a stuknięte prowadzi do karty w Ustawieniach:
+ * Zaproszenie do aktualizacji na pulpicie, gdy Nivert nie może wysłać powiadomienia. Zjeżdża z góry, a stuknięte prowadzi do karty w Ustawieniach:
  * tam dzieje się cała aktualizacja. Zostawione w spokoju samo odjeżdża.
  */
 @Composable
@@ -142,7 +142,7 @@ internal fun StartStage.UpdatePopupHost() {
     var offered by remember { mutableStateOf(false) }
     var hushed by hushedOffer
     val key = "${ota.availableRelease?.tagName}_${ota.status}"
-    val homeIsFree = !isLoading && !isEditMode && !isTodayEditMode && !anyOverlayOpen
+    val homeIsFree = !hasPostNotificationsAccess && !isLoading && !isEditMode && !isTodayEditMode && !anyOverlayOpen
 
     LaunchedEffect(key, hushed, homeIsFree) {
         offered = offered && homeIsFree && ota.status in OFFERS && hushed != key

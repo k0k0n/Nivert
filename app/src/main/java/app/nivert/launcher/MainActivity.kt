@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private val homePressTrigger = mutableIntStateOf(0)
     private val returnFromAppTrigger = mutableIntStateOf(0)
     private val runUpdateTrigger = mutableIntStateOf(0)
+    private val showNewsTrigger = mutableIntStateOf(0)
     private val openTasksTrigger = mutableIntStateOf(0)
     private val windowFocusTrigger = mutableIntStateOf(0)
     private val homeEntrance = HomeEntrance()
@@ -42,7 +43,8 @@ class MainActivity : ComponentActivity() {
         if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
         }
-        // Odtworzona aktywność ma dalej tę samą intencję, a karta była już otwarta.
+        // Odtworzona aktywność ma dalej tę samą intencję, a okno było już otwarte.
+        if (savedInstanceState == null && OtaHub.asksForNews(intent)) showNewsTrigger.intValue += 1
         if (savedInstanceState == null && TaskReminders.asksForTasks(intent)) openTasksTrigger.intValue += 1
 
         homeEntrance.uncovered = { hasWindowFocus() && !isLocked() }
@@ -53,6 +55,7 @@ class MainActivity : ComponentActivity() {
                 homePressTrigger = homePressTrigger,
                 returnFromAppTrigger = returnFromAppTrigger,
                 runUpdateTrigger = runUpdateTrigger.intValue,
+                showNewsTrigger = showNewsTrigger.intValue,
                 openTasksTrigger = openTasksTrigger.intValue,
                 windowFocusTrigger = windowFocusTrigger,
                 homeEntrance = homeEntrance,
@@ -134,6 +137,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (OtaHub.asksForUpdate(intent)) {
             runUpdateTrigger.intValue += 1
+        } else if (OtaHub.asksForNews(intent)) {
+            showNewsTrigger.intValue += 1
         } else if (TaskReminders.asksForTasks(intent)) {
             openTasksTrigger.intValue += 1
         } else {

@@ -1,4 +1,11 @@
+### Zaktualizowano
+- Powiadomienie o aktualizacji z przyciskiem „Co nowego?”. Otwiera stronę aktualizacji z listą zmian i przyciskiem „Aktualizuj”, a samo nic nie zaczyna. Stuknięcie w powiadomienie od razu pobiera i instaluje
+- Po aktualizacji nie otwiera się już okno z listą zmian. Lista dalej jest w Ustawienia → Aktualizacje i co nowego
+- Przy włączonym „Instaluj przy zgaszonym ekranie” nowa wersja zainstaluje się sama dopiero kilka godzin po powiadomieniu, więc jest czas przeczytać, co się zmienia
+- Pasek o nowej wersji na pulpicie pojawia się tylko wtedy, gdy powiadomienia są wyłączone
+
 ### Naprawiono
-- Tapeta 3D: gdy zegar jest w stosie widżetów, postać lub przedmiot nie pojawia się już i nie znika przypadkowo. Chowa się w czasie przesuwania stosu i zawsze wraca, gdy zegar się zatrzyma
-- W stosie postać lub przedmiot nie jest już ucięty na brzegu następnej karty i nie zasłania daty pod zegarem
-- Wyszukiwarka: po wpisaniu „tik” nie pokazuje już aplikacji, które mają te litery tylko porozrzucane w nazwie. Podpowiedzi przy literówce pojawiają się dopiero wtedy, gdy żadna nazwa nie zawiera wpisanego tekstu
+- Tapeta 3D, sprawdzona we wszystkich motywach: postać lub przedmiot nie robi się już półprzezroczysty przed zegarem i przy przechylaniu telefonu zostaje dokładnie na swoim miejscu
+- W stosie widżetów nie ma już ciemnych kawałków obok postaci ani kresek, które przez nią przechodziły
+- Po odblokowaniu postać pojawia się dopiero wtedy, gdy zegar stoi już na miejscu
+- W jasnym wyglądzie data jest czytelna także na ciemnej postaci

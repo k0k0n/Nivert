@@ -110,7 +110,8 @@ internal object OtaAddress {
 object OtaHub {
     private const val PREFS_NAME = "nivert_ota_prefs"
     private const val KEY_LAST_CHECK = "ota_last_check_ms"
-    private const val KEY_NOTIFY_OFFERED = "ota_notify_offered"
+    private const val KEY_NOTIFIED_AT = "ota_notified_at"
+    private const val KEY_NOTIFIED_AT_TAG = "ota_notified_at_tag"
     private const val KEY_LAST_NOTIFIED_TAG = "ota_last_notified_tag"
     private const val KEY_LAST_NOTIFIED_READY_TAG = "ota_last_notified_ready_tag"
     private const val KEY_AUTO_CHECK = "ota_auto_check"
@@ -137,6 +138,10 @@ object OtaHub {
     private const val NOTIF_CHANNEL_ID = "nivert_ota_updates_v2"
     private const val NOTIF_ID = 2301
     const val EXTRA_RUN_UPDATE = "extra_run_update"
+    const val EXTRA_SHOW_NEWS = "extra_show_news"
+    /** Tyle powiadomienie ma czasu dla siebie, zanim aktualizacja zainstaluje się bez pytania. */
+    @VisibleForTesting
+    internal const val ALONE_AFTER_MS = 6L * 60L * 60L * 1000L
     private const val EXTRA_FROM_BUILD = "extra_from_build"
     private const val KEY_UPDATING_FROM = "ota_updating_from"
     /** Bez odpowiedzi systemu w tym czasie przycisk wraca, żeby dało się spróbować jeszcze raz. */
@@ -180,13 +185,6 @@ object OtaHub {
         return nm.areNotificationsEnabled() &&
             nm.getNotificationChannel(NOTIF_CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
-
-    /** Lista zmian po aktualizacji proponuje powiadomienia raz. Później zostaje wiersz w Ustawieniach. */
-    fun wasNotifyOffered(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_NOTIFY_OFFERED, false)
-
-    fun markNotifyOffered(context: Context) =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_NOTIFY_OFFERED, true).apply()
 
     fun hasNotificationsPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -232,7 +230,7 @@ object OtaHub {
     fun setAutoInstallEnabled(context: Context, enabled: Boolean) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO_INSTALL, enabled).apply()
 
-    /** Pobrana wersja czeka: instaluje się sama przy zgaszonym ekranie albo mówi o sobie powiadomieniem. */
+    /** Pobrana wersja mówi o sobie powiadomieniem. Kto go nie stuknie, dostanie ją sam po kilku godzinach, przy zgaszonym ekranie. */
     @VisibleForTesting
     internal fun onReady(context: Context, release: OtaReleaseInfo) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -240,16 +238,24 @@ object OtaHub {
         // Raz na wersję: nieudanej instalacji nie powtarzamy w kółko, tylko czeka na palec.
         val alone = isAutoInstallEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             prefs.getString(KEY_ATTEMPTED_TAG, "") != release.tagName && context.packageManager.canRequestPackageInstalls()
-        if (alone && inUse) {
-            // Zainstaluje się sama, gdy ekran zgaśnie, więc nie ma o co zaczepiać powiadomieniem.
-            Log.i(LOG_TAG, "${release.tagName} czeka na zgaszony ekran")
-            UpdateCheckJob.lookAgainSoon(context)
-        } else if (alone) {
+        postSystemUpdateNotification(context, release, readyToInstall = true)
+        if (!alone) return
+        val left = noticeLeft(context, prefs, release)
+        if (inUse || left > 0L) {
+            Log.i(LOG_TAG, "${release.tagName} czeka na zgaszony ekran, najwcześniej za ${left / 60_000L} min")
+            UpdateCheckJob.lookAgainSoon(context, left)
+        } else {
             prefs.edit().putString(KEY_ATTEMPTED_TAG, release.tagName).apply()
             installDownloadedApk(context, alone = true)
-        } else {
-            postSystemUpdateNotification(context, release, readyToInstall = true)
         }
+    }
+
+    /** Ile jeszcze powiadomienie czeka na palec. Bez zgody na powiadomienia nie ma na co czekać. */
+    private fun noticeLeft(context: Context, prefs: SharedPreferences, release: OtaReleaseInfo): Long {
+        if (!canNotify(context) || prefs.getString(KEY_NOTIFIED_AT_TAG, "") != release.tagName) return 0L
+        val passed = System.currentTimeMillis() - prefs.getLong(KEY_NOTIFIED_AT, 0L)
+        // Zegar cofnięty ręcznie nie może wstrzymać aktualizacji na dłużej.
+        return if (passed in 0 until ALONE_AFTER_MS) ALONE_AFTER_MS - passed else 0L
     }
 
     /** Pobrana wersja sprawdza, czy ekran już zgasł. Nie pyta przy tym GitHuba. */
@@ -322,6 +328,7 @@ object OtaHub {
 
     /** „Aktualizuj” z banera, powiadomienia lub okna: instaluje pobrany APK albo najpierw go pobiera. */
     fun runAvailableUpdate(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID)
         when (_state.value.status) {
             OtaStatus.READY_TO_INSTALL -> installDownloadedApk(context)
             OtaStatus.UPDATE_AVAILABLE -> startDownloadAndInstall(context)
@@ -347,13 +354,18 @@ object OtaHub {
     }
 
     /** Aktywność wznowiona po aktualizacji ma dalej intencję ze starego powiadomienia. */
-    fun asksForUpdate(intent: Intent?): Boolean {
-        if (intent?.getBooleanExtra(EXTRA_RUN_UPDATE, false) != true) return false
+    fun asksForUpdate(intent: Intent?): Boolean = asks(intent, EXTRA_RUN_UPDATE)
+
+    /** „Co nowego?” w powiadomieniu: otwiera stronę z listą zmian, a decyzja zostaje na niej. */
+    fun asksForNews(intent: Intent?): Boolean = asks(intent, EXTRA_SHOW_NEWS)
+
+    private fun asks(intent: Intent?, what: String): Boolean {
+        if (intent?.getBooleanExtra(what, false) != true) return false
         val current = BuildConfig.VERSION_CODE.toLong()
         return intent.getLongExtra(EXTRA_FROM_BUILD, current) == current
     }
 
-    /** Pierwszy start po aktualizacji: sprząta pobrany plik. O zmianach opowiada [FreshNews]. */
+    /** Pierwszy start po aktualizacji: sprząta pobrany plik i powiadomienie. O zmianach mówiło już ono, więc żadne okno się nie otwiera. */
     fun finishedUpdate(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val from = prefs.getLong(KEY_UPDATING_FROM, 0L)
@@ -407,23 +419,23 @@ object OtaHub {
             }
             nm.createNotificationChannel(channel)
 
-            val tapIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(EXTRA_RUN_UPDATE, true)
-                putExtra(EXTRA_FROM_BUILD, BuildConfig.VERSION_CODE.toLong())
-            }
-            val pi = PendingIntent.getActivity(
+            fun opens(what: String, code: Int) = PendingIntent.getActivity(
                 context,
-                NOTIF_ID,
-                tapIntent,
+                code,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(what, true)
+                    putExtra(EXTRA_FROM_BUILD, BuildConfig.VERSION_CODE.toLong())
+                },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val update = opens(EXTRA_RUN_UPDATE, NOTIF_ID)
 
             val titleText = str(R.string.new_version_nivert, release.versionName)
             val bodyText = if (readyToInstall) {
                 str(R.string.downloaded_tap_to_install)
             } else {
-                str(R.string.tap_to_download_and_install)
+                str(R.string.tap_to_download_and_install) + if (release.assetSizeBytes > 0L) " • ${megabytes(release.assetSizeBytes)}" else ""
             }
 
             val notif = NotificationCompat.Builder(context, NOTIF_CHANNEL_ID)
@@ -431,12 +443,18 @@ object OtaHub {
                 .setContentTitle(titleText)
                 .setContentText(bodyText)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(pi)
+                .setContentIntent(update)
+                .addAction(0, str(R.string.whats_new_question), opens(EXTRA_SHOW_NEWS, NOTIF_ID + 1))
                 .setAutoCancel(true)
+                // „Pobrana” zastępuje „jest nowa” po cichu.
+                .setOnlyAlertOnce(true)
                 .build()
 
             nm.notify(NOTIF_ID, notif)
             prefs.edit().putString(key, release.tagName).apply()
+            if (prefs.getString(KEY_NOTIFIED_AT_TAG, "") != release.tagName) {
+                prefs.edit().putString(KEY_NOTIFIED_AT_TAG, release.tagName).putLong(KEY_NOTIFIED_AT, System.currentTimeMillis()).apply()
+            }
         } catch (e: Exception) {
             Log.w("Nivert/OTA", "postSystemUpdateNotification: błąd pominięty", e)
         }
@@ -715,6 +733,8 @@ object OtaHub {
         if (!unattended) return false
         unattended = false
         onInstallStopped(why)
+        // Mogło zostać odrzucone przed nieudaną próbą, a teraz naprawdę czeka na palec.
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().remove(KEY_LAST_NOTIFIED_READY_TAG).apply()
         _state.value.availableRelease?.let { postSystemUpdateNotification(context, it, readyToInstall = true) }
         return true
     }

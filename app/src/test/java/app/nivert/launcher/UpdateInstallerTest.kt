@@ -127,10 +127,20 @@ class UpdateInstallerTest {
         power.setIsInteractive(true)
         OtaHub.onReady(context, ready)
         assertEquals(OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
-        assertEquals("cisza, bo zainstaluje się sama", 0, notes.size())
+        val note = notes.allNotifications.single()
+        assertEquals("Nowa wersja Nivert ${ready.versionName}", note.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals("Co nowego?", note.actions.single().title.toString())
+        val news = shadowOf(note.actions.single().actionIntent).savedIntent
+        val install = shadowOf(note.contentIntent).savedIntent
+        assertTrue(OtaHub.asksForNews(news) && !OtaHub.asksForUpdate(news))
+        assertTrue(OtaHub.asksForUpdate(install) && !OtaHub.asksForNews(install))
         val waiting = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
-        assertEquals("zagląda bez pytania GitHuba", 15 * 60_000L to false, waiting.minLatencyMillis to waiting.isPeriodic)
+        assertEquals("zagląda bez pytania GitHuba", false, waiting.isPeriodic)
+        assertTrue("najpierw czas dla powiadomienia: ${waiting.minLatencyMillis}", waiting.minLatencyMillis in OtaHub.ALONE_AFTER_MS - 60_000L..OtaHub.ALONE_AFTER_MS)
         power.setIsInteractive(false)
+        OtaHub.installIfScreenIsOff(context) {}
+        assertEquals("powiadomienie dopiero przyszło", OtaStatus.READY_TO_INSTALL, OtaHub.state.value.status)
+        context.getSharedPreferences("nivert_ota_prefs", 0).edit().putLong("ota_notified_at", System.currentTimeMillis() - OtaHub.ALONE_AFTER_MS).commit()
         var done = false
         OtaHub.installIfScreenIsOff(context) { done = true }
         assertTrue(done)

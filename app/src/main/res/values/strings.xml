@@ -472,7 +472,7 @@
     <string name="follow_my_location_automatically">Follow my location automatically</string>
     <string name="album">Album (%1$s)</string>
     <string name="install_when_screen_is_off">Install when the screen is off</string>
-    <string name="without_asking_while_phone_rests">without asking, while you are not using the phone</string>
+    <string name="without_asking_while_phone_rests">a few hours after the notification, while you are not using the phone</string>
     <string name="change_photos_automatically">Change photos automatically</string>
     <string name="choose_photos">Choose photos</string>
     <string name="add_more_photos">Add more photos</string>
@@ -582,7 +582,6 @@
     <string name="profile_saved">Mode saved: %1$s</string>
     <string name="wrong_password_try_again">Wrong password — try again</string>
     <string name="damaged_backup_file">Damaged backup file</string>
-    <string name="nivert_has_been_updated">Nivert has been updated</string>
     <string name="error_report_copied_to_clipboard">Error report copied to clipboard</string>
     <string name="default_today_page_restored">Default Today page restored</string>
     <string name="locked_apps">Locked apps</string>
@@ -1245,4 +1244,5 @@
     <string name="wallpaper_same_on_lock">Same on the lock screen</string>
     <string name="wallpaper_same_on">One photo for the home and lock screen. It is cropped to the centre, and the copy stays only on your phone.</string>
     <string name="wallpaper_same_off">A new photo goes only to the home screen. The lock screen keeps its own wallpaper. The copy of the photo stays only on your phone.</string>
+    <string name="whats_new_question">What\'s new?</string>
 </resources>

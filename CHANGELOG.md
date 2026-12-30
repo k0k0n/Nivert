@@ -4,7 +4,35 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.10.3 (187)
+## 7.10.4 (188)
+
+### Updated
+- Update notification with “What's new?”. It opens the updates page with the list of changes and the “Update” button, and starts nothing by itself. Tapping the notification downloads and installs right away
+- After an update no window with the list of changes opens. You can still find it in Settings → Updates and what's new
+- With “Install when the screen is off”, a new version installs itself a few hours after the notification, so there is time to read what changes
+- The bar about a new version on the home screen appears only when notifications are turned off
+
+### Fixed
+- 3D wallpaper, checked in every theme: the person or object no longer turns semi-transparent in front of the clock, and stays exactly in place when you tilt the phone
+- In a widget stack there are no more dark pieces next to the person or object and no lines crossing it
+- After unlocking, the person or object appears only when the clock is already in place
+- With the light look, the date stays readable on a dark person or object
+
+**Polski**
+
+### Zaktualizowano
+- Powiadomienie o aktualizacji z przyciskiem „Co nowego?”. Otwiera stronę aktualizacji z listą zmian i przyciskiem „Aktualizuj”, a samo nic nie zaczyna. Stuknięcie w powiadomienie od razu pobiera i instaluje
+- Po aktualizacji nie otwiera się już okno z listą zmian. Lista dalej jest w Ustawienia → Aktualizacje i co nowego
+- Przy włączonym „Instaluj przy zgaszonym ekranie” nowa wersja zainstaluje się sama dopiero kilka godzin po powiadomieniu, więc jest czas przeczytać, co się zmienia
+- Pasek o nowej wersji na pulpicie pojawia się tylko wtedy, gdy powiadomienia są wyłączone
+
+### Naprawiono
+- Tapeta 3D, sprawdzona we wszystkich motywach: postać lub przedmiot nie robi się już półprzezroczysty przed zegarem i przy przechylaniu telefonu zostaje dokładnie na swoim miejscu
+- W stosie widżetów nie ma już ciemnych kawałków obok postaci ani kresek, które przez nią przechodziły
+- Po odblokowaniu postać pojawia się dopiero wtedy, gdy zegar stoi już na miejscu
+- W jasnym wyglądzie data jest czytelna także na ciemnej postaci
+
+## 7.10.3 (187) – 2026-12-30
 
 ### Fixed
 - 3D wallpaper: when the clock is in a widget stack, the person or object no longer appears and disappears at random. It hides while the stack moves and always comes back once the clock stops

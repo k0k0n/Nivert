@@ -471,7 +471,7 @@
     <string name="follow_my_location_automatically">Śledź lokalizację automatycznie</string>
     <string name="album">Album (%1$s)</string>
     <string name="install_when_screen_is_off">Instaluj przy zgaszonym ekranie</string>
-    <string name="without_asking_while_phone_rests">bez pytania, gdy nie używasz telefonu</string>
+    <string name="without_asking_while_phone_rests">kilka godzin po powiadomieniu, gdy nie używasz telefonu</string>
     <string name="change_photos_automatically">Automatyczna zmiana zdjęć</string>
     <string name="choose_photos">Wybierz zdjęcia</string>
     <string name="add_more_photos">Dodaj kolejne zdjęcia</string>
@@ -581,7 +581,6 @@
     <string name="profile_saved">Zapisano tryb: %1$s</string>
     <string name="wrong_password_try_again">Nieprawidłowe hasło — spróbuj ponownie</string>
     <string name="damaged_backup_file">Uszkodzony plik kopii zapasowej</string>
-    <string name="nivert_has_been_updated">Nivert jest zaktualizowany</string>
     <string name="error_report_copied_to_clipboard">Skopiowano raport błędu do schowka</string>
     <string name="default_today_page_restored">Przywrócono domyślny Widok Dzisiaj</string>
     <string name="locked_apps">Zablokowane aplikacje</string>
@@ -1280,4 +1279,5 @@
     <string name="wallpaper_same_on_lock">To samo na ekranie blokady</string>
     <string name="wallpaper_same_on">Jedno zdjęcie na pulpit i ekran blokady. Jest przycinane do środka, a jego kopia zostaje tylko w telefonie.</string>
     <string name="wallpaper_same_off">Nowe zdjęcie trafi tylko na pulpit. Ekran blokady zachowa swoją tapetę. Kopia zdjęcia zostaje tylko w telefonie.</string>
+    <string name="whats_new_question">Co nowego?</string>
 </resources>

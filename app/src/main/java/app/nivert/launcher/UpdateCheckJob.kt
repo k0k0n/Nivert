@@ -28,10 +28,10 @@ class UpdateCheckJob : JobService() {
         private const val LOOK_AGAIN_MS = 15L * 60L * 1000L
 
         /** Pobrana wersja czeka na zgaszony ekran, więc zagląda do niej częściej niż do GitHuba. */
-        fun lookAgainSoon(context: Context) {
+        fun lookAgainSoon(context: Context, afterMs: Long = 0L) {
             context.getSystemService(JobScheduler::class.java)?.schedule(
                 JobInfo.Builder(READY_JOB_ID, ComponentName(context, UpdateCheckJob::class.java))
-                    .setMinimumLatency(LOOK_AGAIN_MS)
+                    .setMinimumLatency(maxOf(LOOK_AGAIN_MS, afterMs))
                     .setRequiresBatteryNotLow(true)
                     .build()
             )

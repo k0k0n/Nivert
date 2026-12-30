@@ -64,7 +64,7 @@ internal fun StartStage.KeepPagesInOrder() {
 
 /** Przycisk domu, wejście na pulpit oraz aktualizacja i zadania otwarte z powiadomienia. */
 @Composable
-internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdateTrigger: Int, openTasksTrigger: Int) {
+internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdateTrigger: Int, showNewsTrigger: Int, openTasksTrigger: Int) {
     LaunchedEffect(Unit) {
         // Bez collectLatest: wyjście w połowie ruchu cofa postęp, a ten sam ruch po prostu leci dalej.
         snapshotFlow { homeEntrance.round }.collect { homeEntrance.play() }
@@ -96,6 +96,10 @@ internal fun StartStage.AnswerHomeAndReturn(homePressTrigger: IntState, runUpdat
             openUpdates()
             OtaHub.runAvailableUpdate(context)
         }
+    }
+    LaunchedEffect(showNewsTrigger) {
+        // Sama strona z listą zmian i przyciskiem. Nic się od tego nie pobiera ani nie instaluje.
+        if (showNewsTrigger > 0) openUpdates()
     }
     LaunchedEffect(openTasksTrigger) {
         if (openTasksTrigger > 0) {
