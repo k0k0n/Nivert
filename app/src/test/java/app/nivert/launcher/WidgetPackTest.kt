@@ -1,5 +1,8 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -82,5 +85,57 @@ class WidgetPackTest {
         TimerHub.setMinutes(context, 3)
         assertEquals("pomodoro ma swój czas", 25 * 60, TimerHub.state.value.remainingSeconds)
         TimerHub.setMode(context, TimerMode.TIMER)
+    }
+
+    private fun count(vararg keys: String): String {
+        DesktopCalculatorState.input("C")
+        keys.forEach(DesktopCalculatorState::input)
+        return DesktopCalculatorState.lastResult
+    }
+
+    @Test fun calculatorCountsPercents() {
+        assertEquals("220", count("2", "0", "0", "+", "1", "0", "%"))
+        assertEquals("0.5", count("5", "0", "%"))
+        assertEquals("procent bez liczby nic nie znaczy", "200", count("2", "0", "0", "+", "%"))
+        assertEquals("cyfra po procencie się nie dopisuje", "0.05", count("5", "%", "7"))
+        assertEquals("12", count("1", "0", "%", "×", "1", "2", "0"))
+    }
+
+    @Test fun calculatorStartsAnewAfterEquals() {
+        assertEquals("7", count("2", "+", "3", "=", "7"))
+        assertEquals("znak liczy dalej od wyniku", "9", count("2", "+", "3", "=", "+", "4"))
+        assertEquals("1.25", count("1", ".", "2", ".", "5"))
+        assertEquals("1", count("1", "2", "⌫"))
+        DesktopCalculatorState.input("C")
+    }
+
+    private val screen = Rect(0f, 0f, 1000f, 2000f)
+
+    @Test fun photoGrowsFromTheCroppedFrameToTheWhole() {
+        val photo = Size(400f, 300f)
+        val frame = Rect(100f, 100f, 300f, 300f)
+        val cropped = photoRect(photo, frame, covers = true)
+        assertTrue("ramka jest pełna", cropped.left <= frame.left && cropped.top <= frame.top && cropped.right >= frame.right && cropped.bottom >= frame.bottom)
+        assertEquals(Rect(0f, 625f, 1000f, 1375f), photoRect(photo, screen, covers = false))
+    }
+
+    @Test fun zoomedPhotoStaysOnTheScreen() {
+        val zoom = PhotoZoom().apply { measured(Size(1000f, 750f), screen.size) }
+        zoom.by(0.5f, Offset(300f, 0f), screen.center)
+        assertEquals("nie mniejsze niż całe", 1f, zoom.scale, 0f)
+        assertEquals("całe się nie rusza", Offset.Zero, zoom.move)
+        zoom.by(2f, Offset(9_000f, 9_000f), screen.center)
+        assertEquals(Offset(500f, 0f), zoom.move)
+        zoom.by(100f, Offset.Zero, screen.center)
+        assertEquals(PhotoZoom.MOST, zoom.scale, 0f)
+    }
+
+    @Test fun frameTakesOverThePhotoFromTheFullScreen() {
+        val turn = PhotoTurn(0L).apply { changed("a", 0L) }
+        turn.show("a")
+        assertNull("to samo zdjęcie nie zmienia się drugi raz", turn.asked)
+        turn.show("b")
+        assertEquals("b", turn.asked)
+        assertEquals(1, turn.indexIn(listOf("a", "b")))
     }
 }

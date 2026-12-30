@@ -28,6 +28,7 @@ class StartOverlayHostTest {
         StartOverlay.Folder("f1"),
         StartOverlay.EditItem("i1"),
         StartOverlay.Card(CardKind.WEATHER, null),
+        StartOverlay.Photo(listOf("a"), "a", PhotoTurn(0L), null),
         StartOverlay.Guide
     ).onEach { coverAllKinds(it) }
 
@@ -39,7 +40,7 @@ class StartOverlayHostTest {
         StartOverlay.DockPicker, is StartOverlay.WhatsNew,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
-        is StartOverlay.EditItem, is StartOverlay.Card, StartOverlay.Guide -> Unit
+        is StartOverlay.EditItem, is StartOverlay.Card, is StartOverlay.Photo, StartOverlay.Guide -> Unit
     }
 
     @Test

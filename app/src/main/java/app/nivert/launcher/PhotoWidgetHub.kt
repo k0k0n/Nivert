@@ -1,5 +1,9 @@
 package app.nivert.launcher
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import android.os.SystemClock
 import android.util.Log
 import android.content.Context
 import android.graphics.Bitmap
@@ -19,6 +23,18 @@ import kotlin.math.abs
 /** Które zdjęcie pokazuje ramka i od kiedy. Przeżywa odejście strony z ekranu i wyjście z launchera. */
 class PhotoTurn(private var since: Long) {
     private var file: String? = null
+
+    /** Zdjęcie przewinięte na całym ekranie, czeka na ramkę. */
+    var asked by mutableStateOf<String?>(null)
+
+    /** Zdjęcie jest na całym ekranie, więc ramka pod nim nie zmienia się sama. */
+    var isOpen by mutableStateOf(false)
+
+    fun show(name: String) {
+        if (file == name) return
+        changed(name, SystemClock.elapsedRealtime())
+        asked = name
+    }
 
     fun indexIn(files: List<String>): Int = files.indexOf(file).coerceAtLeast(0)
 
@@ -58,7 +74,10 @@ object PhotoPace {
 object PhotoWidgetHub {
     private val bitmapCache = object : LruCache<String, ImageBitmap>(10) {}
 
-    private const val SAVED_SIDE = 960
+    /** W ramce widać mniejszą wersję, a zapisana wystarcza na cały ekran. */
+    private const val SAVED_SIDE = 1_600
+    private const val SHOWN_SIDE = 960
+    private const val LARGE_SIDE = 2_400
     private const val THUMB_SIDE = 220
 
     private fun photosDir(context: Context): File =
@@ -126,7 +145,7 @@ object PhotoWidgetHub {
             bitmapCache.get(fileName)?.let { return@withContext it }
         }
         try {
-            val bmp = decode(source(context, fileName) ?: return@withContext null, SAVED_SIDE) ?: return@withContext null
+            val bmp = decode(source(context, fileName) ?: return@withContext null, SHOWN_SIDE) ?: return@withContext null
             val img = bmp.asImageBitmap()
             synchronized(bitmapCache) {
                 bitmapCache.put(fileName, img)
@@ -134,6 +153,16 @@ object PhotoWidgetHub {
             img
         } catch (e: Exception) {
             Log.w("Nivert/Photos", "loadPhoto: błąd pominięty", e)
+            null
+        }
+    }
+
+    /** Na cały ekran. Bez pamięci podręcznej, bo zajmuje kilkanaście megabajtów. */
+    suspend fun loadLarge(context: Context, name: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        try {
+            source(context, name)?.let { decode(it, LARGE_SIDE) }?.asImageBitmap()
+        } catch (e: Exception) {
+            Log.w("Nivert/Photos", "loadLarge: błąd pominięty", e)
             null
         }
     }

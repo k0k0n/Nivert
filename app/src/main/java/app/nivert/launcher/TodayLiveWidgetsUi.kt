@@ -153,28 +153,23 @@ fun ScreenTimeWideWidget(
         label = "screenTimeBars"
     )
 
+    BoxWithConstraints { // Na niskiej karcie ważniejszy jest wykres niż porównanie.
+    val isLow = maxHeight < with(LocalDensity.current) { 94.sp.toDp() } + 40.dp
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = onOpen,
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { onOpen() }
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = str(R.string.screen_time_2),
-                    color = LiquidColors.ink(alpha = 0.54f),
-                    fontSize = 9.sp,
-                    letterSpacing = 1.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = WidgetTitleStyle
                 )
                 Text(
                     text = (if (screenTime.isSystemExact) "" else "~ ") + ScreenTimeHub.formatDuration(screenTime.totalMinutes),
@@ -184,6 +179,15 @@ fun ScreenTimeWideWidget(
                         fontWeight = FontWeight.Light,
                         shadow = GlassStyle.labelShadow
                     )
+                )
+                val change = if (screenTime.isSystemExact && !isLow) againstYesterday(screenTime.totalMinutes, screenTime.yesterdayByNow) else null
+                if (change != null) Text(
+                    text = change,
+                    color = LiquidColors.ink(alpha = 0.80f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -213,7 +217,7 @@ fun ScreenTimeWideWidget(
             }
         }
 
-        HourBars(screenTime.hourlyMinutes, { barProgress }, Modifier.height(38.dp))
+        HourBars(screenTime.hourlyMinutes, { barProgress }, Modifier.weight(1f).padding(vertical = 8.dp))
 
         if (screenTime.topCategories.isNotEmpty()) {
             Row(
@@ -234,7 +238,8 @@ fun ScreenTimeWideWidget(
                             )
                             Text(
                                 text = categoryTitle(cat.name),
-                                color = cat.color,
+                                // Kolor ma kropka, bo jasny napis ginął na jasnej karcie.
+                                color = LiquidColors.ink(alpha = 0.92f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -252,6 +257,7 @@ fun ScreenTimeWideWidget(
             }
         }
     }
+}
 }
 
 private const val RADAR_REST = 0.35f
@@ -294,6 +300,8 @@ fun LocationCompassWideWidget(
         modifier = Modifier
             .fillMaxSize()
             .combinedClickable(
+                interactionSource = null,
+                indication = null,
                 enabled = !isEditMode,
                 onClick = {
                     LocationCompassHub.openMapsApp(

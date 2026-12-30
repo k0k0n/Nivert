@@ -47,6 +47,8 @@ internal sealed interface StartOverlay {
     data class EditItem(val itemId: String) : StartOverlay
     /** Karta wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
     data class Card(val kind: CardKind, val from: Rect?) : StartOverlay
+    /** Zdjęcie z ramki na całym ekranie. [turn] mówi ramce, na którym się skończyło. */
+    data class Photo(val files: List<String>, val name: String, val turn: PhotoTurn, val from: Rect?) : StartOverlay
     /** Przewodnik na cały ekran. Który krok pokazuje, pamięta [app.nivert.launcher.Guide]. */
     data object Guide : StartOverlay
 }
@@ -75,7 +77,8 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     is StartOverlay.LibraryCategory -> 17
     is StartOverlay.Folder -> 18
     is StartOverlay.EditItem -> 19
-    StartOverlay.Guide -> 20
+    is StartOverlay.Photo -> 20
+    StartOverlay.Guide -> 21
 }
 
 /**

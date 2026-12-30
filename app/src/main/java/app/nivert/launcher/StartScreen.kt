@@ -118,6 +118,7 @@ fun StartScreen(
                 // Późniejsze okno leży wyżej.
                 LibraryCategoryWindow()
                 WidgetCardWindow()
+                PhotoWindow()
                 SettingsWindow()
                 FolderWindow()
                 SearchWindow()

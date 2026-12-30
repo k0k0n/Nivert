@@ -1,5 +1,8 @@
 package app.nivert.launcher
 
+import java.text.DecimalFormatSymbols
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -11,7 +14,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -64,57 +66,61 @@ data class WidgetExtras(
     /** Aplikacja, od której przyszło powiadomienie. */
     val appOf: (String) -> AppInfo? = { null },
     /** Dotknięty widżet rośnie w kartę. [Rect] to jego miejsce na ekranie. */
-    val onOpenCard: (CardKind, Rect?) -> Unit = { _, _ -> }
+    val onOpenCard: (CardKind, Rect?) -> Unit = { _, _ -> },
+    val onOpenPhoto: (String, PhotoTurn, Rect?) -> Unit = { _, _, _ -> }
 )
 
 object DesktopCalculatorState {
     var expression by mutableStateOf("")
     var lastResult by mutableStateOf("0")
 
+    /** Po „=” następna cyfra zaczyna nowe działanie, a znak liczy dalej od wyniku. */
+    private var isCounted = false
+
     fun input(token: String) {
+        val fresh = isCounted
+        isCounted = false
         when (token) {
             "C" -> {
                 expression = ""
                 lastResult = "0"
             }
-            "⌫" -> {
-                if (expression.isNotEmpty()) {
-                    expression = expression.dropLast(1)
-                    val eval = MathEvaluator.evaluate(expression)
-                    lastResult = eval ?: if (expression.isEmpty()) "0" else expression
-                }
+            "⌫" -> if (expression.isNotEmpty()) {
+                expression = expression.dropLast(1)
+                lastResult = MathEvaluator.evaluate(expression) ?: expression.ifEmpty { "0" }
             }
-            "=" -> {
-                val eval = MathEvaluator.evaluate(expression)
-                if (eval != null) {
-                    lastResult = eval
-                    expression = eval
-                }
+            "=" -> MathEvaluator.evaluate(expression)?.let {
+                lastResult = it
+                expression = it
+                isCounted = true
             }
-            else -> {
-                val ops = setOf("+", "−", "×", "÷")
-                if (token in ops && expression.isEmpty()) {
-                    if (lastResult != "0") {
-                        expression = lastResult + token
-                    }
-                    return
-                }
-                if (token in ops && expression.isNotEmpty() && expression.last().toString() in ops) {
-                    expression = expression.dropLast(1) + token
-                } else if (token == "." && '.' in expression.takeLastWhile { it.isDigit() || it == '.' }) {
-                    return // Druga kropka w tej samej liczbie psuła całe działanie.
-                } else {
-                    expression += token
-                }
-                val eval = MathEvaluator.evaluate(expression)
-                if (eval != null) {
-                    lastResult = eval
-                } else if (expression.all { it.isDigit() || it == '.' || it == ',' }) {
-                    lastResult = expression
-                }
-            }
+            else -> type(token, fresh)
         }
     }
+
+    private fun type(token: String, fresh: Boolean) {
+        val last = expression.lastOrNull()?.toString()
+        if (token in OPS) {
+            if (expression.isEmpty()) {
+                if (lastResult != "0") expression = lastResult + token
+                return
+            }
+            expression = (if (last in OPS) expression.dropLast(1) else expression) + token
+        } else if (token == "%") {
+            if (last?.single()?.isDigit() != true) return
+            expression += token
+        } else {
+            if (fresh) expression = ""
+            // Druga kropka w tej samej liczbie i cyfra tuż po procencie psują całe działanie.
+            else if (last == "%" || token == "." && '.' in expression.takeLastWhile { it.isDigit() || it == '.' }) return
+            expression += token
+        }
+        val counted = MathEvaluator.evaluate(expression)
+        if (counted != null) lastResult = counted
+        else if (expression.all { it.isDigit() || it == '.' }) lastResult = expression
+    }
+
+    private val OPS = setOf("+", "−", "×", "÷")
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -134,17 +140,9 @@ internal fun MusicSmallWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = {
-                    if (!hasNotificationAccess) {
-                        onOpenNotificationSettings()
-                    } else {
-                        MediaHub.openPlayerApp(context, onLaunchApp)
-                    }
-                },
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) {
+                if (hasNotificationAccess) MediaHub.openPlayerApp(context, onLaunchApp) else onOpenNotificationSettings()
+            }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -232,17 +230,9 @@ internal fun MusicWideWidget(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = {
-                    if (!hasNotificationAccess) {
-                        onOpenNotificationSettings()
-                    } else {
-                        MediaHub.openPlayerApp(context, onLaunchApp)
-                    }
-                },
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) {
+                if (hasNotificationAccess) MediaHub.openPlayerApp(context, onLaunchApp) else onOpenNotificationSettings()
+            }
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -277,10 +267,7 @@ internal fun MusicWideWidget(
                 ) {
                     Text(
                         text = if (media.isPlaying) str(R.string.now_playing) else str(R.string.player),
-                        color = LiquidColors.ink(alpha = 0.80f),
-                        fontSize = 10.sp,
-                        letterSpacing = 1.1.sp,
-                        fontWeight = FontWeight.SemiBold
+                        style = WidgetTitleStyle
                     )
                     if (media.isPlaying && isLiveActive) {
                         LiveMusicEqualizer()
@@ -436,8 +423,11 @@ fun CalculatorWideWidget(
     isEditMode: Boolean
 ) {
     val context = LocalContext.current
+    val copied = str(R.string.calculator_result)
     val expression = DesktopCalculatorState.expression
-    val display = DesktopCalculatorState.lastResult
+    // W działaniu stoi zawsze kropka, a na klawiszu i w wyniku znak z języka aplikacji.
+    val point = remember { DecimalFormatSymbols.getInstance(AppText.locale).decimalSeparator }
+    val display = DesktopCalculatorState.lastResult.replace('.', point)
 
     val keypadRows = remember {
         listOf(
@@ -448,6 +438,8 @@ fun CalculatorWideWidget(
         )
     }
 
+    BoxWithConstraints {
+    val isLow = maxHeight < with(LocalDensity.current) { 78.sp.toDp() } + 40.dp
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
@@ -462,13 +454,10 @@ fun CalculatorWideWidget(
             Column {
                 Text(
                     text = str(R.string.calculator),
-                    color = LiquidColors.ink(alpha = 0.50f),
-                    fontSize = 9.sp,
-                    letterSpacing = 1.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = WidgetTitleStyle
                 )
                 Text(
-                    text = expression.ifEmpty { "0" },
+                    text = expression.ifEmpty { "0" }.replace('.', point),
                     color = LiquidColors.ink(alpha = 0.65f),
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -484,7 +473,8 @@ fun CalculatorWideWidget(
                         shadow = GlassStyle.labelShadow
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (isEditMode) Modifier else Modifier.silentClick { ClipboardHelper.copyText(context, copied, display) }
                 )
             }
 
@@ -501,14 +491,23 @@ fun CalculatorWideWidget(
                         modifier = Modifier.weight(1f)
                     )
                     CalcMiniKey(
-                        text = "⌫",
+                        text = "",
+                        icon = LiquidIconKind.BACKSPACE,
                         accent = true,
                         enabled = !isEditMode,
                         onClick = { DesktopCalculatorState.input("⌫") },
                         modifier = Modifier.weight(1f)
                     )
+                    CalcMiniKey(
+                        text = "%",
+                        accent = true,
+                        enabled = !isEditMode,
+                        onClick = { DesktopCalculatorState.input("%") },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                Box(
+                // Na niskiej karcie kopiuje samo stuknięcie w wynik.
+                if (!isLow) Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -516,7 +515,7 @@ fun CalculatorWideWidget(
                         .background(LiquidColors.ink(alpha = 0.16f))
                         .border(0.8.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(10.dp))
                         .clickable(enabled = !isEditMode) {
-                            ClipboardHelper.copyText(context, str(R.string.calculator_result), display)
+                            ClipboardHelper.copyText(context, copied, display)
                         }
                         .padding(vertical = 4.dp)
                 ) {
@@ -569,9 +568,9 @@ fun CalculatorWideWidget(
                                 }
                         ) {
                             Text(
-                                text = keyLabel,
+                                text = if (keyLabel == ".") point.toString() else keyLabel,
                                 color = LiquidColors.Ink,
-                                fontSize = 13.sp,
+                                fontSize = 15.sp,
                                 fontWeight = if (isOp) FontWeight.Bold else FontWeight.Medium
                             )
                         }
@@ -579,6 +578,7 @@ fun CalculatorWideWidget(
                 }
             }
         }
+    }
     }
 }
 
@@ -588,11 +588,14 @@ private fun CalcMiniKey(
     accent: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: LiquidIconKind? = null
 ) {
+    val spoken = if (icon == null) text else str(R.string.delete_last)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .semantics { contentDescription = spoken }
             .clip(RoundedCornerShape(10.dp))
             .background(LiquidColors.ink(alpha = if (accent) 0.18f else 0.10f))
             .border(0.7.dp, LiquidColors.inkLine(alpha = 0.34f), RoundedCornerShape(10.dp))
@@ -602,9 +605,10 @@ private fun CalcMiniKey(
         Text(
             text = text,
             color = LiquidColors.Ink,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
+        if (icon != null) LiquidIcon(icon, size = 14.dp, tint = LiquidColors.Ink)
     }
 }
 
@@ -650,9 +654,7 @@ fun NotesChecklistWidget(
         ) {
             Text(
                 text = if (isWide) str(R.string.notes_and_checklist, pendingCount) else str(R.string.checklist),
-                color = LiquidColors.ink(alpha = 0.82f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = WidgetTitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -766,11 +768,7 @@ fun CalendarEventsWideWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = if (hasCalendarAccess) onOpen else onRequestPermission,
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { if (hasCalendarAccess) onOpen() else onRequestPermission() }
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -779,9 +777,7 @@ fun CalendarEventsWideWidget(
         ) {
             Text(
                 text = str(R.string.calendar, todayLabel),
-                color = LiquidColors.ink(alpha = 0.82f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = WidgetTitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -929,7 +925,7 @@ fun TimerSmallWidget(
                     TimerHub.togglePomodoroPhase(context)
                 }
             }
-            TimerMiniChip("↺", !isEditMode, Modifier.weight(0.70f)) { TimerHub.reset(context) }
+            TimerMiniChip("", !isEditMode, Modifier.weight(0.70f), LiquidIconKind.REFRESH) { TimerHub.reset(context) }
         }
     }
 }
@@ -939,17 +935,21 @@ private fun TimerMiniChip(
     label: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    icon: LiquidIconKind? = null,
     onClick: () -> Unit
 ) {
+    val spoken = if (icon == null) label else str(R.string.reset_timer)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .semantics { contentDescription = spoken }
             .clip(RoundedCornerShape(8.dp))
             .background(LiquidColors.ink(alpha = 0.15f))
             .border(0.7.dp, LiquidColors.inkLine(alpha = 0.36f), RoundedCornerShape(8.dp))
             .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 3.dp)
     ) {
+        // Pusty napis pilnuje, żeby przycisk ze znakiem był tak samo wysoki.
         Text(
             text = label,
             color = LiquidColors.Ink,
@@ -957,6 +957,7 @@ private fun TimerMiniChip(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
+        if (icon != null) LiquidIcon(icon, size = 12.dp, tint = LiquidColors.Ink)
     }
 }
 

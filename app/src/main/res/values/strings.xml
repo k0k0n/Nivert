@@ -77,7 +77,7 @@
     <string name="work">WORK #%1$s</string>
     <string name="pause_2">Pause</string>
     <string name="start_2">Start</string>
-    <string name="reset_stopwatch">↺ Reset stopwatch</string>
+    <string name="reset_stopwatch">Reset stopwatch</string>
     <string name="work_25m">→ Work 25m</string>
     <string name="break_5m">→ Break 5m</string>
     <string name="no_active_player">No active player</string>
@@ -97,13 +97,13 @@
     <string name="allow_access">Allow access</string>
     <string name="tap_to_open">Tap to open</string>
     <string name="tap_to_connect_to_the_player">Tap to connect a player →</string>
-    <string name="now_playing">NOW PLAYING</string>
-    <string name="player">PLAYER</string>
+    <string name="now_playing">Now playing</string>
+    <string name="player">Player</string>
     <string name="connect_to_the_player">Connect to the player</string>
     <string name="nothing_is_playing">Nothing is playing</string>
     <string name="tap_to_allow_access">Tap to allow access</string>
     <string name="tap_the_cover_to_start">Tap the cover to start</string>
-    <string name="calculator">CALCULATOR</string>
+    <string name="calculator">Calculator</string>
     <string name="calculator_result">Calculator result</string>
     <string name="copy">Copy</string>
     <string name="notes_and_checklist">Notes and checklist (%1$s)</string>
@@ -256,7 +256,7 @@
     <string name="one_tap">One tap</string>
     <string name="unit">Unit</string>
     <string name="e_g_glasses">e.g. glasses</string>
-    <string name="device_batteries">DEVICE BATTERIES</string>
+    <string name="device_batteries">Device batteries</string>
     <string name="charging_2">⚡ Charging</string>
     <string name="phone">Phone</string>
     <string name="allow_bluetooth_access">Allow Bluetooth access</string>
@@ -264,18 +264,18 @@
     <string name="no_bluetooth_devices_connected">No Bluetooth devices connected</string>
     <string name="step_counter">Step counter</string>
     <string name="tap_to_allow_the_step_sensor">Tap to allow the step sensor</string>
-    <string name="steps">STEPS</string>
-    <string name="activity_today">ACTIVITY TODAY</string>
+    <string name="steps">Steps</string>
+    <string name="activity_today">Activity today</string>
     <string name="goal">Goal: %1$s</string>
-    <string name="countdown_and_habits">COUNTDOWN AND HABITS</string>
-    <string name="habits_and_dates">HABITS AND DATES</string>
+    <string name="countdown_and_habits">Countdown and habits</string>
+    <string name="habits_and_dates">Habits and dates</string>
     <string name="in_d">in %1$s d</string>
     <string name="today_2">TODAY!</string>
     <string name="d_ago">%1$s d ago</string>
     <string name="set_a_countdown">＋ Set a countdown</string>
     <string name="tap_edit_to_add_habits">Tap Edit to add habits</string>
-    <string name="currency_rates">CURRENCY RATES</string>
-    <string name="quick_contacts">QUICK CONTACTS</string>
+    <string name="currency_rates">Currency rates</string>
+    <string name="quick_contacts">Quick contacts</string>
     <string name="tap_to_pin_up_to_4">＋ Tap to pin up to 4 favourite contacts</string>
     <string name="disk">Disk</string>
     <string name="gb_free">%1$s GB free</string>
@@ -826,7 +826,7 @@
     <string name="ram_chart">RAM over the last minute, now %1$d%%</string>
     <string name="notification_listener_label">Nivert Notifications</string>
     <string name="since_midnight">since midnight</string>
-    <string name="screen_time_2">SCREEN TIME</string>
+    <string name="screen_time_2">Screen time</string>
     <string name="exact_time">Exact time →</string>
     <string name="today_3">Today</string>
     <string name="open_in_maps">Open in Maps</string>
@@ -1265,4 +1265,7 @@
     <string name="clear_notification">Clear notification: %1$s</string>
     <string name="call_someone">Call: %1$s</string>
     <string name="message_someone">Message: %1$s</string>
+    <string name="reset_timer">Reset</string>
+    <string name="delete_last">Delete last character</string>
+    <string name="photo_full_screen">Full screen</string>
 </resources>

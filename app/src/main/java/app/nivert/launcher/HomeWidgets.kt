@@ -1019,9 +1019,8 @@ fun WidgetCard(
     }
 
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val openCard: (CardKind) -> Unit = { kind ->
-        widgetExtras.onOpenCard(kind, place[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) })
-    }
+    fun cardPlace(): Rect? = place[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+    val openCard: (CardKind) -> Unit = { kind -> widgetExtras.onOpenCard(kind, cardPlace()) }
     val contentPadding = when (widgetType) {
         WidgetType.PHOTO_SMALL, WidgetType.PHOTO_WIDE, WidgetType.PHOTO_LARGE -> NoPadding
         WidgetType.AT_A_GLANCE_SLIM -> PaddingValues(horizontal = 14.dp, vertical = 6.dp)
@@ -1091,6 +1090,7 @@ fun WidgetCard(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                     onPickPhotos = widgetExtras.onPickPhotoWidgetImages,
+                    onOpenPhoto = { name -> widgetExtras.onOpenPhoto(name, PhotoTurn.of(widgetType.name, SystemClock.elapsedRealtime()), cardPlace()) },
                     onLongClick = onEnterEditMode,
                     turn = remember(widgetType) { PhotoTurn.of(widgetType.name, SystemClock.elapsedRealtime()) }
                 )
@@ -1158,11 +1158,15 @@ fun WidgetCard(
                     onToggleItem = widgetExtras.onToggleChecklistItem,
                     onOpenEditor = { openCard(CardKind.TASKS) }
                 )
-                WidgetType.CALENDAR_SMALL -> CalendarSmallWidget(
-                    isEditMode = isEditMode,
-                    onOpen = { openCard(CardKind.CALENDAR) },
-                    onLongClick = onEnterEditMode
-                )
+                WidgetType.CALENDAR_SMALL -> {
+                    val events by CalendarHub.events.collectAsStateWithLifecycle()
+                    CalendarSmallWidget(
+                        next = events.firstOrNull().takeIf { widgetExtras.hasCalendarAccess },
+                        isEditMode = isEditMode,
+                        onOpen = { openCard(CardKind.CALENDAR) },
+                        onLongClick = onEnterEditMode
+                    )
+                }
                 WidgetType.CALENDAR_WIDE -> {
                     val calendarEvents by CalendarHub.events.collectAsStateWithLifecycle()
                     CalendarEventsWideWidget(
@@ -1393,11 +1397,7 @@ private fun WeatherSmallWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = { onOpen() },
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { onOpen() }
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1488,11 +1488,7 @@ private fun WeatherWideWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = { onOpen() },
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { onOpen() }
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1807,11 +1803,7 @@ private fun BatterySmallWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = onOpen,
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { onOpen() }
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -1843,7 +1835,7 @@ private fun BatterySmallWidget(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (isCharging) {
-                    Text(text = "⚡", color = LiquidColors.Ink, fontSize = 11.sp)
+                    LiquidIcon(LiquidIconKind.BOLT, size = 13.dp, tint = LiquidColors.Ink)
                 }
                 Text(
                     text = "$level%",
@@ -1868,6 +1860,8 @@ private fun BatterySmallWidget(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CalendarSmallWidget(
+    /** Najbliższe wydarzenie. Null, gdy nic nie ma albo kalendarz nie jest połączony. */
+    next: CalendarEventItem?,
     isEditMode: Boolean,
     onOpen: () -> Unit,
     onLongClick: () -> Unit
@@ -1897,11 +1891,7 @@ private fun CalendarSmallWidget(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxSize()
-            .combinedClickable(
-                enabled = !isEditMode,
-                onClick = onOpen,
-                onLongClick = onLongClick
-            )
+            .cardClick(!isEditMode, onLongClick) { onOpen() }
     ) {
         Text(
             text = dayShort,
@@ -1923,13 +1913,22 @@ private fun CalendarSmallWidget(
             )
         )
 
-        Text(
-            text = monthName,
-            color = LiquidColors.ink(alpha = 0.82f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1
-        )
+        Column {
+            Text(
+                text = monthName,
+                color = LiquidColors.ink(alpha = 0.82f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1
+            )
+            if (next != null) MarqueeText(
+                text = "${next.timeLabel} • ${next.title}",
+                color = LiquidColors.Ink,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
 
@@ -1960,9 +1959,7 @@ private fun NotificationsWideWidget(
         ) {
             Text(
                 text = str(R.string.notifications_2),
-                color = LiquidColors.ink(alpha = 0.78f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+                style = WidgetTitleStyle
             )
             if (totalCount > 0) {
                 Box(
@@ -1987,11 +1984,7 @@ private fun NotificationsWideWidget(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .combinedClickable(
-                        enabled = !isEditMode,
-                        onClick = onOpenNotificationSettings,
-                        onLongClick = onLongClick
-                    )
+                    .cardClick(!isEditMode, onLongClick) { onOpenNotificationSettings() }
             ) {
                 Text(
                     text = str(R.string.tap_to_allow_notification_access),
@@ -2006,11 +1999,7 @@ private fun NotificationsWideWidget(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .combinedClickable(
-                        enabled = !isEditMode,
-                        onClick = { WidgetAppLauncher.expandNotificationShade(context) },
-                        onLongClick = onLongClick
-                    )
+                    .cardClick(!isEditMode, onLongClick) { WidgetAppLauncher.expandNotificationShade(context) }
             ) {
                 Text(
                     text = str(R.string.no_new_notifications),
@@ -2129,7 +2118,8 @@ private fun ClockAnalogSmallWidget(
             while (true) {
                 now = LocalTime.now()
                 todayDay = LocalDate.now().dayOfMonth.toString()
-                delay(1000L)
+                // Bez sekundnika: karta rysuje się raz na minutę, a nie co sekundę.
+                delay(LiveTicks.untilNextMinute(System.currentTimeMillis()))
             }
         }
     }
@@ -2196,8 +2186,7 @@ private fun ClockAnalogSmallWidget(
                 )
             }
 
-            val sec = now.second.toFloat()
-            val min = now.minute.toFloat() + sec / 60f
+            val min = now.minute.toFloat()
             val hr = (now.hour % 12).toFloat() + min / 60f
 
             // Hour hand
@@ -2209,36 +2198,20 @@ private fun ClockAnalogSmallWidget(
                     center.x + (cos(hrRad) * radius * 0.50f).toFloat(),
                     center.y + (sin(hrRad) * radius * 0.50f).toFloat()
                 ),
-                strokeWidth = 3.2.dp.toPx(),
+                strokeWidth = 3.6.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
             // Minute hand
             val minRad = (min * 6.0 - 90.0) * PI / 180.0
             drawLine(
-                color = LiquidColors.ink(alpha = 0.92f),
+                color = accentColor,
                 start = center,
                 end = Offset(
                     center.x + (cos(minRad) * radius * 0.72f).toFloat(),
                     center.y + (sin(minRad) * radius * 0.72f).toFloat()
                 ),
                 strokeWidth = 2.2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-
-            // Second hand
-            val secRad = (sec * 6.0 - 90.0) * PI / 180.0
-            drawLine(
-                color = accentColor,
-                start = Offset(
-                    center.x - (cos(secRad) * radius * 0.14f).toFloat(),
-                    center.y - (sin(secRad) * radius * 0.14f).toFloat()
-                ),
-                end = Offset(
-                    center.x + (cos(secRad) * radius * 0.78f).toFloat(),
-                    center.y + (sin(secRad) * radius * 0.78f).toFloat()
-                ),
-                strokeWidth = 1.3.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
@@ -2285,6 +2258,7 @@ private fun PhotoFrameWidget(
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onPickPhotos: () -> Unit,
+    onOpenPhoto: (String) -> Unit,
     onLongClick: () -> Unit,
     turn: PhotoTurn
 ) {
@@ -2301,12 +2275,19 @@ private fun PhotoFrameWidget(
     // Czas od ostatniej zmiany liczy się także pod innymi aplikacjami. Gdy minął, zdjęcie zmienia się chwilę po
     // powrocie na pulpit, a nie dopiero po całym odstępie patrzenia na ekran.
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(photoFiles, autoRotate, every, isLiveActive, owner, currentIndex) {
-        if (autoRotate && photoFiles.size > 1 && isLiveActive) owner.whileOnTop {
+    LaunchedEffect(photoFiles, autoRotate, every, isLiveActive, owner, currentIndex, turn.isOpen) {
+        if (autoRotate && !turn.isOpen && photoFiles.size > 1 && isLiveActive) owner.whileOnTop {
             delay(turn.untilNext(SystemClock.elapsedRealtime(), every))
             touched = null
             next()
         }
+    }
+
+    // Na całym ekranie przewinięto dalej, więc ramka też ma to zdjęcie.
+    LaunchedEffect(turn.asked, photoFiles) {
+        val at = photoFiles.indexOf(turn.asked)
+        turn.asked = null
+        if (at >= 0) currentIndex = at
     }
 
     // Poprzednie zdjęcie zostaje, aż wczyta się nowe: bez pustej ramki między nimi.
@@ -2337,7 +2318,7 @@ private fun PhotoFrameWidget(
                             } else if (photoFiles.size > 1) {
                                 next()
                             } else {
-                                onPickPhotos()
+                                onOpenPhoto(photoFiles.first())
                             }
                         },
                         onLongClick = onLongClick
@@ -2366,7 +2347,7 @@ private fun PhotoFrameWidget(
                         )
                     )
             )
-            if (!isEditMode && !folder) {
+            if (!isEditMode) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2374,7 +2355,7 @@ private fun PhotoFrameWidget(
                         .align(Alignment.BottomEnd)
                         .padding(10.dp)
                 ) {
-                    if (photoFiles.size > 1) {
+                    if (photoFiles.size > 1 && !folder) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -2390,17 +2371,8 @@ private fun PhotoFrameWidget(
                             )
                         }
                     }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.48f))
-                            .border(0.8.dp, Color.White.copy(alpha = 0.48f), CircleShape)
-                            .clickable { onPickPhotos() }
-                    ) {
-                        LiquidIcon(LiquidIconKind.PLUS, size = 11.dp, tint = Color.White)
-                    }
+                    if (!folder) PhotoButton(LiquidIconKind.PLUS, str(R.string.choose_photos), onPickPhotos)
+                    PhotoButton(LiquidIconKind.RESIZE, str(R.string.photo_full_screen)) { activeFile?.let(onOpenPhoto) }
                 }
             }
         } else {
@@ -2437,6 +2409,20 @@ private fun PhotoFrameWidget(
             }
         }
     }
+}
+
+@Composable
+private fun PhotoButton(icon: LiquidIconKind, spoken: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.48f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.48f), CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = spoken }
+    ) { LiquidIcon(icon, size = 14.dp, tint = Color.White) }
 }
 
 private const val MOST_MISSES = 5

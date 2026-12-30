@@ -1,5 +1,8 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -147,6 +150,8 @@ fun WeatherLargeWidget(
     onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    BoxWithConstraints { // Na niskiej karcie procenty przy godzinach wypchnęłyby ostatni dzień.
+    val isLow = maxHeight < with(LocalDensity.current) { 110.sp.toDp() } + 150.dp
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
@@ -170,7 +175,7 @@ fun WeatherLargeWidget(
                     text = if (isLoading) str(R.string.loading_weather, cityFallback) else str(R.string.tap_to_refresh_the_weather),
                     color = LiquidColors.weatherInk(alpha = 0.78f),
                     fontSize = 13.sp,
-                    modifier = Modifier.clickable(enabled = !isEditMode) { onRefresh() }
+                    modifier = if (isEditMode) Modifier else Modifier.silentClick(onRefresh)
                 )
             }
         } else {
@@ -183,11 +188,8 @@ fun WeatherLargeWidget(
             ) {
                 Column {
                     Text(
-                        text = weather.cityName.uppercase(),
-                        color = LiquidColors.weatherInk(alpha = 0.84f),
-                        fontSize = 11.sp,
-                        letterSpacing = 1.1.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = weather.cityName,
+                        style = WidgetTitleStyle.copy(color = LiquidColors.weatherInk(alpha = 0.84f))
                     )
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -213,7 +215,7 @@ fun WeatherLargeWidget(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .padding(top = 4.dp)
-                                .clickable { onRefresh() }
+                                .silentClick(onRefresh)
                         ) {
                             LiquidIcon(LiquidIconKind.REFRESH, size = 11.dp, tint = LiquidColors.weatherInk(alpha = 0.68f))
                             Text(str(R.string.refresh), color = LiquidColors.weatherInk(alpha = 0.68f), fontSize = 10.sp)
@@ -230,18 +232,18 @@ fun WeatherLargeWidget(
                     .background(LiquidColors.weatherInk(alpha = 0.09f))
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Text("💨 ${Degrees.wind(weather.windKmh)}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
-                Text("💧 ${weather.humidity}%", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                IconFact(LiquidIconKind.WIND, "${Degrees.wind(weather.windKmh)}", LiquidColors.weatherInk(alpha = 0.90f), 11.sp)
+                IconFact(LiquidIconKind.DROP, "${weather.humidity}%", LiquidColors.weatherInk(alpha = 0.90f), 11.sp)
                 if (weather.sunrise.isNotBlank()) {
-                    Text("🌅 ${weather.sunrise}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                    IconFact(LiquidIconKind.SUNRISE, "${weather.sunrise}", LiquidColors.weatherInk(alpha = 0.90f), 11.sp)
                 }
                 if (weather.sunset.isNotBlank()) {
-                    Text("🌇 ${weather.sunset}", color = LiquidColors.weatherInk(alpha = 0.86f), fontSize = 10.5.sp)
+                    IconFact(LiquidIconKind.SUNSET, "${weather.sunset}", LiquidColors.weatherInk(alpha = 0.90f), 11.sp)
                 }
             }
 
             val curvePts = weather.hourly.take(6)
-            val rainy = curvePts.any { it.rainChance >= RAIN_WORTH_SAYING }
+            val rainy = !isLow && curvePts.any { it.rainChance >= RAIN_WORTH_SAYING }
             if (curvePts.size >= 2) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Canvas(modifier = Modifier.fillMaxWidth().height(42.dp)) {
@@ -334,6 +336,7 @@ fun WeatherLargeWidget(
             }
         }
     }
+}
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -574,7 +577,7 @@ fun TimerWideWidget(
                         TimerWideChip("−1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, -60) }
                         TimerWideChip("+1m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, 60) }
                         TimerWideChip("+5m", !isEditMode, Modifier.weight(1f)) { TimerHub.addSeconds(context, 300) }
-                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.75f)) { TimerHub.reset(context) }
+                        TimerWideChip("", !isEditMode, Modifier.weight(0.75f), LiquidIconKind.REFRESH) { TimerHub.reset(context) }
                     }
                     TimerMode.STOPWATCH -> {
                         TimerWideChip(str(R.string.reset_stopwatch), !isEditMode, Modifier.weight(1f)) { TimerHub.reset(context) }
@@ -585,7 +588,7 @@ fun TimerWideWidget(
                             !isEditMode,
                             Modifier.weight(1.3f)
                         ) { TimerHub.togglePomodoroPhase(context) }
-                        TimerWideChip("↺", !isEditMode, Modifier.weight(0.6f)) { TimerHub.reset(context) }
+                        TimerWideChip("", !isEditMode, Modifier.weight(0.6f), LiquidIconKind.REFRESH) { TimerHub.reset(context) }
                     }
                 }
             }
@@ -612,11 +615,14 @@ private fun TimerWideChip(
     label: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    icon: LiquidIconKind? = null,
     onClick: () -> Unit
 ) {
+    val spoken = if (icon == null) label else str(R.string.reset_timer)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .semantics { contentDescription = spoken }
             .clip(RoundedCornerShape(10.dp))
             .background(LiquidColors.ink(alpha = 0.13f))
             .border(0.7.dp, LiquidColors.inkLine(alpha = 0.32f), RoundedCornerShape(10.dp))
@@ -631,6 +637,7 @@ private fun TimerWideChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (icon != null) LiquidIcon(icon, size = 13.dp, tint = LiquidColors.Ink)
     }
 }
 

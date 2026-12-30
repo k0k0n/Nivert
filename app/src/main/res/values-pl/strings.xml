@@ -76,7 +76,7 @@
     <string name="work">PRACA #%1$s</string>
     <string name="pause_2">Pauza</string>
     <string name="start_2">Start</string>
-    <string name="reset_stopwatch">↺ Wyzeruj stoper</string>
+    <string name="reset_stopwatch">Wyzeruj stoper</string>
     <string name="work_25m">→ Praca 25m</string>
     <string name="break_5m">→ Przerwa 5m</string>
     <string name="no_active_player">Brak aktywnego odtwarzacza</string>
@@ -96,13 +96,13 @@
     <string name="allow_access">Włącz dostęp</string>
     <string name="tap_to_open">Dotknij, aby otworzyć</string>
     <string name="tap_to_connect_to_the_player">Dotknij, aby połączyć z odtwarzaczem →</string>
-    <string name="now_playing">TERAZ GRA</string>
-    <string name="player">ODTWARZACZ</string>
+    <string name="now_playing">Teraz gra</string>
+    <string name="player">Odtwarzacz</string>
     <string name="connect_to_the_player">Połącz z odtwarzaczem</string>
     <string name="nothing_is_playing">Nic nie gra</string>
     <string name="tap_to_allow_access">Dotknij, aby włączyć dostęp</string>
     <string name="tap_the_cover_to_start">Dotknij okładki, aby uruchomić</string>
-    <string name="calculator">KALKULATOR</string>
+    <string name="calculator">Kalkulator</string>
     <string name="calculator_result">Wynik kalkulatora</string>
     <string name="copy">Kopiuj</string>
     <string name="notes_and_checklist">Notatki i Checklista (%1$s)</string>
@@ -255,7 +255,7 @@
     <string name="one_tap">Jedno dotknięcie</string>
     <string name="unit">Jednostka</string>
     <string name="e_g_glasses">np. szkl.</string>
-    <string name="device_batteries">BATERIE URZĄDZEŃ</string>
+    <string name="device_batteries">Baterie urządzeń</string>
     <string name="charging_2">⚡ Ładowanie</string>
     <string name="phone">Telefon</string>
     <string name="allow_bluetooth_access">Włącz dostęp Bluetooth</string>
@@ -263,18 +263,18 @@
     <string name="no_bluetooth_devices_connected">Brak podpiętych urządzeń BT</string>
     <string name="step_counter">Krokomierz</string>
     <string name="tap_to_allow_the_step_sensor">Dotknij, aby zezwolić na czujnik kroków</string>
-    <string name="steps">KROKI</string>
-    <string name="activity_today">AKTYWNOŚĆ DZIŚ</string>
+    <string name="steps">Kroki</string>
+    <string name="activity_today">Aktywność dziś</string>
     <string name="goal">Cel: %1$s</string>
-    <string name="countdown_and_habits">ODLICZANIE I NAWYKI</string>
-    <string name="habits_and_dates">NAWYKI I DATY</string>
+    <string name="countdown_and_habits">Odliczanie i nawyki</string>
+    <string name="habits_and_dates">Nawyki i daty</string>
     <string name="in_d">za %1$s d</string>
     <string name="today_2">DZIŚ!</string>
     <string name="d_ago">%1$s d temu</string>
     <string name="set_a_countdown">＋ Ustaw odliczanie</string>
     <string name="tap_edit_to_add_habits">Dotknij Edytuj, aby dodać nawyki</string>
-    <string name="currency_rates">KURSY WALUT</string>
-    <string name="quick_contacts">SZYBKIE KONTAKTY</string>
+    <string name="currency_rates">Kursy walut</string>
+    <string name="quick_contacts">Szybkie kontakty</string>
     <string name="tap_to_pin_up_to_4">＋ Dotknij, aby przypiąć do 4 ulubionych kontaktów</string>
     <string name="disk">Dysk</string>
     <string name="gb_free">Wolne %1$s GB</string>
@@ -825,7 +825,7 @@
     <string name="ram_chart">RAM z ostatniej minuty, teraz %1$d%%</string>
     <string name="notification_listener_label">Nivert Powiadomienia</string>
     <string name="since_midnight">od północy</string>
-    <string name="screen_time_2">CZAS PRZED EKRANEM</string>
+    <string name="screen_time_2">Czas przed ekranem</string>
     <string name="exact_time">Dokładny czas →</string>
     <string name="today_3">Dzisiaj</string>
     <string name="open_in_maps">Otwórz w Mapach</string>
@@ -1300,4 +1300,7 @@
     <string name="clear_notification">Usuń powiadomienie: %1$s</string>
     <string name="call_someone">Zadzwoń: %1$s</string>
     <string name="message_someone">Napisz: %1$s</string>
+    <string name="reset_timer">Ustaw od nowa</string>
+    <string name="delete_last">Usuń ostatni znak</string>
+    <string name="photo_full_screen">Na cały ekran</string>
 </resources>

@@ -876,7 +876,13 @@ enum class LiquidIconKind {
     RESIZE,
     BRIEFCASE,
     MOON,
-    PICTURE
+    PICTURE,
+    WIND,
+    DROP,
+    SUNRISE,
+    SUNSET,
+    HOURGLASS,
+    BOLT
 }
 
 @Composable
@@ -1117,13 +1123,19 @@ fun LiquidIcon(
             }
 
             LiquidIconKind.FLAME -> {
+                // Dwa języki i wcięcie między nimi, bo jeden gładki kształt wyglądał jak kropla.
                 val p = Path().apply {
-                    moveTo(w * 0.52f, h * 0.16f)
-                    quadraticTo(w * 0.82f, h * 0.44f, w * 0.72f, h * 0.72f)
-                    quadraticTo(w * 0.62f, h * 0.86f, w * 0.50f, h * 0.86f)
-                    quadraticTo(w * 0.26f, h * 0.84f, w * 0.28f, h * 0.58f)
-                    quadraticTo(w * 0.30f, h * 0.38f, w * 0.52f, h * 0.16f)
+                    moveTo(w * 0.47f, h * 0.10f)
+                    cubicTo(w * 0.52f, h * 0.30f, w * 0.80f, h * 0.42f, w * 0.80f, h * 0.64f)
+                    cubicTo(w * 0.80f, h * 0.82f, w * 0.67f, h * 0.91f, w * 0.50f, h * 0.91f)
+                    cubicTo(w * 0.33f, h * 0.91f, w * 0.20f, h * 0.81f, w * 0.20f, h * 0.64f)
+                    cubicTo(w * 0.20f, h * 0.52f, w * 0.25f, h * 0.44f, w * 0.31f, h * 0.36f)
+                    cubicTo(w * 0.33f, h * 0.44f, w * 0.36f, h * 0.48f, w * 0.42f, h * 0.50f)
+                    cubicTo(w * 0.38f, h * 0.36f, w * 0.40f, h * 0.20f, w * 0.47f, h * 0.10f)
                     close()
+                    moveTo(w * 0.50f, h * 0.91f)
+                    cubicTo(w * 0.36f, h * 0.84f, w * 0.40f, h * 0.70f, w * 0.52f, h * 0.60f)
+                    cubicTo(w * 0.62f, h * 0.70f, w * 0.64f, h * 0.84f, w * 0.50f, h * 0.91f)
                 }
                 drawPath(p, tint, style = stroke)
             }
@@ -1197,6 +1209,84 @@ fun LiquidIcon(
                     lineTo(w * 0.86f, h * 0.55f)
                 }
                 drawPath(p, tint, style = stroke)
+            }
+
+            LiquidIconKind.WIND -> {
+                val p = Path().apply {
+                    moveTo(w * 0.12f, h * 0.40f)
+                    lineTo(w * 0.56f, h * 0.40f)
+                    cubicTo(w * 0.74f, h * 0.40f, w * 0.74f, h * 0.16f, w * 0.57f, h * 0.17f)
+                    cubicTo(w * 0.49f, h * 0.18f, w * 0.46f, h * 0.23f, w * 0.46f, h * 0.28f)
+                    moveTo(w * 0.12f, h * 0.58f)
+                    lineTo(w * 0.74f, h * 0.58f)
+                    cubicTo(w * 0.92f, h * 0.58f, w * 0.92f, h * 0.84f, w * 0.74f, h * 0.83f)
+                    cubicTo(w * 0.67f, h * 0.82f, w * 0.64f, h * 0.78f, w * 0.64f, h * 0.73f)
+                    moveTo(w * 0.24f, h * 0.76f)
+                    lineTo(w * 0.46f, h * 0.76f)
+                }
+                drawPath(p, tint, style = stroke)
+            }
+
+            LiquidIconKind.DROP -> {
+                val p = Path().apply {
+                    moveTo(w * 0.50f, h * 0.12f)
+                    cubicTo(w * 0.60f, h * 0.30f, w * 0.80f, h * 0.44f, w * 0.80f, h * 0.60f)
+                    cubicTo(w * 0.80f, h * 0.78f, w * 0.66f, h * 0.89f, w * 0.50f, h * 0.89f)
+                    cubicTo(w * 0.34f, h * 0.89f, w * 0.20f, h * 0.78f, w * 0.20f, h * 0.60f)
+                    cubicTo(w * 0.20f, h * 0.44f, w * 0.40f, h * 0.30f, w * 0.50f, h * 0.12f)
+                    close()
+                }
+                drawPath(p, tint, style = stroke)
+            }
+
+            // Słońce nad horyzontem i strzałka, w którą stronę idzie.
+            LiquidIconKind.SUNRISE, LiquidIconKind.SUNSET -> {
+                val tip = if (kind == LiquidIconKind.SUNRISE) 0.12f else 0.38f
+                val back = if (kind == LiquidIconKind.SUNRISE) 0.24f else 0.26f
+                val p = Path().apply {
+                    moveTo(w * 0.12f, h * 0.82f)
+                    lineTo(w * 0.88f, h * 0.82f)
+                    moveTo(w * 0.50f, h * 0.12f)
+                    lineTo(w * 0.50f, h * 0.38f)
+                    moveTo(w * 0.38f, h * back)
+                    lineTo(w * 0.50f, h * tip)
+                    lineTo(w * 0.62f, h * back)
+                    moveTo(w * 0.14f, h * 0.60f)
+                    lineTo(w * 0.19f, h * 0.62f)
+                    moveTo(w * 0.86f, h * 0.60f)
+                    lineTo(w * 0.81f, h * 0.62f)
+                }
+                drawPath(p, tint, style = stroke)
+                drawArc(tint, 180f, 180f, useCenter = false, topLeft = Offset(w * 0.30f, h * 0.60f), size = Size(w * 0.40f, h * 0.44f), style = stroke)
+            }
+
+            LiquidIconKind.HOURGLASS -> {
+                val p = Path().apply {
+                    moveTo(w * 0.24f, h * 0.13f)
+                    lineTo(w * 0.76f, h * 0.13f)
+                    moveTo(w * 0.24f, h * 0.87f)
+                    lineTo(w * 0.76f, h * 0.87f)
+                    moveTo(w * 0.31f, h * 0.13f)
+                    cubicTo(w * 0.31f, h * 0.36f, w * 0.46f, h * 0.42f, w * 0.46f, h * 0.50f)
+                    cubicTo(w * 0.46f, h * 0.58f, w * 0.31f, h * 0.64f, w * 0.31f, h * 0.87f)
+                    moveTo(w * 0.69f, h * 0.13f)
+                    cubicTo(w * 0.69f, h * 0.36f, w * 0.54f, h * 0.42f, w * 0.54f, h * 0.50f)
+                    cubicTo(w * 0.54f, h * 0.58f, w * 0.69f, h * 0.64f, w * 0.69f, h * 0.87f)
+                }
+                drawPath(p, tint, style = stroke)
+            }
+
+            LiquidIconKind.BOLT -> {
+                val p = Path().apply {
+                    moveTo(w * 0.57f, h * 0.10f)
+                    lineTo(w * 0.24f, h * 0.55f)
+                    lineTo(w * 0.47f, h * 0.55f)
+                    lineTo(w * 0.42f, h * 0.90f)
+                    lineTo(w * 0.76f, h * 0.43f)
+                    lineTo(w * 0.52f, h * 0.43f)
+                    close()
+                }
+                drawPath(p, tint)
             }
 
             LiquidIconKind.MOON -> {

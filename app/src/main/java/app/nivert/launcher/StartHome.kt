@@ -923,6 +923,10 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             },
             onOpenHabitsEditor = { showHabitsEditor = true },
             onOpenCard = { kind, from -> overlays.open(StartOverlay.Card(kind, from)) },
+            onOpenPhoto = { name, turn, from ->
+                val files = if (folder != null && !folderFiles.isNullOrEmpty()) folderFiles else settings.photoWidgetFiles
+                overlays.open(StartOverlay.Photo(files, name, turn, from))
+            },
             onOpenQuickContactsEditor = { showQuickContactsEditor = true },
             currencies = state.currencies,
             appOf = { appsByPackage[it] }

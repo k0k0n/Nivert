@@ -1,5 +1,13 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import java.time.DayOfWeek
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -40,18 +48,9 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-// Styl liczony przy każdym użyciu: zapamiętany trzymałby kolory motywu z chwili startu.
-private val ProHeaderStyle: TextStyle get() = TextStyle(
-    color = LiquidColors.ink(alpha = 0.84f),
-    fontSize = 10.sp,
-    letterSpacing = 1.05.sp,
-    fontWeight = FontWeight.Bold,
-    shadow = GlassStyle.labelShadow
-)
-
 private val ProAccentHeaderStyle: TextStyle get() = TextStyle(
     color = LiquidColors.AccentText,
-    fontSize = 10.5.sp,
+    fontSize = 12.sp,
     fontWeight = FontWeight.SemiBold,
     shadow = GlassStyle.labelShadow
 )
@@ -84,7 +83,7 @@ fun BluetoothBatteryWideWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = str(R.string.device_batteries), style = ProHeaderStyle)
+            Text(text = str(R.string.device_batteries), style = WidgetTitleStyle)
             Text(
                 text = listOfNotNull(
                     if (snapshot.phoneTempC > 0f) Degrees.precise(snapshot.phoneTempC) else null,
@@ -226,7 +225,7 @@ fun StepsActivityWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = str(R.string.steps), style = ProHeaderStyle)
+                    Text(text = str(R.string.steps), style = WidgetTitleStyle)
                     Text(text = "$pct%", style = ProAccentHeaderStyle)
                 }
                 Box(
@@ -260,55 +259,82 @@ fun StepsActivityWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = str(R.string.activity_today), style = ProHeaderStyle)
-                    Text(text = str(R.string.goal, safeGoal), style = ProAccentHeaderStyle)
+                    Text(text = str(R.string.activity_today), style = WidgetTitleStyle)
+                    Text(text = str(R.string.goal, "%,d".format(region, safeGoal)), style = ProAccentHeaderStyle)
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        MiniRingGauge(
-                            percent = pct,
-                            centerTextOverride = "$pct%",
-                            label = "",
-                            accent = LiquidColors.Success,
-                            size = 76.dp,
-                            showLabel = false
+                    BoxWithConstraints(contentAlignment = Alignment.CenterStart, modifier = Modifier.weight(0.46f).fillMaxHeight()) {
+                        // Na niskiej karcie zostaje to, co najważniejsze, zamiast uciętego ostatniego wiersza.
+                        val isLow = maxHeight < with(LocalDensity.current) { 92.sp.toDp() } + 11.dp
+                        Column {
+                        Text(
+                            text = "%,d".format(region, snapshot.stepsToday),
+                            style = TextStyle(color = LiquidColors.Ink, fontSize = if (isLow) 30.sp else 36.sp, fontWeight = FontWeight.ExtraLight, shadow = GlassStyle.labelShadow),
+                            maxLines = 1
                         )
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = strCount(R.plurals.steps, snapshot.stepsToday),
-                                style = TextStyle(
-                                    color = LiquidColors.Ink,
-                                    fontSize = 23.sp,
-                                    fontWeight = FontWeight.Light,
-                                    shadow = GlassStyle.labelShadow
-                                ),
-                                maxLines = 1
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(
-                                    text = "📍 ${Region.distance(snapshot.distanceKm, region, 2)}",
-                                    style = TextStyle(color = LiquidColors.ink(alpha = 0.90f), fontSize = 12.sp, shadow = GlassStyle.labelShadow)
-                                )
-                                Text(
-                                    text = "🔥 ${snapshot.kcal} kcal",
-                                    style = TextStyle(color = LiquidColors.adapt(Color(0xFFFFC478), LiquidColors.LightWarning), fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow)
-                                )
-                            }
+                        Text(
+                            text = "${snapshot.stepsToday * 100L / safeGoal}% ${str(R.string.of_goal)}",
+                            style = TextStyle(color = LiquidColors.ink(alpha = 0.84f), fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(if (isLow) 3.dp else 8.dp))
+                        IconFact(LiquidIconKind.PIN, Region.distance(snapshot.distanceKm, region, 1), LiquidColors.ink(alpha = 0.90f), 12.sp)
+                        if (!isLow) {
+                            Spacer(Modifier.height(3.dp))
+                            IconFact(LiquidIconKind.FLAME, "${snapshot.kcal} kcal", LiquidColors.adapt(Color(0xFFFFC478), LiquidColors.LightWarning), 12.sp)
+                        }
                         }
                     }
+                    WeekBars(rememberStepWeek(snapshot.stepsToday), safeGoal, Modifier.weight(0.54f).fillMaxHeight())
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberStepWeek(stepsToday: Int): StepWeek {
+    val history by StepCounterHub.history.collectAsState()
+    val today by TodayDateHub.currentDate.collectAsState()
+    return remember(history, today, stepsToday) { StepHistory.week(history, today, stepsToday) }
+}
+
+/** Siedem ostatnich dni w takich samych rurkach jak na otwartej karcie. Przerywana linia to cel. */
+@Composable
+private fun WeekBars(week: StepWeek, goal: Int, modifier: Modifier) {
+    val names = remember { MonthGrid.names(DayOfWeek.MONDAY) }
+    val measurer = rememberTextMeasurer()
+    val ink = LiquidColors.Ink
+    val faint = LiquidColors.ink(alpha = 0.66f)
+    val tube = LiquidColors.ink(alpha = 0.12f)
+    val fill = LiquidColors.Success
+    val glass = remember { Path() }
+    val spoken = str(R.string.steps_week_chart, week.days.joinToString { "${names[it.day.dayOfWeek.value - 1]} ${it.steps ?: "–"}" })
+    Canvas(modifier.semantics { contentDescription = spoken }) {
+        val floor = size.height - 17.sp.toPx()
+        val step = size.width / 7f
+        val wide = minOf(step * 0.60f, 18.dp.toPx())
+        val round = CornerRadius(wide / 2f)
+        val most = maxOf(goal * 1.12f, week.days.maxOf { it.steps ?: 0 } * 1.04f)
+        week.days.forEachIndexed { i, d ->
+            val left = step * i + (step - wide) / 2f
+            val isToday = i == week.days.lastIndex
+            drawRoundRect(tube, Offset(left, 0f), Size(wide, floor), round)
+            val tall = (d.steps ?: 0) / most * floor
+            glass.rewind()
+            glass.addRoundRect(RoundRect(left, 0f, left + wide, floor, round))
+            clipPath(glass) { drawRect(fill, Offset(left, floor - tall), Size(wide, tall), alpha = if (isToday || (d.steps ?: 0) >= goal) 1f else 0.58f) }
+            val day = measurer.measure(
+                names[d.day.dayOfWeek.value - 1],
+                TextStyle(color = if (isToday) ink else faint, fontSize = 10.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium), maxLines = 1, softWrap = false
+            )
+            drawText(day, topLeft = Offset(left + (wide - day.size.width) / 2f, floor + 3.dp.toPx()))
+        }
+        val goalAt = floor - goal / most * floor
+        drawLine(faint, Offset(0f, goalAt), Offset(size.width, goalAt), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
     }
 }
 
@@ -361,7 +387,7 @@ fun HabitsCountdownWidget(
         ) {
             Text(
                 text = if (isWide) str(R.string.countdown_and_habits) else str(R.string.habits_and_dates),
-                style = ProHeaderStyle,
+                style = WidgetTitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 4.dp)
@@ -370,7 +396,7 @@ fun HabitsCountdownWidget(
                 Text(
                     text = str(R.string.edit),
                     style = ProAccentHeaderStyle,
-                    modifier = Modifier.clickable { onOpenEditor() }
+                    modifier = Modifier.silentClick(onOpenEditor)
                 )
             }
         }
@@ -401,8 +427,9 @@ fun HabitsCountdownWidget(
                         .clickable(enabled = !isEditMode) { onOpenEditor() }
                         .padding(horizontal = 9.dp, vertical = 6.dp)
                 ) {
+                    LiquidIcon(LiquidIconKind.HOURGLASS, size = 14.dp, tint = LiquidColors.Ink, strokeWidthDp = 1.4.dp, modifier = Modifier.padding(end = 5.dp))
                     MarqueeText(
-                        text = "⏳ ${cd.title}",
+                        text = cd.title,
                         style = TextStyle(
                             color = LiquidColors.Ink,
                             fontSize = 11.5.sp,
@@ -447,8 +474,7 @@ fun HabitsCountdownWidget(
                 }
             }
 
-            val maxHabits = if (isWide) 3 else 3
-            val shownHabits = habits.take(maxHabits)
+            val shownHabits = habits.take(3)
             if (shownHabits.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.CenterStart,
@@ -509,16 +535,7 @@ fun HabitsCountdownWidget(
                                     .fillMaxSize()
                                     .padding(start = 8.dp, end = if (isCounter && progress > 0) 0.dp else 8.dp)
                             ) {
-                                Text(
-                                    text = when {
-                                        doneToday -> "✓"
-                                        progress > 0 -> "◐"
-                                        else -> "○"
-                                    },
-                                    color = if (doneToday || progress > 0) LiquidColors.Success else LiquidColors.ink(alpha = 0.80f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                HabitMark(fraction, doneToday)
                                 MarqueeText(
                                     text = habit.shownTitle,
                                     style = TextStyle(
@@ -542,15 +559,7 @@ fun HabitsCountdownWidget(
                                     )
                                 }
                                 if (streak > 0 && (isWide || !isCounter)) {
-                                    Text(
-                                        text = "🔥$streak",
-                                        style = TextStyle(
-                                            color = LiquidColors.adapt(Color(0xFFFFC478), LiquidColors.LightWarning),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            shadow = GlassStyle.labelShadow
-                                        )
-                                    )
+                                    IconFact(LiquidIconKind.FLAME, "$streak", LiquidColors.adapt(Color(0xFFFFC478), LiquidColors.LightWarning), 11.sp, FontWeight.Bold)
                                 }
                                 // „−” cofa jeden krok (pomyłkowe dotknięcie).
                                 if (isCounter && progress > 0) {
@@ -624,7 +633,7 @@ fun CurrencyWidget(
         ) {
             Text(
                 text = str(R.string.currency_rates),
-                style = ProHeaderStyle,
+                style = WidgetTitleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
@@ -739,12 +748,12 @@ fun QuickContactsWideWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = str(R.string.quick_contacts), style = ProHeaderStyle)
+            Text(text = str(R.string.quick_contacts), style = WidgetTitleStyle)
             if (!isEditMode) {
                 Text(
                     text = str(R.string.edit),
                     style = ProAccentHeaderStyle,
-                    modifier = Modifier.clickable { onOpenEditor() }
+                    modifier = Modifier.silentClick(onOpenEditor)
                 )
             }
         }
@@ -868,7 +877,7 @@ fun SystemMonitorWidget(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "SYSTEM", style = ProHeaderStyle)
+            Text(text = "System", style = WidgetTitleStyle)
             Text(
                 text = if (snapshot.ramIsLow) str(R.string.memory_is_low) else snapshot.networkLabel,
                 style = if (snapshot.ramIsLow) ProAccentHeaderStyle.copy(color = LiquidColors.Danger) else ProAccentHeaderStyle,
