@@ -477,7 +477,7 @@ internal fun ItemEditDialog(
 
             if (onUninstallApp != null) {
                 Spacer(modifier = Modifier.height(10.dp))
-                DangerActionTile(text = str(R.string.uninstall_app), onClick = onUninstallApp)
+                DangerActionTile(text = removalLabel(item.packageName), onClick = onUninstallApp)
             }
         }
     }

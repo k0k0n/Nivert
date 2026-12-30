@@ -1,2 +1,2 @@
-### Naprawiono
-- Motyw Paleta: przy szarych kolorach systemu karta pogody i wyspa są znów ciemne, więc biały tekst jest na nich czytelny
+### Dodano
+- Skróty z innych aplikacji, np. strona dodana z przeglądarki przez „Dodaj do ekranu głównego”. Działają jak aplikacje: na pulpicie, w docku, folderach, Bibliotece i wyszukiwarce

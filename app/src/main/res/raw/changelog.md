@@ -1,2 +1,2 @@
-### Fixed
-- Palette theme: with grey system colours the weather card and the island are dark again, so white text on them is readable
+### Added
+- Shortcuts from other apps, for example a website added from the browser with “Add to home screen”. They work like apps: on the home screen, in the dock, folders, the Library and search

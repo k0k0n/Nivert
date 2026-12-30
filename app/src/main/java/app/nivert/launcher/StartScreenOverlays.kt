@@ -176,7 +176,7 @@ internal fun StartScreenHapticOverlay(
                             onHideToggleLabel = str(R.string.lock_2),
                             onHideOnlyLabel = str(R.string.hide_2),
                             onRemoveFromHomeLabel = str(R.string.remove_from_home_screen),
-                            onDangerLabel = str(R.string.uninstall_app)
+                            onDangerLabel = removalLabel(pkg)
                         ),
                         actions = HapticMenuActions(
                             onDismiss = onDismiss,
@@ -277,7 +277,7 @@ internal fun StartScreenHapticOverlay(
                                         onHideToggleLabel = str(R.string.lock_2),
                                         onHideOnlyLabel = str(R.string.hide_2),
                                         onRemoveFromHomeLabel = str(R.string.remove_from_home_screen),
-                                        onDangerLabel = str(R.string.uninstall_app)
+                                        onDangerLabel = removalLabel(pkg)
                                     ),
                                     actions = HapticMenuActions(
                                         onDismiss = onDismiss,
@@ -496,7 +496,7 @@ internal fun StartScreenHapticOverlay(
                             hideOnlyIcon = if (isPlainHidden) LiquidIconKind.EYE_OPEN else LiquidIconKind.EYE_OFF,
                             onMoveToCategoryLabel = if (!isHiddenLocked) str(R.string.move_to_category) else null,
                             onRemoveFromHomeLabel = if (alreadyOnHome) str(R.string.remove_from_home_screen) else null,
-                            onDangerLabel = str(R.string.uninstall_app)
+                            onDangerLabel = removalLabel(pkg)
                         ),
                         actions = HapticMenuActions(
                             onDismiss = onDismiss,

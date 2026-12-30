@@ -1248,4 +1248,11 @@
     <string name="motion_domino_about">Strona przesuwa się rzędami, jeden po drugim, zaczynając od dołu. Po odblokowaniu i po wyjściu z aplikacji ikony i widżety wstają od dołu.</string>
     <string name="weather_on_today">Pogoda na całej stronie Dzisiaj</string>
     <string name="weather_on_today_about">Deszcz, śnieg, mgła albo słońce na całej stronie Dzisiaj. Po wyłączeniu efekt zostaje tylko na widżetach pogody. Potrzebuje motywu Płynne szkło z włączoną Soczewką i zdjęcia w „Tapeta załamana w szkle”.</string>
+    <string name="add_shortcut_question">Dodać do pulpitu?</string>
+    <string name="shortcut_from">Skrót z aplikacji %1$s</string>
+    <string name="shortcut_added">„%1$s” jest na pulpicie</string>
+    <string name="shortcut_not_added">Nie udało się dodać skrótu</string>
+    <string name="remove_shortcut">Usuń skrót</string>
+    <string name="shortcut_removed">Skrót usunięty</string>
+    <string name="shortcuts_need_default">Skróty działają, gdy Nivert jest domyślną aplikacją ekranu głównego</string>
 </resources>

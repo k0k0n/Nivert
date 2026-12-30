@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -86,6 +87,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         ContextCompat.registerReceiver(appContext, packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         reloadApps()
+        viewModelScope.launch { PinnedShortcuts.changes.drop(1).collect { reloadApps() } }
     }
 
     fun updateState(newState: LauncherState) {
@@ -180,13 +182,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 TileStorage.createDefaultState(loadedApps, StartPlace.settings(appContext))
             } else {
                 TileGridEngine.syncInstalledApps(current, loadedApps)
-            }
+            }.let { withNewShortcuts(it, loadedApps) }
             // Bez updateState(): ikony zostały właśnie wczytane dla tego stanu, więc nie uruchamiamy refreshIcons().
             _state.value = synced
             hasLoadedInitialState = true
             scheduleSave()
             _isLoading.value = false
         }
+    }
+
+    /** Skrót dodany z innej aplikacji zawsze trafia na pulpit, także gdy nowe aplikacje idą tylko do Biblioteki. */
+    private fun withNewShortcuts(state: LauncherState, loadedApps: List<AppInfo>): LauncherState {
+        val waiting = loadedApps.filter { it.packageName in PinnedShortcuts.waiting(appContext) }
+        PinnedShortcuts.placed(appContext, waiting.map { it.packageName }.toSet())
+        return waiting.fold(state) { now, app -> TileGridEngine.addAppToHomeFromLibrary(now, app, preferredPage = now.pageCount - 1) }
     }
 
     private val _isSettingWallpaper = mutableStateOf(false)

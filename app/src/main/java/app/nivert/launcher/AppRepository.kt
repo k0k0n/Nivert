@@ -77,27 +77,14 @@ object AppRepository {
         }
         val activeCacheKeys = HashSet<String>(128)
 
-        fun loadSingleApp(resolveInfo: android.content.pm.ResolveInfo): AppInfo {
-            val pkg = resolveInfo.activityInfo.packageName
-            val actName = resolveInfo.activityInfo.name ?: ""
-            val sysLabel = resolveInfo.loadLabel(pm).toString()
-            val cust = appCustomizations[pkg]
+        /** Ikona z pamięci albo narysowana na nowo, tak samo dla aplikacji i dla skrótu. */
+        fun app(
+            pkg: String, sysLabel: String, cust: AppCustomization?, cacheKey: String, category: String, installTime: Long, icon: () -> Drawable
+        ): AppInfo {
             val effectiveLabel = cust?.customLabel?.trim()?.takeIf { it.isNotEmpty() } ?: sysLabel
-
-            val pkgInfo = try {
-                pm.getPackageInfo(pkg, 0)
-            } catch (_: Exception) {
-                null
-            }
-            val installTime = pkgInfo?.firstInstallTime ?: 0L
-            val lastUpdate = pkgInfo?.lastUpdateTime ?: 0L
-            val pkgVersion = pkgInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: 0L
-
             val customIconFile = cust?.customIconFileName
             val customPackPkg = cust?.iconPackPackage
             val customDrawableName = cust?.iconDrawableName
-            val iconSourceSig = "${iconPackPackage.orEmpty()}|${customIconFile.orEmpty()}|${customPackPkg.orEmpty()}|${customDrawableName.orEmpty()}"
-            val cacheKey = "${pkg.hashCode().toUInt()}_${lastUpdate}_${pkgVersion}_${iconSourceSig.hashCode().toUInt()}"
             activeCacheKeys.add(cacheKey)
 
             // Motyw barwi ikony, ale ustawione ręcznie zostają w swoich kolorach.
@@ -105,7 +92,6 @@ object AppRepository {
                 (!customIconFile.isNullOrBlank() || (!customPackPkg.isNullOrBlank() && !customDrawableName.isNullOrBlank()))
             val appIconStyle = if (keepsOwnIcon) IconStyle.COLOR else iconStyle
             val cached = readCachedIcons(cacheDir, cacheKey, appIconStyle)
-            val category = resolveCategory(resolveInfo.activityInfo.applicationInfo, pkg, sysLabel)
 
             if (cached != null) {
                 return AppInfo(
@@ -130,11 +116,9 @@ object AppRepository {
                     overridePacks[customPackPkg]?.let { pack ->
                         IconPackManager.loadDrawableByName(pack, customDrawableName)
                     }
-                globalPack != null ->
-                    IconPackManager.loadIconForApp(globalPack, pkg, actName)
                 else -> null
             }
-            val rawDrawable = customDrawable ?: resolveInfo.loadIcon(pm)
+            val rawDrawable = customDrawable ?: icon()
 
             val colorBitmap = IconRendering.color(rawDrawable, ICON_SIZE_PX)
             val darkBitmap = IconRendering.dark(rawDrawable, colorBitmap, ICON_SIZE_PX)
@@ -165,6 +149,48 @@ object AppRepository {
             )
         }
 
+        fun loadSingleApp(resolveInfo: android.content.pm.ResolveInfo): AppInfo {
+            val pkg = resolveInfo.activityInfo.packageName
+            val actName = resolveInfo.activityInfo.name ?: ""
+            val sysLabel = resolveInfo.loadLabel(pm).toString()
+            val cust = appCustomizations[pkg]
+            val pkgInfo = try {
+                pm.getPackageInfo(pkg, 0)
+            } catch (_: Exception) {
+                null
+            }
+            val installTime = pkgInfo?.firstInstallTime ?: 0L
+            val lastUpdate = pkgInfo?.lastUpdateTime ?: 0L
+            val pkgVersion = pkgInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: 0L
+
+            val customIconFile = cust?.customIconFileName
+            val customPackPkg = cust?.iconPackPackage
+            val customDrawableName = cust?.iconDrawableName
+            val iconSourceSig = "${iconPackPackage.orEmpty()}|${customIconFile.orEmpty()}|${customPackPkg.orEmpty()}|${customDrawableName.orEmpty()}"
+            val cacheKey = "${pkg.hashCode().toUInt()}_${lastUpdate}_${pkgVersion}_${iconSourceSig.hashCode().toUInt()}"
+            val globalIcon = { globalPack?.let { IconPackManager.loadIconForApp(it, pkg, actName) } ?: resolveInfo.loadIcon(pm) }
+            return app(pkg, sysLabel, cust, cacheKey, resolveCategory(resolveInfo.activityInfo.applicationInfo, pkg, sysLabel), installTime, globalIcon)
+        }
+
+        // Skrót z innej aplikacji. Paczka ikon zna tylko aplikacje, więc skrót zostaje przy swojej ikonie.
+        fun loadPin(pin: PinnedShortcuts.Pin): AppInfo {
+            val cust = appCustomizations[pin.key]
+            val owner = try {
+                pm.getApplicationInfo(PinnedShortcuts.packageOf(pin.key), 0)
+            } catch (_: Exception) {
+                null
+            }
+            val look = "${cust?.customIconFileName.orEmpty()}|${cust?.iconPackPackage.orEmpty()}|${cust?.iconDrawableName.orEmpty()}"
+            // Bez dostępu do skrótów ważna jest ikona zapisana wcześniej, a zastępcza nie może jej nadpisać.
+            val usual = "${pin.key.hashCode().toUInt()}_${pin.stamp}_${look.hashCode().toUInt()}"
+            activeCacheKeys.add(usual)
+            val saved = File(cacheDir, "${usual}_m").exists()
+            val own = if (saved) null else pin.info?.let { PinnedShortcuts.icon(context, it) }
+            val cacheKey = if (saved || own != null) usual else "${usual}_x"
+            val category = owner?.let { resolveCategory(it, "", pin.label) } ?: "Inne"
+            return app(pin.key, pin.label, cust, cacheKey, category, pin.since) { own ?: pin.info?.let { PinnedShortcuts.icon(context, it) } ?: owner?.loadIcon(pm) ?: pm.defaultActivityIcon }
+        }
+
         val allResolves = pm.queryIntentActivities(intent, 0)
             .filter { it.activityInfo.packageName != context.packageName }
             .distinctBy { it.activityInfo.packageName }
@@ -173,14 +199,15 @@ object AppRepository {
             val (priorityResolves, restResolves) = allResolves.partition {
                 it.activityInfo.packageName in priorityPackages
             }
-            val priorityApps = priorityResolves.map(::loadSingleApp)
+            val (priorityPins, restPins) = PinnedShortcuts.list(context).partition { it.key in priorityPackages }
+            val priorityApps = priorityResolves.map(::loadSingleApp) + priorityPins.map(::loadPin)
             if (priorityApps.isNotEmpty()) {
                 onPriorityReady(priorityApps.sortedWith { a, b -> collator.compare(a.label, b.label) })
             }
-            val restApps = restResolves.map(::loadSingleApp)
+            val restApps = restResolves.map(::loadSingleApp) + restPins.map(::loadPin)
             (priorityApps + restApps).sortedWith { a, b -> collator.compare(a.label, b.label) }
         } else {
-            allResolves.map(::loadSingleApp)
+            (allResolves.map(::loadSingleApp) + PinnedShortcuts.list(context).map(::loadPin))
                 .sortedWith { a, b -> collator.compare(a.label, b.label) }
         }
 
@@ -192,6 +219,7 @@ object AppRepository {
         context: Context,
         packageName: String
     ): List<AppShortcutItem> = withContext(Dispatchers.IO) {
+        if (PinnedShortcuts.isKey(packageName)) return@withContext emptyList()
         try {
             val launcherApps = context.getSystemService(LauncherApps::class.java)
                 ?: return@withContext emptyList()

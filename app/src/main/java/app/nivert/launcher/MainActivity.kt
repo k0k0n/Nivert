@@ -156,6 +156,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchPackage(packageName: String) {
+        if (PinnedShortcuts.isKey(packageName)) {
+            if (!PinnedShortcuts.start(this, packageName, fadeIn())) {
+                LiquidToast.show(this, str(if (PinnedShortcuts.canUse(this)) R.string.could_not_open_the_app else R.string.shortcuts_need_default), Toast.LENGTH_SHORT)
+            }
+            return
+        }
         try {
             val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
             if (launchIntent != null) {

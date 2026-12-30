@@ -144,12 +144,22 @@ internal fun StartStage.handleToggleHideOnly(pkg: String) {
 internal fun StartStage.openAppDetails(pkg: String, failure: Int = R.string.could_not_open_this_screen): Boolean {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", pkg, null)
+        Uri.fromParts("package", PinnedShortcuts.packageOf(pkg), null)
     )
     return openSystemActivity(context, intent, failure)
 }
 
+/** Skrótu nie da się odinstalować, można go tylko usunąć. */
+internal fun removalLabel(pkg: String?): String =
+    str(if (pkg != null && PinnedShortcuts.isKey(pkg)) R.string.remove_shortcut else R.string.uninstall_app)
+
 internal fun StartStage.uninstallPackage(pkg: String) {
+    if (PinnedShortcuts.isKey(pkg)) {
+        val removed = PinnedShortcuts.remove(context, pkg)
+        if (removed) launcherViewModel.reloadApps()
+        LiquidToast.show(context, str(if (removed) R.string.shortcut_removed else R.string.shortcuts_need_default), Toast.LENGTH_SHORT)
+        return
+    }
     try {
         val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

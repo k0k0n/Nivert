@@ -65,6 +65,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Skróty z innych aplikacji, np. strona dodana z przeglądarki. Bez tego system mówi im, że launcher ich nie przyjmuje. -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Nivert.Pin">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".NivertNotificationListener"
             android:exported="true"

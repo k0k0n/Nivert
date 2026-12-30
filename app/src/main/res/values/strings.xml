@@ -1213,4 +1213,11 @@
     <string name="motion_domino_about">The page moves row by row, starting from the bottom. After unlocking and when you leave an app, icons and widgets stand up from the bottom.</string>
     <string name="weather_on_today">Weather on the whole Today page</string>
     <string name="weather_on_today_about">Rain, snow, fog or sun across the whole Today page. When off, the effect stays only on weather widgets. Needs the Fluid glass theme with Lens and a photo in “Refracted wallpaper in glass”.</string>
+    <string name="add_shortcut_question">Add to home screen?</string>
+    <string name="shortcut_from">Shortcut from %1$s</string>
+    <string name="shortcut_added">“%1$s” is on the home screen</string>
+    <string name="shortcut_not_added">Could not add the shortcut</string>
+    <string name="remove_shortcut">Remove shortcut</string>
+    <string name="shortcut_removed">Shortcut removed</string>
+    <string name="shortcuts_need_default">Shortcuts work when Nivert is the default home app</string>
 </resources>

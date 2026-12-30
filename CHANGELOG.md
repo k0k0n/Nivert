@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.9.33 (182)
+## 7.9.34 (183)
+
+### Added
+- Shortcuts from other apps, for example a website added from the browser with “Add to home screen”. They work like apps: on the home screen, in the dock, folders, the Library and search
+
+**Polski**
+
+### Dodano
+- Skróty z innych aplikacji, np. strona dodana z przeglądarki przez „Dodaj do ekranu głównego”. Działają jak aplikacje: na pulpicie, w docku, folderach, Bibliotece i wyszukiwarce
+
+## 7.9.33 (182) – 2026-12-29
 
 ### Fixed
 - Palette theme: with grey system colours the weather card and the island are dark again, so white text on them is readable
