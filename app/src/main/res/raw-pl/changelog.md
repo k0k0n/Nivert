@@ -1,6 +1,3 @@
-### Dodano
-- Ustawienia → Tapeta: jedno miejsce na pulpit i ekran blokady. Jedno zdjęcie trafia na oba, a obok są podgląd obu ekranów, ruch tapety i tapeta w szkle
-- „To samo na ekranie blokady” można wyłączyć i wtedy ekran blokady zachowuje własną tapetę
-
-### Zaktualizowano
-- Zdjęcie wybierało się w dwóch miejscach w Ustawieniach → Wygląd. Oba są teraz na nowej stronie
+### Naprawiono
+- Tapeta 3D: gdy zegar jest w stosie widżetów, postać lub przedmiot nie pojawia się już i nie znika przypadkowo. Chowa się w czasie przesuwania stosu i zawsze wraca, gdy zegar się zatrzyma
+- W stosie postać lub przedmiot nie jest już ucięty na brzegu następnej karty i nie zasłania daty pod zegarem

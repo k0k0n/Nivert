@@ -1,6 +1,3 @@
-### Added
-- Settings → Wallpaper: one place for the home and lock screen. One photo goes to both, with a preview of both screens, wallpaper motion and the wallpaper in glass
-- “Same on the lock screen” can be turned off, and then the lock screen keeps its own wallpaper
-
-### Updated
-- The photo was chosen in two places in Settings → Appearance. Both are now on the new page
+### Fixed
+- 3D wallpaper: when the clock is in a widget stack, the person or object no longer appears and disappears at random. It hides while the stack moves and always comes back once the clock stops
+- In a stack the person or object is no longer cut off at the edge of the next card, and it no longer covers the date under the clock

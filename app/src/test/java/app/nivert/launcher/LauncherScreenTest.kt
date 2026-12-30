@@ -782,6 +782,69 @@ class LauncherScreenTest {
         assertShown(gear)
     }
 
+    /** W stosie z trzech kart zegar bywa złożony dwa razy naraz. Postać z tapety ma być przed nim zawsze, gdy stoi, i nigdy w ruchu. */
+    @Test fun subjectStaysBeforeTheClockInAStack() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        val file = java.io.File(context.cacheDir, "tapeta.png")
+        file.outputStream().use { Bitmap.createBitmap(393, 851, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GRAY) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val stack = listOf(WidgetType.CLOCK_WIDE, WidgetType.DAY_ARC_WIDE, WidgetType.WEATHER_WIDE)
+        model.updateState(model.state.value.let { now ->
+            now.copy(
+                items = now.items.filter { it.page != 0 } + HomeItem(id = "stos", page = 0, col = 0, row = 0, widgetType = WidgetType.CLOCK_WIDE, widgetStack = stack),
+                settings = now.settings.copy(themeStyle = ThemeStyle.CLASSIC, wallpaperDepth = WallpaperDepth.SIMPLE)
+            )
+        })
+        model.putWallpaperInGlass(Uri.fromFile(file), 786, 1702)
+        repeat(100) { if (DepthWallpaper.status.value !is DepthWallpaper.Status.Ready) { Thread.sleep(20); pass(100) } }
+        pass(3_000) // Zmiana kolorów tapety wczytuje zdjęcie jeszcze raz i zabrałaby podstawioną postać.
+        val gray = (DepthWallpaper.status.value as DepthWallpaper.Status.Ready).photo.back
+        // Czerwony pas pod cyframi: sam zegar jest czytelny, więc postać ma być przed nim.
+        val red = Bitmap.createBitmap(786, 1702, Bitmap.Config.ARGB_8888).apply { android.graphics.Canvas(this).drawRect(300f, 290f, 700f, 1_000f, android.graphics.Paint().apply { color = android.graphics.Color.RED }) }
+        val cover = FloatArray(DepthPhoto.COVER_W * DepthPhoto.COVER_H) { if (it / DepthPhoto.COVER_W in 17..56 && it % DepthPhoto.COVER_W in 17..40) 1f else 0f }
+        val status = DepthWallpaper::class.java.getDeclaredField("_status").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (status.get(DepthWallpaper) as kotlinx.coroutines.flow.MutableStateFlow<DepthWallpaper.Status>).value = DepthWallpaper.Status.Ready(DepthPhoto(1, gray, red, gray, red, null, cover))
+        pass(1_000)
+        // Pierwsza klatka dopiero ustawia położenie cyfr, a na telefonie zaraz jest następna.
+        fun isBefore(): Boolean = picture().let { picture() }.let { all -> all.getPixel(560, 400).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 } }
+        assertTrue("na starcie", isBefore())
+        val low = Offset(120f, 420f)
+        val high = Offset(120f, 180f)
+        // Każda litera to przesunięcie: g = w górę, d = w dół. Zegar jest pierwszą z trzech kart.
+        var card = 0
+        for (move in "gddggddddggg") {
+            val screen = rule.onAllNodes(isRoot()).onFirst()
+            val (from, to) = if (move == 'g') low to high else high to low
+            if (card == 0) {
+                screen.performTouchInput { down(from); moveTo(from + (to - from) * 0.6f) }
+                pass(100)
+                screen.performTouchInput { moveTo(from + (to - from) * 0.7f) }
+                pass(100)
+                assertFalse("w ruchu ($move)", isBefore())
+                screen.performTouchInput { moveTo(to); up() }
+                pass(1_500)
+            } else swipe(from, to)
+            card = Math.floorMod(card + if (move == 'g') 1 else -1, 3)
+            assertEquals("po przesunięciu $move na kartę $card", card == 0, isBefore())
+        }
+    }
+
+    /** Pulpit narysowany tak jak na telefonie, z efektami. */
+    private fun picture(): Bitmap {
+        val view = launcher.get().window.decorView
+        val reader = android.media.ImageReader.newInstance(view.width, view.height, android.graphics.PixelFormat.RGBA_8888, 1, android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or android.hardware.HardwareBuffer.USAGE_CPU_READ_OFTEN)
+        val node = android.graphics.RenderNode("pulpit").apply { setPosition(0, 0, view.width, view.height) }
+        view.draw(node.beginRecording())
+        node.endRecording()
+        android.graphics.HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node); createRenderRequest().syncAndDraw(); destroy() }
+        val image = reader.acquireLatestImage()
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+            it.copyPixelsFromBuffer(image.planes[0].buffer)
+            image.close()
+            reader.close()
+        }
+    }
+
     /** Jedno zdjęcie trafia na pulpit i ekran blokady, a przy osobnej blokadzie tylko na pulpit. */
     @Test fun oneWallpaperPageForBothScreens() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]

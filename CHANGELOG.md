@@ -4,7 +4,19 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.10.2 (186)
+## 7.10.3 (187)
+
+### Fixed
+- 3D wallpaper: when the clock is in a widget stack, the person or object no longer appears and disappears at random. It hides while the stack moves and always comes back once the clock stops
+- In a stack the person or object is no longer cut off at the edge of the next card, and it no longer covers the date under the clock
+
+**Polski**
+
+### Naprawiono
+- Tapeta 3D: gdy zegar jest w stosie widżetów, postać lub przedmiot nie pojawia się już i nie znika przypadkowo. Chowa się w czasie przesuwania stosu i zawsze wraca, gdy zegar się zatrzyma
+- W stosie postać lub przedmiot nie jest już ucięty na brzegu następnej karty i nie zasłania daty pod zegarem
+
+## 7.10.2 (186) – 2026-12-30
 
 ### Added
 - Settings → Wallpaper: one place for the home and lock screen. One photo goes to both, with a preview of both screens, wallpaper motion and the wallpaper in glass

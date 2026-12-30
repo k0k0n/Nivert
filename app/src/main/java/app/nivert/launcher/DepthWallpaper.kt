@@ -8,24 +8,24 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.os.Build
 import android.util.Log
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -323,18 +323,25 @@ internal class DepthMotion(private val tilt: State<TiltState>, private val seen:
 
 /** Postać do narysowania nad zegarem. Null poza stronami pulpitu i bez Efektu 3D. */
 @Stable
-internal class DepthFront(val motion: DepthMotion, private val seen: () -> Float, val screen: () -> Size) {
-    /** Gdzie na ekranie są cyfry zegara, który może się schować za postacią. */
-    var digits: LayoutAnchor? = null
+internal class DepthFront(
+    val motion: DepthMotion,
+    val seen: () -> Float,
+    val screen: () -> Size,
+    /** Cyfry zegara, który może się schować za postacią, i cała jego karta. */
+    val digits: LayoutAnchor = LayoutAnchor(),
+    val card: LayoutAnchor = LayoutAnchor()
+) {
+    /** Zmienia się z miejscem i rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich ruchem. */
+    var digitsAt by mutableStateOf(Rect.Zero)
 
-    /** Zmienia się z rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich powiększeniem. */
-    var digitsSize by mutableStateOf(IntSize.Zero)
+    /** Osobny dla każdej karty: w krótkim stosie ten sam zegar bywa przez chwilę złożony dwa razy. */
+    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, cardSeen: () -> Float) = DepthFront(motion, { seen() * cardSeen() }, screen, digits, card)
 
     /** Jak mocno postać przechodzi przed zegarem: 0, gdy zasłoniłaby za dużo cyfr albo strona się rusza. */
     fun over(): Float {
         val cover = motion.photo?.cover ?: return 0f
-        digitsSize
-        val at = digits?.place ?: return 0f
+        digitsAt
+        val at = digits.place ?: return 0f
         val size = screen()
         if (size.minDimension < 1f) return 0f
         val covered = DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, at.left / size.width, at.top / size.height, at.right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
@@ -409,28 +416,44 @@ internal fun Modifier.depthWallpaper(motion: DepthMotion, backGlass: () -> List<
     }
 }
 
-/** Zegar na pulpicie: to, co na zdjęciu jest z przodu, przechodzi także przed nim. */
-@Composable
+/** Cyfry zegara na pulpicie: to, co na zdjęciu jest z przodu, przechodzi także przed nimi. Data i reszta karty zostają na wierzchu. */
 internal fun Modifier.behindSubject(front: DepthFront?): Modifier {
-    val photo = front?.motion?.photo
-    val subject = photo?.front
-    if (front == null || subject == null || photo.cover == null) return this
-    val anchor = rememberLayoutAnchor()
-    val matrix = remember { Matrix() }
-    return this.then(anchor.modifier).drawWithContent {
+    if (front?.motion?.photo?.cover == null) return this
+    val matrix = Matrix()
+    return then(front.digits.modifier).onGloballyPositioned { front.digits.place?.let { at -> front.digitsAt = at } }.drawWithContent {
         drawContent()
-        val screen = front.screen()
-        val alpha = front.over()
-        val at = anchor.place ?: return@drawWithContent
-        if (alpha <= 0.01f || screen.minDimension < 1f || !WallpaperFit.matches(subject.width, subject.height, screen.width, screen.height)) return@drawWithContent
-        val scale = if (at.width > 1f) size.width / at.width else 1f
-        drawIntoCanvas { canvas ->
-            canvas.save()
-            canvas.scale(scale, scale)
-            canvas.translate(-at.left, -at.top)
-            layer(subject, screen, front.motion.front(screen, this), matrix, alpha)
-            canvas.restore()
-        }
+        val card = front.card.place ?: return@drawWithContent
+        subject(front, front.digits, matrix) { card }
+    }
+}
+
+/** Karta takiego zegara. W stosie postać przechodzi też przez wystający brzeg [lip] następnej karty, więc nie jest ucięta. [raised] = o ile wysokości karta jest jeszcze nad swoim miejscem. */
+internal fun Modifier.subjectOverLip(front: DepthFront?, lip: Dp, raised: () -> Float): Modifier {
+    if (front?.motion?.photo?.cover == null) return this
+    if (lip <= 0.dp) return then(front.card.modifier)
+    val matrix = Matrix()
+    return then(front.card.modifier).drawWithContent {
+        drawContent()
+        subject(front, front.card, matrix) { own -> Rect(own.left, own.bottom, own.right, own.bottom + (lip.toPx() / size.height + raised().coerceAtLeast(0f)) * own.height) }
+    }
+}
+
+/** Postać dokładnie tam, gdzie jest na tapecie, przycięta do [part] ekranu. [own] to miejsce rysującego pola. */
+private inline fun DrawScope.subject(front: DepthFront, own: LayoutAnchor, matrix: Matrix, part: (Rect) -> Rect) {
+    val picture = front.motion.photo?.front ?: return
+    val screen = front.screen()
+    val alpha = front.over()
+    val at = own.place ?: return
+    if (alpha <= 0.01f || at.width < 1f || at.height < 1f || screen.minDimension < 1f || !WallpaperFit.matches(picture.width, picture.height, screen.width, screen.height)) return
+    val clip = part(at)
+    val scale = size.width / at.width
+    drawIntoCanvas { canvas ->
+        canvas.save()
+        canvas.scale(scale, scale)
+        canvas.translate(-at.left, -at.top)
+        canvas.clipRect(clip)
+        layer(picture, screen, front.motion.front(screen, this), matrix, alpha)
+        canvas.restore()
     }
 }
 

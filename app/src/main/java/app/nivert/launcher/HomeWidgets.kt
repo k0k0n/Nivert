@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,7 +40,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -961,7 +961,12 @@ fun WidgetCard(
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
-    val depthFront = if (widgetType == WidgetType.CLOCK_WIDE && !isEditMode) LocalDepthFront.current else null
+    val pageFront = if (widgetType == WidgetType.CLOCK_WIDE) LocalDepthFront.current else null
+    val clockDigits = rememberLayoutAnchor()
+    val clockCard = rememberLayoutAnchor()
+    // W ruchu stosu postać znika, tak jak przy zmianie strony, i wraca, gdy karta stanie.
+    val clockFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard) { rimStack?.let { stillPage(it.order()) } ?: 1f } }
+    val depthFront = clockFront.takeIf { !isEditMode }
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
@@ -1013,8 +1018,8 @@ fun WidgetCard(
             modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { place[0] = it }
+                .subjectOverLip(depthFront, rimStack?.peek ?: 0.dp) { rimStack?.order?.invoke() ?: 0f }
                 .then(surfaceModifier)
-                .behindSubject(depthFront)
                 .then(
                     if (!isEditMode) {
                         Modifier.combinedClickable(
@@ -1042,6 +1047,7 @@ fun WidgetCard(
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.CLOCK_WIDE -> ClockWideWidget(
+                    depthFront = clockFront,
                     liveDataMap = liveDataMap,
                     isEditMode = isEditMode,
                     onLongClick = onEnterEditMode
@@ -1561,6 +1567,7 @@ private fun WeatherWideWidget(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ClockWideWidget(
+    depthFront: DepthFront?,
     liveDataMap: Map<String, LiveTileData>,
     isEditMode: Boolean,
     onLongClick: () -> Unit
@@ -1595,13 +1602,7 @@ private fun ClockWideWidget(
             .replaceFirstChar { it.uppercase(plLocale) }
     }
     val totalNotifs = liveDataMap.values.sumOf { it.count }
-    val depthFront = LocalDepthFront.current
     val hasSubject = depthFront?.motion?.photo?.front != null
-    val digits = rememberLayoutAnchor()
-    DisposableEffect(depthFront, digits) {
-        depthFront?.digits = digits
-        onDispose { if (depthFront?.digits === digits) depthFront.digits = null }
-    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1620,7 +1621,7 @@ private fun ClockWideWidget(
         ) {
             Text(
                 text = timeText,
-                modifier = digits.modifier.onSizeChanged { depthFront?.digitsSize = it },
+                modifier = Modifier.behindSubject(depthFront.takeIf { !isEditMode }),
                 style = TextStyle(
                     color = LiquidColors.Ink,
                     // Przed zegarem przechodzi postać z tapety, więc cyfry są większe i grubsze: część z nich będzie zasłonięta.
@@ -1637,7 +1638,9 @@ private fun ClockWideWidget(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                // Leży na postaci z tapety, która bywa jasna.
+                style = LocalTextStyle.current.copy(shadow = GlassStyle.labelShadow.takeIf { hasSubject })
             )
         }
 
