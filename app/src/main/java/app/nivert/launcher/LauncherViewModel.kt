@@ -202,15 +202,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val isSettingWallpaper: State<Boolean> get() = _isSettingWallpaper
 
     /** Zdjęcie na tapetę i od razu pod szkło. Nowa tapeta potrafi odtworzyć cały ekran, więc praca nie może od niego zależeć. */
-    fun putWallpaperInGlass(uri: Uri, width: Int, height: Int, forDepth: Boolean = false) {
+    fun putWallpaperInGlass(uri: Uri, width: Int, height: Int, inGlass: Boolean = true) {
         if (_isSettingWallpaper.value) return
         _isSettingWallpaper.value = true
         viewModelScope.launch {
             val done = WallpaperCopy.set(appContext, uri, width, height)
             _isSettingWallpaper.value = false
             if (done) DepthWallpaper.load(appContext, _state.value.settings.wallpaperDepth)
-            if (done && !forDepth && !_state.value.settings.wallpaperLensEnabled) updateSettings { it.withWallpaperInGlass(true) }
+            if (done && inGlass && !_state.value.settings.wallpaperLensEnabled) updateSettings { it.withWallpaperInGlass(true) }
             LiquidToast.show(appContext, str(if (done) R.string.wallpaper_set else R.string.could_not_set_this_wallpaper), Toast.LENGTH_SHORT)
+        }
+    }
+
+    fun putWallpaperOnLock(same: Boolean) {
+        if (_isSettingWallpaper.value) return
+        _isSettingWallpaper.value = true
+        viewModelScope.launch {
+            val done = WallpaperCopy.putOnLock(appContext, same)
+            _isSettingWallpaper.value = false
+            if (!done) LiquidToast.show(appContext, str(R.string.could_not_set_this_wallpaper), Toast.LENGTH_SHORT)
         }
     }
 

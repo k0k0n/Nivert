@@ -78,12 +78,14 @@ internal object WallpaperCopy {
                 val manager = WallpaperManager.getInstance(context)
                 if (!canSet(context) || width <= 0 || height <= 0) return@withLock false
                 val full = decode(context, uri, width, height)
-                // Na pulpicie leży już ruchoma tapeta Niverta: zwykły obraz by ją wyrzucił, także z ekranu blokady.
-                val id = if (LockWallpaper.onHome(context)) nextId(context) else {
-                    val returned = manager.setBitmap(full, null, true, WallpaperManager.FLAG_SYSTEM)
-                    manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned
-                }
+                // Tam, gdzie leży już ruchoma tapeta Niverta, zwykły obraz by ją wyrzucił. Ona sama wczyta nowe zdjęcie.
+                val moving = LockWallpaper.onHome(context)
+                val lockToo = lockFollows(context) && !LockWallpaper.onLock(context)
+                val where = (if (moving) 0 else WallpaperManager.FLAG_SYSTEM) or (if (lockToo) WallpaperManager.FLAG_LOCK else 0)
+                val returned = if (where == 0) 0 else manager.setBitmap(full, null, true, where)
+                val id = if (moving) nextId(context) else manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM).takeIf { it > 0 } ?: returned
                 if (id <= 0) return@withLock false
+                if (lockToo) rememberLock(context, manager, id)
                 val small = Bitmap.createScaledBitmap(full, width / SHRINK, height / SHRINK, true)
                 val folder = dir(context).apply { mkdirs() }
                 folder.listFiles()?.forEach { it.delete() }
@@ -93,6 +95,7 @@ internal object WallpaperCopy {
                 measure(context, small)
                 _photo.value = small
                 _checked.value = true
+                _changes.value++
                 DepthWallpaper.photoChanged()
                 true
             } catch (e: Exception) {
@@ -105,7 +108,77 @@ internal object WallpaperCopy {
         }
     }
 
+    /** To, co widać na stronie „Tapeta”: zdjęcie i czy ekran blokady pokazuje to samo. */
+    class Shown(val photo: Bitmap?, val sameOnLock: Boolean, val movesOnLock: Boolean)
+
+    private val _changes = MutableStateFlow(0)
+
+    /** Rośnie po każdej zmianie zdjęcia albo ekranu blokady. */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    suspend fun look(context: Context): Shown = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val file = current(context)
+            Shown(file?.let { BitmapFactory.decodeFile(it.path) }, lockFollows(context), LockWallpaper.onLock(context))
+        }
+    }
+
+    /**
+     * Ekran blokady z tym samym zdjęciem albo z własną tapetą. Po wyłączeniu zostaje na nim to, co było,
+     * tylko nieruchome: ruchoma tapeta sama brałaby każde następne zdjęcie.
+     */
+    suspend fun putOnLock(context: Context, same: Boolean): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            try {
+                val photo = currentFull(context)
+                val copy = photo != null && if (same) !sameOnLock(context, photo) else LockWallpaper.onLock(context)
+                if (copy) {
+                    val manager = WallpaperManager.getInstance(context)
+                    if (!canSet(context)) return@withLock false
+                    val full = BitmapFactory.decodeFile(photo!!.path) ?: return@withLock false
+                    manager.setBitmap(full, null, true, WallpaperManager.FLAG_LOCK)
+                    full.recycle()
+                    rememberLock(context, manager, fullId(photo))
+                }
+                prefs(context).edit().putBoolean(KEY_SAME, same).apply()
+                _changes.value++
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "Nie udało się ustawić ekranu blokady", e)
+                false
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "Zdjęcie jest za duże", e)
+                false
+            }
+        }
+    }
+
+    private const val KEY_SAME = "blokada_tak_samo"
+    private const val KEY_LOCK = "blokada"
+
+    /** Bez zdjęcia liczy się sam wybór, a ze zdjęciem to, co naprawdę leży na ekranie blokady: mogło się zmienić poza Nivert. */
+    private fun lockFollows(context: Context): Boolean {
+        if (LockWallpaper.onLock(context)) return true
+        if (!prefs(context).getBoolean(KEY_SAME, true)) return false
+        val photo = currentFull(context) ?: return true
+        return sameOnLock(context, photo)
+    }
+
+    /** Numer ujemny = ekran blokady nie ma własnej tapety i pokazuje tę z pulpitu. */
+    private fun sameOnLock(context: Context, photo: File): Boolean {
+        if (LockWallpaper.onLock(context)) return true
+        val id = lockId(WallpaperManager.getInstance(context))
+        return id < 0 && !LockWallpaper.onHome(context) || prefs(context).getString(KEY_LOCK, null) == "$id:${fullId(photo)}"
+    }
+
+    private fun rememberLock(context: Context, manager: WallpaperManager, photo: Int) =
+        prefs(context).edit().putString(KEY_LOCK, "${lockId(manager)}:$photo").apply()
+
+    private fun lockId(manager: WallpaperManager): Int = manager.getWallpaperId(WallpaperManager.FLAG_LOCK)
+
     private const val FULL = "_pelna.jpg"
+
+    private fun fullId(file: File): Int = file.name.removeSuffix(FULL).toIntOrNull() ?: 0
 
     /** Numer tapety na pulpicie. Ruchoma tapeta Niverta pokazuje to samo zdjęcie [saved], choć system nadał jej własny numer. */
     private fun currentId(context: Context, saved: Int): Int =
@@ -119,15 +192,22 @@ internal object WallpaperCopy {
     }
 
     /** Pełne zdjęcie, o ile dalej jest tapetą. Null także wtedy, gdy ustawiła je wersja, która zachowywała tylko małe. */
-    suspend fun fullPhoto(context: Context): File? = lock.withLock {
-        val file = dir(context).listFiles()?.firstOrNull { it.name.endsWith(FULL) } ?: return@withLock null
+    suspend fun fullPhoto(context: Context): File? = lock.withLock { currentFull(context) }
+
+    private fun currentFull(context: Context): File? = still(context, FULL, ::fullId)
+
+    private fun current(context: Context): File? = still(context, ".jpg") { idOf(it.name) ?: 0 }
+
+    /** Plik z zapisanym zdjęciem, o ile to zdjęcie dalej leży na pulpicie. */
+    private fun still(context: Context, ending: String, idIn: (File) -> Int): File? {
+        val file = dir(context).listFiles()?.firstOrNull { it.name.endsWith(ending) && idIn(it) > 0 } ?: return null
         val id = try {
-            currentId(context, file.name.removeSuffix(FULL).toIntOrNull() ?: 0)
+            currentId(context, idIn(file))
         } catch (e: Exception) {
             Log.w(TAG, "Nie da się sprawdzić tapety", e)
             0
         }
-        file.takeIf { id > 0 && it.name == "$id$FULL" }
+        return file.takeIf { id > 0 && id == idIn(it) }
     }
 
     /** Wczytuje kopię, jeśli na pulpicie wciąż jest tapeta z Nivert. Zmieniona poza Nivert kasuje kopię. */

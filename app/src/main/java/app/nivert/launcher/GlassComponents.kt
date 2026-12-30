@@ -875,7 +875,8 @@ enum class LiquidIconKind {
     ARROW_UP,
     RESIZE,
     BRIEFCASE,
-    MOON
+    MOON,
+    PICTURE
 }
 
 @Composable
@@ -1207,6 +1208,19 @@ fun LiquidIcon(
                     close()
                 }
                 drawPath(p, tint, style = stroke)
+            }
+
+            LiquidIconKind.PICTURE -> {
+                drawRoundRect(tint, Offset(w * 0.14f, h * 0.20f), Size(w * 0.72f, h * 0.60f), CornerRadius(w * 0.13f, w * 0.13f), style = stroke)
+                drawCircle(tint, radius = w * 0.06f, center = Offset(w * 0.34f, h * 0.39f))
+                val hill = Path().apply {
+                    moveTo(w * 0.18f, h * 0.74f)
+                    lineTo(w * 0.40f, h * 0.55f)
+                    lineTo(w * 0.50f, h * 0.64f)
+                    lineTo(w * 0.66f, h * 0.46f)
+                    lineTo(w * 0.84f, h * 0.66f)
+                }
+                drawPath(hill, tint, style = stroke)
             }
 
             LiquidIconKind.PERSON -> {

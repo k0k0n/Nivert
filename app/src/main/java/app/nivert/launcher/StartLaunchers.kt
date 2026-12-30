@@ -238,7 +238,9 @@ internal fun StartStage.rememberStartLaunchers(): StartLaunchers {
     ) { uri ->
         if (uri == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@rememberLauncherForActivityResult
         val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-        launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height(), forDepth = !settings.wantsLens(powerSaving = false))
+        // Szkło włącza się samo przy pierwszym zdjęciu i w przewodniku. Przy następnych zostaje tak, jak ustawiono.
+        val inGlass = settings.wantsLens(powerSaving = false) && (Guide.step.value != null || !WallpaperCopy.saved(context))
+        launcherViewModel.putWallpaperInGlass(uri, screen.width(), screen.height(), inGlass)
     }
     // Systemowy wybór zdjęć pokazuje też albumy z chmury, jeśli telefon ma ją podłączoną, a nie prosi o żadną zgodę.
     val widgetPhotos = rememberLauncherForActivityResult(

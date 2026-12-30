@@ -4,7 +4,25 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.10.1 (185)
+## 7.10.2 (186)
+
+### Added
+- Settings → Wallpaper: one place for the home and lock screen. One photo goes to both, with a preview of both screens, wallpaper motion and the wallpaper in glass
+- “Same on the lock screen” can be turned off, and then the lock screen keeps its own wallpaper
+
+### Updated
+- The photo was chosen in two places in Settings → Appearance. Both are now on the new page
+
+**Polski**
+
+### Dodano
+- Ustawienia → Tapeta: jedno miejsce na pulpit i ekran blokady. Jedno zdjęcie trafia na oba, a obok są podgląd obu ekranów, ruch tapety i tapeta w szkle
+- „To samo na ekranie blokady” można wyłączyć i wtedy ekran blokady zachowuje własną tapetę
+
+### Zaktualizowano
+- Zdjęcie wybierało się w dwóch miejscach w Ustawieniach → Wygląd. Oba są teraz na nowej stronie
+
+## 7.10.1 (185) – 2026-12-30
 
 ### Fixed
 - 3D wallpaper: the person or object no longer splits in two. The ground at their feet and parts that are hard to tell apart now move together with them, and the movement is a little calmer

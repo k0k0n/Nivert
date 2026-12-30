@@ -97,9 +97,10 @@ class LauncherScreenTest {
         )
         // Zapis idzie w tle i mógł tam jeszcze czekać układ z poprzedniego testu, więc czekamy na swój.
         val mark = ++layouts
-        val storage = firstApp ?: context.also { firstApp = it }
-        TileStorage.saveState(storage, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
-        while (TileStorage.loadState(storage)?.stepGoal != mark) Thread.sleep(5)
+        // Fabryka ViewModeli pamięta aplikację z pierwszego testu i kolejne czytałyby jej pliki.
+        ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
+        TileStorage.saveState(context, LauncherState(items, listOf("app.5", "app.6"), 2, stepGoal = mark))
+        while (TileStorage.loadState(context)?.stepGoal != mark) Thread.sleep(5)
         FreshNews.done(context)
         Guide.done(context)
         Tour.go(context, null)
@@ -781,6 +782,59 @@ class LauncherScreenTest {
         assertShown(gear)
     }
 
+    /** Jedno zdjęcie trafia na pulpit i ekran blokady, a przy osobnej blokadzie tylko na pulpit. */
+    @Test fun oneWallpaperPageForBothScreens() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        val manager = android.app.WallpaperManager.getInstance(context)
+        val home = android.app.WallpaperManager.FLAG_SYSTEM
+        val locked = android.app.WallpaperManager.FLAG_LOCK
+        fun ready() {
+            repeat(50) { if (model.isSettingWallpaper.value) { Thread.sleep(20); pass(100) } }
+            repeat(10) { Thread.sleep(20); pass(200) }
+        }
+        fun choose(color: Int) {
+            val photo = java.io.File(context.cacheDir, "tapeta$color.png")
+            photo.outputStream().use { Bitmap.createBitmap(300, 500, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            model.putWallpaperInGlass(Uri.fromFile(photo), 200, 400, inGlass = false)
+            ready()
+        }
+        repeat(2) { swipe(RIGHT, LEFT) }
+        tap("Ustawienia Nivert")
+        tap("Tapeta")
+        ready()
+        assertShown("Pulpit", "Ekran blokady", "Zdjęcie tapety", "To samo na ekranie blokady", "RUCH TAPETY")
+        assertEquals("zdjęcie wybiera się w jednym miejscu", 1, shown().count { it == "Zdjęcie tapety" })
+        assertFalse("Inna tapeta" in shown())
+        choose(android.graphics.Color.RED)
+        assertShown("Zmień")
+        assertTrue("blokada pokazuje tapetę pulpitu", manager.getWallpaperId(locked) < 0)
+        assertFalse("szkło zostaje, jak było", model.state.value.settings.wallpaperLensEnabled)
+
+        // Ktoś ustawił własną tapetę blokady poza Nivert: nowe zdjęcie jej nie rusza.
+        manager.setBitmap(Bitmap.createBitmap(9, 9, Bitmap.Config.ARGB_8888), null, true, locked)
+        val own = manager.getWallpaperId(locked)
+        launcher.pause().resume()
+        ready()
+        assertShown("Inna tapeta")
+        choose(android.graphics.Color.BLUE)
+        assertEquals(own, manager.getWallpaperId(locked))
+
+        // Przełącznik przenosi na blokadę zdjęcie, które już jest na pulpicie, i nie rusza samego pulpitu.
+        val onHome = manager.getWallpaperId(home)
+        tap("To samo na ekranie blokady")
+        ready()
+        assertTrue(manager.getWallpaperId(locked) > own)
+        assertEquals(onHome, manager.getWallpaperId(home))
+        assertFalse("Inna tapeta" in shown())
+        // Wyłączony zostawia blokadę taką, jaka jest.
+        val left = manager.getWallpaperId(locked)
+        tap("To samo na ekranie blokady")
+        ready()
+        assertShown("Inna tapeta")
+        choose(android.graphics.Color.GREEN)
+        assertEquals(left, manager.getWallpaperId(locked))
+    }
+
     /** Świeża instalacja dostaje przewodnik, przechodzi go do końca i więcej go nie widzi. */
     @Test fun newUserWalksThroughTheGuide() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
@@ -1155,8 +1209,6 @@ class LauncherScreenTest {
     private companion object {
         var layouts = 10_000
 
-        /** ViewModel w całej serii testów dostaje aplikację z pierwszego z nich, więc stamtąd czyta układ. */
-        var firstApp: Application? = null
         const val WIDTH = 786f
         val EMPTY = Offset(600f, 800f)
         val LEFT = Offset(100f, 1_260f)

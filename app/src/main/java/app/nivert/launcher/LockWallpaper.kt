@@ -198,12 +198,11 @@ class LockWallpaper : WallpaperService() {
         }
 
         internal fun onLock(context: Context): Boolean = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val manager = WallpaperManager.getInstance(context)
-                // Blokada bez własnej tapety pokazuje tę z pulpitu.
+            val manager = WallpaperManager.getInstance(context)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
                 manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.packageName == context.packageName ||
-                    manager.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0 && onHome(context)
-            } else onHome(context)
+                // Blokada bez własnej tapety pokazuje tę z pulpitu.
+                manager.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0 && onHome(context)
         } catch (e: Exception) {
             Log.w(TAG, "Nie da się sprawdzić tapety", e)
             false

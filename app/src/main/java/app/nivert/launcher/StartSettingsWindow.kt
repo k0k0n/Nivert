@@ -46,7 +46,8 @@ internal fun StartStage.SettingsWindow() {
                 autoProfileScheduleEnabled = state.autoProfileScheduleEnabled,
                 hasPreMigrationBackup = hasPreMigrationBackup,
                 autoBackupStatus = autoBackupStatus,
-                isRunningAutoBackup = isRunningAutoBackup
+                isRunningAutoBackup = isRunningAutoBackup,
+                isSettingWallpaper = launcherViewModel.isSettingWallpaper.value
             ),
             actions = SettingsDialogActions(
                 onDismiss = { showSettings = false },
@@ -144,7 +145,8 @@ internal fun StartStage.SettingsWindow() {
                 onPickPhotoWidgetImages = {
                     launchers.widgetPhotos.launch(ONLY_PHOTOS)
                 },
-                onPickGlassWallpaper = { launchers.wallpaper.launch("image/*") },
+                onPickWallpaper = { launchers.wallpaper.launch("image/*") },
+                onWallpaperOnLock = { launcherViewModel.putWallpaperOnLock(it) },
                 onPickPhotoFolder = { launchers.photoFolder.launch(PhotoFolder.CAMERA) },
                 onUseAlbum = {
                     state.settings.photoWidgetFolder?.let { tree ->

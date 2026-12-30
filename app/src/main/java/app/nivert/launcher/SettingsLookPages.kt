@@ -1,6 +1,5 @@
 package app.nivert.launcher
 
-import android.os.Build
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
@@ -16,13 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // Ustawienia: jak wygląda i jak się rusza pulpit.
 
@@ -69,7 +65,6 @@ internal fun LookPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     }
     if (settings.themeStyle == ThemeStyle.GLASS) {
         GlassGroup(settings, onUpdateSettings)
-        if (lensSupported() && settings.liquidLensEnabled) WallpaperLensGroup(settings, actions)
         SettingsGroup(footer = str(R.string.presets_explained)) {
             SettingsNavRow(
                 label = str(R.string.presets),
@@ -80,7 +75,6 @@ internal fun LookPage(dialogState: SettingsDialogState, actions: SettingsDialogA
     } else {
         FlatThemeGroup(settings, onUpdateSettings)
     }
-    if (lensSupported()) WallpaperDepthGroup(settings, actions)
 }
 
 /** Motywy bez szkła: krycie kart i to, co ma tylko jeden z nich. */
@@ -197,85 +191,6 @@ private fun GlassPreview(saved: LauncherSettings, clarity: () -> Float) {
                 color = LiquidColors.ink(alpha = 0.88f),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-/** Launcher nie może odczytać tapety systemu, więc załamuje własną kopię zdjęcia, które sam ustawił. */
-@Composable
-private fun WallpaperLensGroup(settings: LauncherSettings, actions: SettingsDialogActions) {
-    val photo by WallpaperCopy.photo.collectAsStateWithLifecycle()
-    // Bez tego wygląda to na awarię: zdjęcie się ustawia, a szkła dalej nie ma.
-    val isLight = settings.isLight(rememberPowerSaveMode().value)
-    // Przy lżejszym wyglądzie zdjęcia nie ma w pamięci, ale dalej jest wybrane. Bitmapa w kluczu, bo zmienia się razem z plikiem.
-    val context = LocalContext.current
-    val isChosen = photo != null || isLight && remember(photo) { WallpaperCopy.saved(context) }
-    SettingsGroup(
-        header = str(R.string.wallpaper_in_glass),
-        footer = str(R.string.nivert_sets_the_chosen_photo_as)
-    ) {
-        SettingsToggleRow(
-            label = str(R.string.refracted_wallpaper_in_glass),
-            subtitle = str(if (isLight) R.string.glass_off_battery_saver else R.string.full_glass_in_widgets_the_dock),
-            checked = settings.wallpaperLensEnabled,
-            onCheckedChange = { actions.onUpdateSettings(settings.withWallpaperInGlass(it)) }
-        )
-        if (settings.wallpaperLensEnabled) {
-            SettingsNavRow(
-                label = str(R.string.wallpaper_photo),
-                value = if (isChosen) str(R.string.change) else str(R.string.choose),
-                onClick = actions.onPickGlassWallpaper
-            )
-        }
-    }
-}
-
-/** Tapeta z głębią. Potrzebuje zdjęcia wybranego w Nivert, bo tapety systemu launcher nie może odczytać. */
-@Composable
-internal fun WallpaperDepthGroup(settings: LauncherSettings, actions: SettingsDialogActions) {
-    val status by DepthWallpaper.status.collectAsStateWithLifecycle()
-    val isLight = settings.isLight(rememberPowerSaveMode().value)
-    val mode = settings.wallpaperDepth
-    val now = status
-    SettingsGroup(
-        header = str(R.string.wallpaper_depth),
-        footer = when {
-            mode == WallpaperDepth.STILL -> mode.about
-            isLight || !motionAllowed() -> str(R.string.wallpaper_depth_paused)
-            now is DepthWallpaper.Status.NeedsPhoto -> str(R.string.wallpaper_depth_needs_photo)
-            now is DepthWallpaper.Status.Preparing -> str(R.string.wallpaper_depth_preparing)
-            mode == WallpaperDepth.FULL && now is DepthWallpaper.Status.Ready && now.photo.front == null -> str(R.string.wallpaper_depth_no_subject)
-            else -> mode.about
-        }
-    ) {
-        SettingsSegmentedRow(
-            options = WallpaperDepth.entries.map { it.label },
-            selectedIndex = mode.ordinal,
-            onSelect = { index -> actions.onUpdateSettings(settings.copy(wallpaperDepth = WallpaperDepth.entries[index])) }
-        )
-        if (mode != WallpaperDepth.STILL) {
-            SettingsNavRow(
-                label = str(R.string.wallpaper_photo),
-                value = str(if (now is DepthWallpaper.Status.NeedsPhoto) R.string.choose else R.string.change),
-                onClick = actions.onPickGlassWallpaper
-            )
-        }
-    }
-    if (mode != WallpaperDepth.STILL && now is DepthWallpaper.Status.Ready) {
-        val context = LocalContext.current
-        var onLock by remember { mutableStateOf(LockWallpaper.onLock(context)) }
-        LifecycleResumeEffect(Unit) {
-            onLock = LockWallpaper.onLock(context)
-            onPauseOrDispose {}
-        }
-        SettingsGroup(
-            footer = str(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) R.string.lock_wallpaper_how else R.string.lock_wallpaper_how_both)
-        ) {
-            SettingsNavRow(
-                label = str(R.string.lock_wallpaper),
-                value = str(if (onLock) R.string.lock_wallpaper_on else R.string.lock_wallpaper_set),
-                onClick = { LockWallpaper.openPreview(context) }
             )
         }
     }

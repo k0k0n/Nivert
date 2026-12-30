@@ -73,7 +73,8 @@ data class SettingsDialogState(
     val autoProfileScheduleEnabled: Boolean = false,
     val hasPreMigrationBackup: Boolean = false,
     val autoBackupStatus: AutoBackupStatus = AutoBackupStatus(),
-    val isRunningAutoBackup: Boolean = false
+    val isRunningAutoBackup: Boolean = false,
+    val isSettingWallpaper: Boolean = false
 )
 
 data class SettingsDialogActions(
@@ -103,7 +104,8 @@ data class SettingsDialogActions(
     val onSaveCustomPreset: (String) -> Unit,
     val onDeleteCustomPreset: (String) -> Unit,
     val onPickPhotoWidgetImages: () -> Unit,
-    val onPickGlassWallpaper: () -> Unit = {},
+    val onPickWallpaper: () -> Unit = {},
+    val onWallpaperOnLock: (Boolean) -> Unit = {},
     val onClearPhotoWidgetAlbum: () -> Unit,
     val onPickPhotoFolder: () -> Unit = {},
     val onUseAlbum: () -> Unit = {},
@@ -122,6 +124,7 @@ data class SettingsDialogActions(
 internal enum class SettingsRoute(@StringRes private val titleRes: Int, val icon: LiquidIconKind, @StringRes val keywords: Int? = null) {
     UPDATES(R.string.updates, LiquidIconKind.UPDATE, R.string.ota_github_version_update_download_install),
     LOOK(R.string.appearance, LiquidIconKind.PENCIL, R.string.theme_fluid_glass_lens_refracted_wallpaper),
+    WALLPAPER(R.string.wallpaper, LiquidIconKind.PICTURE, R.string.wallpaper_keywords),
     PRESETS(R.string.presets, LiquidIconKind.SPARKLES),
     ICONS(R.string.icons_and_grid, LiquidIconKind.WIDGET_GRID, R.string.icons_icon_pack_style_color_colour),
     PACKS(R.string.icon_pack, LiquidIconKind.WIDGET_GRID),
@@ -149,9 +152,11 @@ private val settingsIndex: List<Pair<Int, SettingsRoute>> = listOf(
     R.string.theme to SettingsRoute.LOOK,
     R.string.glass_transparency to SettingsRoute.LOOK,
     R.string.lens to SettingsRoute.LOOK,
-    R.string.refracted_wallpaper_in_glass to SettingsRoute.LOOK,
+    R.string.refracted_wallpaper_in_glass to SettingsRoute.WALLPAPER,
     R.string.prism_refraction to SettingsRoute.LOOK,
-    R.string.wallpaper_depth to SettingsRoute.LOOK,
+    R.string.wallpaper_photo to SettingsRoute.WALLPAPER,
+    R.string.wallpaper_same_on_lock to SettingsRoute.WALLPAPER,
+    R.string.wallpaper_depth to SettingsRoute.WALLPAPER,
     R.string.adapt_glass_to_the_wallpaper to SettingsRoute.LOOK,
     R.string.icon_style to SettingsRoute.ICONS,
     R.string.icon_size to SettingsRoute.ICONS,
@@ -600,6 +605,7 @@ private fun SettingsRootPage(
 
     SettingsGroup(separatorInset = SettingsTokens.IconInset) {
         SettingsPageRow(SettingsRoute.LOOK, onNavigate, settings.themeStyle.label)
+        if (lensSupported()) SettingsPageRow(SettingsRoute.WALLPAPER, onNavigate, settings.wallpaperDepth.takeIf { it != WallpaperDepth.STILL }?.label)
         SettingsPageRow(SettingsRoute.ICONS, onNavigate, if (settings.hasThemedIcons) str(R.string.from_theme) else settings.iconStyle.label)
         SettingsPageRow(SettingsRoute.MOTION, onNavigate, settings.homeMotion.label)
     }
@@ -642,10 +648,11 @@ private fun SettingsRootPage(
 @Composable
 private fun SettingsSearchResults(query: String, typed: String, actions: SettingsDialogActions, onNavigate: (SettingsRoute) -> Unit) {
     val pages = SettingsRoute.entries.filter { page ->
-        foldForSearch(page.title).contains(query) || page.keywords?.let { foldForSearch(str(it)).contains(query) } == true
+        (page != SettingsRoute.WALLPAPER || lensSupported()) &&
+            (foldForSearch(page.title).contains(query) || page.keywords?.let { foldForSearch(str(it)).contains(query) } == true)
     }
     val single = settingsIndex.filter { (label, page) ->
-        foldForSearch(str(label)).contains(query) && str(label) != page.title && ((label != R.string.lens && label != R.string.weather_on_today) || lensSupported())
+        foldForSearch(str(label)).contains(query) && str(label) != page.title && ((label != R.string.lens && label != R.string.weather_on_today && page != SettingsRoute.WALLPAPER) || lensSupported())
     }
     val guide = foldForSearch(str(R.string.guide)).contains(query)
     val tour = foldForSearch(str(R.string.tour)).contains(query)
@@ -779,6 +786,7 @@ private fun SettingsSubPage(
     when (page) {
         SettingsRoute.UPDATES -> UpdatesPage(actions, otaState, dialogState.hasPostNotificationsAccess)
         SettingsRoute.LOOK -> LookPage(dialogState, actions, onNavigate)
+        SettingsRoute.WALLPAPER -> WallpaperPage(dialogState, actions)
         SettingsRoute.PRESETS -> PresetsPage(dialogState, actions)
         SettingsRoute.ICONS -> IconsPage(dialogState, actions, onNavigate)
         SettingsRoute.PACKS -> PacksPage(dialogState, actions)
