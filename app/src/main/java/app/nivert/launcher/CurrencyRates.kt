@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Currency
 
 /** Kursy przeliczone na złotówki, wspólne dla widżetu i wyszukiwarki. Bez [date] to tylko zgrubne wartości wpisane w kod. */
 internal data class CurrencyRates(val toPln: Map<String, Double>, val date: String?)
@@ -26,6 +27,29 @@ internal enum class RateSource(val title: String, val url: String) {
     companion object {
         /** W Polsce liczy się kurs NBP. Reszta świata dostaje średnie kursy rynkowe, ok. 160 walut. */
         fun of(homeCurrency: String): RateSource = if (homeCurrency == "PLN") NBP else WORLD
+    }
+}
+
+/** Waluty wybrane do widżetu i przelicznika. */
+internal object CurrencyList {
+    const val MOST = 8
+    private const val USUAL = 5
+    private val CODE = Regex("[A-Z]{3}")
+
+    fun clean(codes: List<String>): List<String> = codes.map { it.trim().uppercase() }.filter { CODE.matches(it) }.distinct().take(MOST)
+
+    /** Bez własnego wyboru: najczęściej szukane. Waluta domowa stoi zawsze osobno. */
+    fun shown(chosen: List<String>, home: String): List<String> =
+        chosen.filter { it != home }.ifEmpty { CurrencyHub.shownCodes(home, USUAL) }
+
+    /** Ostatnia zostaje, bo pusty wybór znaczy „pokaż najczęstsze” i usunięte waluty by wróciły. */
+    fun without(shown: List<String>, code: String): List<String> = if (shown.size > 1) shown - code else shown
+
+    fun with(shown: List<String>, code: String): List<String> = clean(shown + code)
+
+    fun higher(shown: List<String>, code: String): List<String> {
+        val at = shown.indexOf(code)
+        return if (at <= 0) shown else shown.toMutableList().apply { add(at - 1, removeAt(at)) }
     }
 }
 
@@ -141,6 +165,44 @@ internal object CurrencyHub {
         val to = rates.toPln[home] ?: return null
         val one = from / to
         return if (one < 0.05) CurrencyQuote(code, 100, one * 100.0) else CurrencyQuote(code, 1, one)
+    }
+
+    /** Null bez prawdziwego kursu. */
+    fun convert(amount: Double, from: String, to: String, rates: CurrencyRates): Double? {
+        if (from == to) return amount
+        if (rates.date == null) return null
+        return amount * (rates.toPln[from] ?: return null) / (rates.toPln[to] ?: return null)
+    }
+
+    /** Kwota w przeliczniku. [grouped] rozdziela tysiące, a do pola wpisywania idzie bez nich. */
+    fun amount(value: Double, grouped: Boolean = true): String {
+        val decimals = if (value != 0.0 && value < 0.1) 4 else 2
+        return "%${if (grouped) "," else ""}.${decimals}f".format(AppText.locale, value)
+    }
+
+    /** Same cyfry i jeden przecinek albo kropka. */
+    fun cleanAmount(typed: String): String {
+        var point = false
+        return typed.filter { c -> c.isDigit() || (c == ',' || c == '.') && !point.also { point = true } }.take(12)
+    }
+
+    fun numberOf(typed: String): Double = typed.replace(',', '.').toDoubleOrNull() ?: 0.0
+
+    fun nameOf(code: String): String = try {
+        Currency.getInstance(code).getDisplayName(AppText.locale).replaceFirstChar { it.uppercase(AppText.locale) }
+    } catch (_: IllegalArgumentException) {
+        code
+    }
+
+    /** Waluty do dodania. Bez wpisanego słowa: te, o które pyta się najczęściej. */
+    fun toAdd(typed: String, taken: List<String>, rates: CurrencyRates, most: Int = 6): List<String> {
+        val word = typed.trim()
+        val free = rates.toPln.keys.filter { it !in taken }
+        if (word.isEmpty()) return roughRatesToPln.keys.filter { it in free }.take(most)
+        return free.map { it to nameOf(it) }
+            .filter { (code, name) -> code.startsWith(word, ignoreCase = true) || name.split(' ').any { it.startsWith(word, ignoreCase = true) } }
+            .sortedWith(compareBy({ !it.first.startsWith(word, ignoreCase = true) }, { it.first !in roughRatesToPln }, { it.second }))
+            .take(most).map { it.first }
     }
 
     fun format(value: Double): String {

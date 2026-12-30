@@ -1,7 +1,6 @@
 package app.nivert.launcher
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +44,7 @@ internal fun againstYesterday(now: Int, yesterdayByNow: Int?): String? = when {
 private const val APPS_SHOWN = 6
 
 @Composable
-internal fun ColumnScope.ScreenTimeCard(appsByPackage: Map<String, AppInfo>, hidden: Set<String>, limit: Int, onLimit: (Int) -> Unit, onClose: () -> Unit) {
+internal fun ColumnScope.ScreenTimeCard(settings: LauncherSettings, appsByPackage: Map<String, AppInfo>, hidden: Set<String>, limit: Int, onLimit: (Int) -> Unit, onClose: () -> Unit) {
     val time by ScreenTimeHub.data.collectAsStateWithLifecycle()
     val context = LocalContext.current
     CardTitle(str(R.string.screen_time), onClose)
@@ -75,9 +74,9 @@ internal fun ColumnScope.ScreenTimeCard(appsByPackage: Map<String, AppInfo>, hid
     val rest = time.apps.sumOf { it.minutes } - shown.sumOf { it.minutes }
     val most = maxOf(shown.maxOfOrNull { it.minutes } ?: 1, rest, time.outsideApps, 1)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (one in shown) UseRow(appsByPackage.getValue(one.pkg), appsByPackage.getValue(one.pkg).label, one.minutes, most)
-        if (rest > 0) UseRow(null, str(R.string.other_apps), rest, most)
-        if (time.outsideApps > 0) UseRow(null, str(R.string.home_and_lock_screen), time.outsideApps, most)
+        for (one in shown) UseRow(settings, appsByPackage.getValue(one.pkg), appsByPackage.getValue(one.pkg).label, one.minutes, most)
+        if (rest > 0) UseRow(settings, null, str(R.string.other_apps), rest, most)
+        if (time.outsideApps > 0) UseRow(settings, null, str(R.string.home_and_lock_screen), time.outsideApps, most)
     }
     Spacer(Modifier.height(14.dp))
     LimitRow(time.totalMinutes, limit, onLimit)
@@ -94,11 +93,11 @@ internal fun CardTitle(title: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun UseRow(app: AppInfo?, label: String, minutes: Int, most: Int) {
+private fun UseRow(settings: LauncherSettings, app: AppInfo?, label: String, minutes: Int, most: Int) {
     val track = LiquidColors.ink(alpha = 0.12f)
     val fill = LiquidColors.Accent
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.size(28.dp)) { if (app != null) Image(app.colorIcon, contentDescription = null, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))) }
+        Box(Modifier.size(28.dp)) { if (app != null) LiquidIconSquircle(app, app.label, 28.dp, settings, showBadge = false, lightweight = true) }
         Column(Modifier.weight(1f)) {
             Row {
                 Text(label, color = LiquidColors.Ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

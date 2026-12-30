@@ -153,6 +153,12 @@ enum class WidgetType(
         colSpan == other.colSpan && rowSpan == other.rowSpan
 }
 
+/** Kto je ma, temu zostają, ale nowych nie da się już dodać. */
+private val RETIRED_WIDGETS = setOf(WidgetType.LOCATION_COMPASS_WIDE, WidgetType.SYSTEM_MONITOR_SMALL)
+
+/** Widżety na liście do dodania i do dołożenia do stosu, bez Kreatora. */
+internal val OFFERED_WIDGETS: List<WidgetType> = WidgetType.entries - RETIRED_WIDGETS - WidgetType.OWN
+
 /** Następny rozmiar tego samego widżetu, w kółko. Null, gdy ma tylko jeden. */
 internal fun WidgetType.nextSize(): WidgetType? = when (this) {
     WidgetType.CLOCK_ANALOG_SMALL -> WidgetType.CLOCK_WIDE
@@ -482,7 +488,6 @@ data class HomeItem(
 
 fun defaultTodayWidgets(): List<TodayWidgetEntry> = listOf(
     TodayWidgetEntry(id = "default_weather_wide", builtInType = WidgetType.WEATHER_WIDE),
-    TodayWidgetEntry(id = "default_location_compass", builtInType = WidgetType.LOCATION_COMPASS_WIDE),
     TodayWidgetEntry(id = "default_calendar_small", builtInType = WidgetType.CALENDAR_SMALL),
     TodayWidgetEntry(id = "default_battery_small", builtInType = WidgetType.BATTERY_SMALL),
     TodayWidgetEntry(id = "default_screen_time", builtInType = WidgetType.SCREEN_TIME_WIDE)
@@ -546,6 +551,8 @@ data class LauncherState(
     val habits: List<HabitItem> = defaultHabits(),
     val countdowns: List<CountdownItem> = emptyList(),
     val quickContacts: List<QuickContactEntry> = emptyList(),
+    /** Waluty wybrane do widżetu, w kolejności. Puste = najczęściej szukane. */
+    val currencies: List<String> = emptyList(),
     val stepGoal: Int = 8000,
     /** Własny limit czasu przed ekranem w minutach. 0 = bez limitu. */
     val screenLimitMin: Int = 0,

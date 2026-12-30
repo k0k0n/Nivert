@@ -15,6 +15,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -49,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1174,10 +1182,13 @@ fun WidgetCard(
                     isEditMode = isEditMode
                 )
                 WidgetType.BATTERY_SMALL -> BatterySmallWidget(
+                    onOpen = { openCard(CardKind.BATTERY) },
                     isEditMode = isEditMode,
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.NOTIFICATIONS_WIDE -> NotificationsWideWidget(
+                    appOf = widgetExtras.appOf,
+                    settings = settings,
                     liveDataMap = liveDataMap,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
@@ -1260,7 +1271,7 @@ fun WidgetCard(
                         snapshot = btBatteryData,
                         isEditMode = isEditMode,
                         onRequestBtPermission = widgetExtras.onRequestBluetoothPermission,
-                        onRefresh = widgetExtras.onRefreshBluetoothBattery,
+                        onOpen = { openCard(CardKind.BATTERY) },
                         onLongClick = onEnterEditMode
                     )
                 }
@@ -1311,13 +1322,15 @@ fun WidgetCard(
                 WidgetType.CURRENCY_SMALL -> CurrencyWidget(
                     isWide = false,
                     isEditMode = isEditMode,
-                    onOpenSearch = widgetExtras.onOpenSearchFromWidget,
+                    chosen = widgetExtras.currencies,
+                    onOpen = { openCard(CardKind.CURRENCY) },
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.CURRENCY_WIDE -> CurrencyWidget(
                     isWide = true,
                     isEditMode = isEditMode,
-                    onOpenSearch = widgetExtras.onOpenSearchFromWidget,
+                    chosen = widgetExtras.currencies,
+                    onOpen = { openCard(CardKind.CURRENCY) },
                     onLongClick = onEnterEditMode
                 )
                 WidgetType.QUICK_CONTACTS_WIDE -> QuickContactsWideWidget(
@@ -1445,6 +1458,12 @@ private fun WeatherSmallWidget(
                     color = LiquidColors.weatherInk(alpha = 0.65f),
                     fontSize = 11.sp
                 )
+                val rain = weather.daily.firstOrNull()?.rainChance ?: 0
+                if (rain >= RAIN_WORTH_SAYING) Text(
+                    text = str(R.string.rain_chance, rain),
+                    color = LiquidColors.weatherInk(alpha = 0.90f),
+                    fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1
+                )
             }
         }
     }
@@ -1547,7 +1566,9 @@ private fun WeatherWideWidget(
                         else Modifier.padding(horizontal = 4.dp)
                     )
             ) {
-                weather.hourly.take(4).forEach { slot ->
+                val slots = weather.hourly.take(4)
+                val rainy = slots.any { it.rainChance >= RAIN_WORTH_SAYING }
+                slots.forEach { slot ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = slot.hourLabel,
@@ -1566,10 +1587,33 @@ private fun WeatherWideWidget(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
+                        if (rainy) RainPercent(slot.rainChance, 10.sp)
                     }
                 }
             }
         }
+    }
+}
+
+/** Szansa opadów z małą kroplą. */
+@Composable
+internal fun RainPercent(chance: Int, size: TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        val ink = LiquidColors.weatherInk(alpha = 0.86f)
+        val drop = remember { Path() }
+        Canvas(Modifier.size(with(LocalDensity.current) { (size * 0.62f).toDp() }, with(LocalDensity.current) { (size * 0.82f).toDp() })) {
+            val w = this.size.width
+            val h = this.size.height
+            drop.rewind()
+            drop.moveTo(w / 2f, 0f)
+            drop.cubicTo(w * 0.62f, h * 0.24f, w, h * 0.42f, w, h * 0.66f)
+            drop.cubicTo(w, h * 0.88f, w * 0.78f, h, w / 2f, h)
+            drop.cubicTo(w * 0.22f, h, 0f, h * 0.88f, 0f, h * 0.66f)
+            drop.cubicTo(0f, h * 0.42f, w * 0.38f, h * 0.24f, w / 2f, 0f)
+            drop.close()
+            drawPath(drop, ink)
+        }
+        Text("$chance%", color = ink, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -1751,10 +1795,10 @@ internal fun rememberPhoneBattery(): PhoneBattery {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BatterySmallWidget(
+    onOpen: () -> Unit,
     isEditMode: Boolean,
     onLongClick: () -> Unit
 ) {
-    val context = LocalContext.current
     val battery = rememberPhoneBattery()
     val (level, isCharging) = battery
 
@@ -1765,7 +1809,7 @@ private fun BatterySmallWidget(
             .fillMaxSize()
             .combinedClickable(
                 enabled = !isEditMode,
-                onClick = { WidgetAppLauncher.openBatterySettings(context) },
+                onClick = onOpen,
                 onLongClick = onLongClick
             )
     ) {
@@ -1893,6 +1937,8 @@ private fun CalendarSmallWidget(
 @Composable
 private fun NotificationsWideWidget(
     liveDataMap: Map<String, LiveTileData>,
+    appOf: (String) -> AppInfo?,
+    settings: LauncherSettings,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -1900,12 +1946,7 @@ private fun NotificationsWideWidget(
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val fits = (2 * LocalWidgetRoom.current).toInt()
-    val entries = remember(liveDataMap, fits) {
-        liveDataMap.entries
-            .filter { it.value.text.isNotBlank() || it.value.title.isNotBlank() }
-            .take(fits)
-    }
+    val entries = remember(liveDataMap) { liveDataMap.entries.filter { it.value.text.isNotBlank() || it.value.title.isNotBlank() } }
     val totalCount = liveDataMap.values.sumOf { it.count }
 
     Column(
@@ -1979,53 +2020,27 @@ private fun NotificationsWideWidget(
                 )
             }
         } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
+            BoxWithConstraints(
+                Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(top = 6.dp)
             ) {
-                entries.forEach { (pkg, data) ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LiquidColors.ink(alpha = 0.10f))
-                            .combinedClickable(
-                                enabled = !isEditMode,
-                                onClick = { onLaunchApp(pkg) },
-                                onLongClick = onLongClick
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (data.title.isNotBlank()) {
-                                MarqueeText(
-                                    text = data.title,
-                                    color = LiquidColors.Ink,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            if (data.text.isNotBlank()) {
-                                MarqueeText(
-                                    text = data.text,
-                                    color = LiquidColors.ink(alpha = 0.78f),
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-                        if (data.count > 1) {
-                            Text(
-                                text = "+${data.count - 1}",
-                                color = LiquidColors.ink(alpha = 0.75f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(start = 8.dp)
-                            )
-                        }
+                val row = with(LocalDensity.current) { 34.sp.toDp() } + 12.dp
+                val fits = ((maxHeight + NOTIF_GAP) / (row + NOTIF_GAP)).toInt().coerceAtLeast(1)
+                // Lista stoi w miejscu, ale usunięty wiersz pozwala reszcie dosunąć się płynnie.
+                LazyColumn(userScrollEnabled = false, verticalArrangement = Arrangement.spacedBy(NOTIF_GAP), modifier = Modifier.fillMaxSize()) {
+                    items(entries.take(fits), key = { it.key }) { (pkg, data) ->
+                        NotificationRow(
+                            data = data,
+                            app = appOf(pkg),
+                            settings = settings,
+                            isEditMode = isEditMode,
+                            onOpen = { onLaunchApp(pkg) },
+                            onClear = { NivertNotificationListener.clear(pkg) },
+                            onLongClick = onLongClick,
+                            modifier = Modifier.height(row).animateItem(fadeInSpec = tween(200), placementSpec = tween(280), fadeOutSpec = tween(120))
+                        )
                     }
                 }
             }
@@ -2033,6 +2048,66 @@ private fun NotificationsWideWidget(
     }
 }
 
+private val NOTIF_GAP = 6.dp
+private const val NOTIF_LEAVE_MS = 220
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NotificationRow(
+    data: LiveTileData,
+    app: AppInfo?,
+    settings: LauncherSettings,
+    isEditMode: Boolean,
+    onOpen: () -> Unit,
+    onClear: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier
+) {
+    val haptics = rememberLiquidHaptics()
+    val scope = rememberCoroutineScope()
+    val away = remember { Animatable(0f) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .graphicsLayer {
+                translationX = size.width * away.value
+                alpha = 1f - away.value
+            }
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(LiquidColors.ink(alpha = 0.10f))
+            .combinedClickable(enabled = !isEditMode, onClick = onOpen, onLongClick = onLongClick)
+            .padding(start = 9.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+            if (app != null) LiquidIconSquircle(app, app.label, 26.dp, settings, showBadge = false, lightweight = true)
+            else LiquidIcon(LiquidIconKind.BELL, size = 17.dp, tint = LiquidColors.ink(alpha = 0.80f))
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 9.dp, end = 6.dp)) {
+            if (data.title.isNotBlank()) MarqueeText(text = data.title, color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (data.text.isNotBlank()) MarqueeText(text = data.text, color = LiquidColors.ink(alpha = 0.78f), fontSize = 11.sp)
+        }
+        if (data.count > 1) Text("+${data.count - 1}", color = LiquidColors.ink(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        if (data.canClear) {
+            val spoken = str(R.string.clear_notification, data.title.ifBlank { data.text })
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(enabled = !isEditMode && !away.isRunning) {
+                        haptics.tick()
+                        scope.launch {
+                            away.animateTo(1f, tween(NOTIF_LEAVE_MS, easing = FastOutLinearInEasing))
+                            onClear()
+                        }
+                    }
+                    .semantics { contentDescription = spoken }
+            ) { LiquidIcon(LiquidIconKind.CLOSE, size = 13.dp, tint = LiquidColors.ink(alpha = 0.72f), strokeWidthDp = 2.dp) }
+        } else Spacer(Modifier.width(10.dp))
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

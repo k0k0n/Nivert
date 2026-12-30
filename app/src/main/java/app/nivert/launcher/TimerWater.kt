@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,6 +17,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 // Karta minutnika jak szklanka: czas ucieka razem z wodą, a na końcu jest pusta. Stoper napełnia ją co minutę.
 
@@ -22,8 +28,17 @@ internal object TimerLevel {
         state.isFinished -> 0f
         state.mode == TimerMode.STOPWATCH -> (elapsedMs % 60_000L) / 60_000f
         state.totalSeconds <= 0 -> 0f
+        // Tyle wody, ile minut: krótki minutnik to kilka łyków, godzina to pełna szklanka.
+        state.mode == TimerMode.TIMER -> of(state.totalSeconds / 60f) * (leftMs / (state.totalSeconds * 1000f)).coerceIn(0f, 1f)
         else -> (leftMs / (state.totalSeconds * 1000f)).coerceIn(0f, 1f)
     }
+
+    const val FULL_MIN = 60
+
+    /** Do kwadransa sięga połowa szklanki, bo krótkie czasy ustawia się najczęściej i najdokładniej. */
+    fun of(minutes: Float): Float = sqrt((minutes / FULL_MIN).coerceIn(0f, 1f))
+
+    fun minutes(level: Float): Int = (level * level * FULL_MIN).roundToInt().coerceIn(1, FULL_MIN)
 }
 
 /** Kolor wody i napisu stanu: przerwa zielona, praca ciepła, zwykłe odliczanie w kolorze motywu. */
@@ -43,6 +58,10 @@ private const val SAVING_TICK_MS = 1000L
 
 @Composable
 internal fun Modifier.timerInWater(corner: Dp, active: Boolean): Modifier {
+    val context = LocalContext.current
+    val haptics = rememberLiquidHaptics()
+    // Poziom pod palcem. Null, gdy nikt nie nalewa.
+    var pour by remember { mutableStateOf<Float?>(null) }
     val timer by TimerHub.state.collectAsStateWithLifecycle()
     var level by remember { mutableFloatStateOf(TimerHub.level()) }
     val owner = LocalLifecycleOwner.current
@@ -50,7 +69,8 @@ internal fun Modifier.timerInWater(corner: Dp, active: Boolean): Modifier {
     val saving = LocalLightLook.current
     // Przy odliczaniu stan zmienia się co sekundę, a poziom i tak czyta czas sam.
     val still = if (timer.isRunning) null else timer
-    LaunchedEffect(still, active, saving, owner, seen) {
+    LaunchedEffect(still, active, saving, owner, seen, pour != null) {
+        if (pour != null) return@LaunchedEffect
         if (!active) {
             level = TimerHub.level()
             return@LaunchedEffect
@@ -65,6 +85,26 @@ internal fun Modifier.timerInWater(corner: Dp, active: Boolean): Modifier {
             }
         }
     }
-    val water = rememberCardWater(corner, if (timer.isRunning) TIMER_FLOW else 0f, active, dry = true) { level }
-    return cardWater(water, timerColor(timer))
+    val water = rememberCardWater(corner, if (timer.isRunning) TIMER_FLOW else 0f, active, dry = true, held = pour != null) { pour ?: level }
+    val held by animateFloatAsState(if (pour != null) 1f else 0f, tween(180), label = "timerHeld")
+    val color = timerColor(timer)
+    val canPour = active && timer.mode == TimerMode.TIMER && !timer.isRunning && !timer.isFinished
+    return this
+        .cardWater(water, color) { if (canPour) waterDrop(water, color, held) }
+        .waterDrag(
+            water, corner, canPour, dry = true,
+            start = { level },
+            onMove = { at ->
+                pour = at.coerceAtLeast(TimerLevel.of(1f))
+                val minutes = TimerLevel.minutes(at)
+                if (minutes * 60 != TimerHub.state.value.remainingSeconds) {
+                    haptics.tick()
+                    TimerHub.setMinutes(context, minutes)
+                }
+            },
+            onEnd = {
+                pour?.let { level = it }
+                pour = null
+            }
+        )
 }

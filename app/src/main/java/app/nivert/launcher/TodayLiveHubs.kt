@@ -708,13 +708,15 @@ object WidgetAppLauncher {
         LiquidToast.show(context, str(R.string.clock_app_not_found), Toast.LENGTH_SHORT)
     }
 
-    fun openBatterySettings(context: Context) {
-        val candidates = listOf(
-            Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
-            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS)
-        )
-        for (intent in candidates) {
+    fun openBatterySettings(context: Context) =
+        openFirst(context, Intent.ACTION_POWER_USAGE_SUMMARY, Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS)
+
+    fun openBatterySaver(context: Context) =
+        openFirst(context, Settings.ACTION_BATTERY_SAVER_SETTINGS, Intent.ACTION_POWER_USAGE_SUMMARY, Settings.ACTION_SETTINGS)
+
+    private fun openFirst(context: Context, vararg actions: String) {
+        for (action in actions) {
+            val intent = Intent(action)
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)

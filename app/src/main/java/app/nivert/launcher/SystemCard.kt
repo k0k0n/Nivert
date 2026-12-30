@@ -1,7 +1,6 @@
 package app.nivert.launcher
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +31,7 @@ import java.util.Locale
 private const val RECENT_SHOWN = 4
 
 @Composable
-internal fun ColumnScope.SystemCard(appsByPackage: Map<String, AppInfo>, hidden: Set<String>, onAppDetails: (String) -> Unit, onClose: () -> Unit) {
+internal fun ColumnScope.SystemCard(settings: LauncherSettings, appsByPackage: Map<String, AppInfo>, hidden: Set<String>, onAppDetails: (String) -> Unit, onClose: () -> Unit) {
     val system by SystemMonitorHub.snapshot.collectAsStateWithLifecycle()
     val ram by SystemMonitorHub.ram.collectAsStateWithLifecycle()
     val time by ScreenTimeHub.data.collectAsStateWithLifecycle()
@@ -76,7 +75,7 @@ internal fun ColumnScope.SystemCard(appsByPackage: Map<String, AppInfo>, hidden:
             .clickable(role = Role.Button) { onAppDetails(app.packageName) }
             .padding(vertical = 8.dp)
     ) {
-        Image(app.colorIcon, contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+        LiquidIconSquircle(app, app.label, 28.dp, settings, showBadge = false, lightweight = true)
         Text(app.label, color = LiquidColors.Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text("›", color = LiquidColors.ink(alpha = 0.60f), fontSize = 18.sp)
     }

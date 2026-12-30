@@ -25,7 +25,9 @@ data class LiveTileData(
     val count: Int = 0,
     val title: String = "",
     val text: String = "",
-    val recentMessages: List<NotificationPreviewItem> = emptyList()
+    val recentMessages: List<NotificationPreviewItem> = emptyList(),
+    /** Niektórych powiadomień system nie pozwala usunąć. */
+    val canClear: Boolean = true
 )
 
 object NotificationHub {
@@ -34,6 +36,11 @@ object NotificationHub {
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
+
+    /** Znika od razu, a lista z systemu i tak przychodzi chwilę później. */
+    internal fun forget(packageName: String) {
+        _notifications.value = _notifications.value - packageName
+    }
 
     fun setConnected(connected: Boolean) {
         _isConnected.value = connected
@@ -75,7 +82,8 @@ object NotificationHub {
                 count = items.size,
                 title = latest?.title.orEmpty(),
                 text = latest?.text.orEmpty(),
-                recentMessages = previews
+                recentMessages = previews,
+                canClear = items.any { it.isClearable }
             )
         }
         _notifications.value = mapped
@@ -175,6 +183,21 @@ class NivertNotificationListener : NotificationListenerService() {
         private const val REFRESH_GAP_MS = 500L
         private val reader by lazy { Executors.newSingleThreadExecutor() }
         private var running: WeakReference<NivertNotificationListener>? = null
+
+        /** Usuwa wszystkie powiadomienia aplikacji, także z systemowej szuflady. */
+        fun clear(packageName: String) {
+            val listener = running?.get() ?: return
+            NotificationHub.forget(packageName)
+            reader.execute {
+                try {
+                    val keys = listener.activeNotifications.orEmpty().filter { it.packageName == packageName && it.isClearable }.map { it.key }
+                    if (keys.isNotEmpty()) listener.cancelNotifications(keys.toTypedArray())
+                } catch (e: Exception) {
+                    Log.w("Nivert/Notif", "Nie udało się usunąć powiadomień", e)
+                }
+                listener.handler.post { listener.requestRefresh() }
+            }
+        }
 
         /** Pulpit znów widać. */
         fun catchUp() {

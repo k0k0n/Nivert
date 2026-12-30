@@ -183,8 +183,8 @@ private fun TaskRow(
                     fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1
                 )
             }
-            if (!task.isDone) RowIcon(LiquidIconKind.CALENDAR, str(R.string.set_deadline), if (task.due != null || isOpen) 1f else 0.62f, onOpen)
-            RowIcon(LiquidIconKind.CLOSE, str(R.string.delete_task), 0.62f, onDelete)
+            if (!task.isDone) CardIcon(LiquidIconKind.CALENDAR, str(R.string.set_deadline), if (task.due != null || isOpen) 1f else 0.62f, onOpen)
+            CardIcon(LiquidIconKind.CLOSE, str(R.string.delete_task), 0.62f, onDelete)
         }
         AnimatedVisibility(
             visible = isOpen && !task.isDone,
@@ -210,7 +210,7 @@ internal fun TaskCheck(isDone: Boolean, size: Int, isLate: Boolean = false) {
 }
 
 @Composable
-private fun RowIcon(kind: LiquidIconKind, spoken: String, alpha: Float, onClick: () -> Unit) {
+internal fun CardIcon(kind: LiquidIconKind, spoken: String, alpha: Float = 1f, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

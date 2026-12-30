@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 // Otwarty widżet: karta wyrasta z miejsca, w którym stoi widżet, i tam wraca.
 
-enum class CardKind { WEATHER, CALENDAR, STEPS, TASKS, SCREEN_TIME, SYSTEM }
+enum class CardKind { WEATHER, CALENDAR, STEPS, TASKS, SCREEN_TIME, SYSTEM, BATTERY, CURRENCY }
 
 internal const val CARD_GROW_MS = 380
 internal const val CARD_SHRINK_MS = 280
@@ -125,6 +125,7 @@ internal fun StartStage.WidgetCardWindow() {
                         onClose = close
                     )
                     CardKind.SCREEN_TIME -> ScreenTimeCard(
+                        settings = settings,
                         appsByPackage = appsByPackage,
                         hidden = state.lockedPackages + state.hiddenLockedPackages,
                         limit = state.screenLimitMin,
@@ -132,9 +133,19 @@ internal fun StartStage.WidgetCardWindow() {
                         onClose = close
                     )
                     CardKind.SYSTEM -> SystemCard(
+                        settings = settings,
                         appsByPackage = appsByPackage,
                         hidden = state.lockedPackages + state.hiddenLockedPackages,
                         onAppDetails = { openAppDetails(it) },
+                        onClose = close
+                    )
+                    CardKind.BATTERY -> BatteryCard(
+                        onAskAccess = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) launchers.bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+                        onClose = close
+                    )
+                    CardKind.CURRENCY -> CurrencyCard(
+                        chosen = state.currencies,
+                        onChosen = { updateState(state.copy(currencies = it)) },
                         onClose = close
                     )
                     CardKind.TASKS -> TasksCard(

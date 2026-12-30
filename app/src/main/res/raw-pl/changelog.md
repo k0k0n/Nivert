@@ -1,4 +1,13 @@
+### Dodano
+- Bateria: stuknięcie otwiera kartę z telefonem, słuchawkami i zegarkiem, temperaturą i liczbą cykli ładowania, jeśli telefon ją podaje
+- Waluty: własny wybór walut i ich kolejności, a na otwartej karcie przelicznik dowolnej kwoty
+- Minutnik: złap kroplę na wodzie i przesuń ją w górę lub w dół, żeby ustawić czas od 1 minuty do godziny
+- Pogoda: szansa opadów na wszystkich trzech widżetach
+
+### Zaktualizowano
+- Szybkie kontakty: zdjęcia z kontaktów i duży przycisk wiadomości pod każdą osobą
+- Powiadomienia: ikony aplikacji, tyle wpisów, ile mieści karta, i ✕, który je usuwa
+- Na liście widżetów nie ma już „Lokalizacji i Kompasu” ani małego „Monitora systemu”. Te, które już stoją na pulpicie, zostają
+
 ### Naprawiono
-- Tapeta 3D: przy zmianie strony, przesuwaniu stosu i po odblokowaniu postać nie zamienia się już w wygięty kształt w szkle zegara. Karta zegara po prostu przesuwa się za nią
-- Przy włączonym Efekcie 3D zegar nie załamuje tapety. Przy „Stała” i „Prosta głębia” załamuje ją jak dawniej, a pozostałe widżety robią to zawsze
-- Po drodze na stronę Dzisiaj i do Biblioteki postać przed zegarem ciemnieje razem z tapetą
+- W motywie „Paleta” ikony aplikacji na kartach czasu przed ekranem i systemu były białe na jasnym tle

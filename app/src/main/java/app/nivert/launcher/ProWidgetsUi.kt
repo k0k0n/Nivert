@@ -21,6 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +62,7 @@ fun BluetoothBatteryWideWidget(
     snapshot: BluetoothBatterySnapshot,
     isEditMode: Boolean,
     onRequestBtPermission: () -> Unit,
-    onRefresh: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
     Column(
@@ -67,10 +73,7 @@ fun BluetoothBatteryWideWidget(
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {
-                            if (!snapshot.hasBluetoothPermission) onRequestBtPermission()
-                            else onRefresh()
-                        },
+                        onClick = onOpen,
                         onLongClick = onLongClick
                     )
                 } else Modifier
@@ -145,25 +148,15 @@ fun BluetoothBatteryWideWidget(
                             text = str(R.string.no_bluetooth_devices_connected),
                             style = TextStyle(color = LiquidColors.ink(alpha = 0.85f), fontSize = 11.5.sp, shadow = GlassStyle.labelShadow)
                         )
-                        Text(
-                            text = str(R.string.tap_to_refresh),
-                            style = TextStyle(color = LiquidColors.ink(alpha = 0.65f), fontSize = 10.sp, shadow = GlassStyle.labelShadow)
-                        )
                     }
                 } else {
                     snapshot.devices.take(3).forEach { dev ->
                         val pct = dev.level.coerceIn(0, 100)
-                        val col = when {
-                            dev.level < 0 -> LiquidColors.ink(alpha = 0.65f)
-                            pct <= 20 -> LiquidColors.Danger
-                            pct <= 45 -> LiquidColors.adapt(Color(0xFFFFCE6B), LiquidColors.LightWarning)
-                            else -> LiquidColors.Success
-                        }
                         MiniRingGauge(
                             percent = if (dev.level >= 0) pct else 100,
                             centerTextOverride = if (dev.level >= 0) "$pct%" else "BT",
                             label = dev.name,
-                            accent = col,
+                            accent = batteryColor(dev.level),
                             size = 62.dp
                         )
                     }
@@ -589,8 +582,10 @@ fun HabitsCountdownWidget(
 @Composable
 fun CurrencyWidget(
     isWide: Boolean,
+    /** Własny wybór walut. Pusty = najczęściej szukane. */
+    chosen: List<String>,
     isEditMode: Boolean,
-    onOpenSearch: () -> Unit,
+    onOpen: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -606,7 +601,7 @@ fun CurrencyWidget(
         }
     }
 
-    val codes = remember(home, isWide) { CurrencyHub.shownCodes(home, if (isWide) 5 else 3) }
+    val codes = remember(home, isWide, chosen) { CurrencyList.shown(chosen, home).take(if (isWide) 5 else 3) }
 
     Column(
         modifier = Modifier
@@ -616,7 +611,7 @@ fun CurrencyWidget(
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onOpenSearch,
+                        onClick = onOpen,
                         onLongClick = onLongClick
                     )
                 } else Modifier
@@ -772,65 +767,66 @@ fun QuickContactsWideWidget(
                     )
                 )
             } else {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    contacts.take(4).forEach { entry ->
-                        val initials = remember(entry.name) {
-                            entry.name.split(' ')
-                                .filter { it.isNotBlank() }
-                                .take(2)
-                                .joinToString("") { it.first().uppercase() }
-                                .ifBlank { "?" }
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(72.dp)
-                        ) {
-                            Box {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(LiquidColors.ink(alpha = 0.18f))
-                                        .border(1.1.dp, LiquidColors.inkLine(alpha = 0.50f), CircleShape)
-                                        .clickable(enabled = !isEditMode) {
-                                            SystemActions.dialNumber(context, entry.phone)
-                                        }
-                                ) {
-                                    Text(
-                                        text = initials,
-                                        style = TextStyle(color = LiquidColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, shadow = GlassStyle.labelShadow)
-                                    )
-                                }
-                                if (!isEditMode) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .size(21.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF2B6EF2))
-                                            .border(0.9.dp, Color.White, CircleShape)
-                                            .clickable { SystemActions.sendSms(context, entry.phone) }
-                                    ) {
-                                        LiquidIcon(LiquidIconKind.MESSAGE, size = 10.dp, tint = LiquidColors.Ink)
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(5.dp))
-                            MarqueeText(
-                                text = entry.name.substringBefore(' '),
-                                style = TextStyle(color = LiquidColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow)
-                            )
-                        }
+                BoxWithConstraints(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    val words = with(LocalDensity.current) { 15.sp.toDp() }
+                    val face = (maxHeight - words - CONTACT_GAP * 2 - CONTACT_BUTTON).coerceIn(36.dp, 68.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        contacts.take(4).forEach { entry -> key(entry.id) { ContactTile(entry, face, isEditMode, onLongClick, Modifier.weight(1f)) } }
                     }
                 }
             }
         }
+    }
+}
+
+private val CONTACT_BUTTON = 32.dp
+private val CONTACT_GAP = 6.dp
+
+/** Zdjęcie dzwoni, a przycisk pod nim otwiera wiadomość. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContactTile(entry: QuickContactEntry, face: Dp, isEditMode: Boolean, onLongClick: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val photo by produceState(ContactsRepository.knownFace(entry.phone), entry.phone) { value = ContactsRepository.face(context, entry.phone) }
+    val initials = remember(entry.name) {
+        entry.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
+    }
+    val spokenCall = str(R.string.call_someone, entry.name)
+    val spokenMessage = str(R.string.message_someone, entry.name)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(CONTACT_GAP), modifier = modifier.padding(horizontal = 3.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(face)
+                .clip(CircleShape)
+                .background(LiquidColors.ink(alpha = 0.18f))
+                .border(1.1.dp, LiquidColors.inkLine(alpha = 0.50f), CircleShape)
+                .combinedClickable(enabled = !isEditMode, role = Role.Button, onLongClick = onLongClick) { SystemActions.dialNumber(context, entry.phone) }
+                .semantics { contentDescription = spokenCall }
+        ) {
+            val shown = photo
+            if (shown != null) Image(shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Text(
+                text = initials,
+                style = TextStyle(color = LiquidColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, shadow = GlassStyle.labelShadow)
+            )
+        }
+        MarqueeText(
+            text = entry.name.substringBefore(' '),
+            style = TextStyle(color = LiquidColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, shadow = GlassStyle.labelShadow)
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .widthIn(max = 72.dp)
+                .fillMaxWidth()
+                .height(CONTACT_BUTTON)
+                .clip(CircleShape)
+                .background(LiquidColors.ink(alpha = 0.16f))
+                .border(0.75.dp, LiquidColors.inkLine(alpha = 0.30f), CircleShape)
+                .combinedClickable(enabled = !isEditMode, role = Role.Button, onLongClick = onLongClick) { SystemActions.sendSms(context, entry.phone) }
+                .semantics { contentDescription = spokenMessage }
+        ) { LiquidIcon(LiquidIconKind.MESSAGE, size = 16.dp, tint = LiquidColors.Ink) }
     }
 }
 

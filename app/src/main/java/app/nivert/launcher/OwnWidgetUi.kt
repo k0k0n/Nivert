@@ -501,8 +501,8 @@ private fun blockTap(
         BlockKind.DATE, BlockKind.EVENT -> ({ if (access.calendar) onOpenCard(CardKind.CALENDAR) else extras.onRequestCalendarPermission() })
         BlockKind.WEATHER, BlockKind.RAIN, BlockKind.SUN, BlockKind.WIND -> ({ onOpenCard(CardKind.WEATHER) })
         BlockKind.STEPS -> ({ if (StepCounterHub.snapshot.value.hasPermission) onOpenCard(CardKind.STEPS) else extras.onRequestActivityPermission() })
-        BlockKind.BATTERY -> ({ WidgetAppLauncher.openBatterySettings(context) })
-        BlockKind.HEADPHONES -> ({ if (BluetoothBatteryHub.snapshot.value.hasBluetoothPermission) extras.onRefreshBluetoothBattery() else extras.onRequestBluetoothPermission() })
+        BlockKind.BATTERY -> ({ onOpenCard(CardKind.BATTERY) })
+        BlockKind.HEADPHONES -> ({ if (BluetoothBatteryHub.snapshot.value.hasBluetoothPermission) onOpenCard(CardKind.BATTERY) else extras.onRequestBluetoothPermission() })
         BlockKind.TASKS -> ({ onOpenCard(CardKind.TASKS) })
         BlockKind.HABITS, BlockKind.COUNTDOWN -> extras.onOpenHabitsEditor
         BlockKind.SCREEN_TIME -> ({ onOpenCard(CardKind.SCREEN_TIME) })

@@ -152,7 +152,7 @@ internal fun WidgetPickerDialog(
 }
 
 /** Kreator jest na samej górze, bo z listy gotowych łatwo by zginął. */
-private val PICKABLE_WIDGETS = listOf(WidgetType.OWN) + (WidgetType.entries - WidgetType.OWN)
+private val PICKABLE_WIDGETS = listOf(WidgetType.OWN) + OFFERED_WIDGETS
 
 @Composable
 internal fun ItemEditDialog(
@@ -313,9 +313,7 @@ internal fun ItemEditDialog(
             if (item.isBuiltInWidget && item.primaryWidget != null) {
                 val primary = item.primaryWidget!!
                 val currentWidgets = item.effectiveWidgets
-                val compatibleToAdd = WidgetType.entries.filter {
-                    it != WidgetType.OWN && item.stacksWith(it) && it !in currentWidgets
-                }
+                val compatibleToAdd = OFFERED_WIDGETS.filter { item.stacksWith(it) && it !in currentWidgets }
 
                 if (currentWidgets.size > 1) {
                     Spacer(modifier = Modifier.height(14.dp))

@@ -241,6 +241,7 @@ fun WeatherLargeWidget(
             }
 
             val curvePts = weather.hourly.take(6)
+            val rainy = curvePts.any { it.rainChance >= RAIN_WORTH_SAYING }
             if (curvePts.size >= 2) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Canvas(modifier = Modifier.fillMaxWidth().height(42.dp)) {
@@ -288,6 +289,7 @@ fun WeatherLargeWidget(
                         curvePts.forEach { h ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(Degrees.text(h.tempC), color = LiquidColors.WeatherInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                if (rainy) RainPercent(h.rainChance, 9.sp)
                                 Text(if (':' in h.hourLabel) h.hourLabel.take(2) + "h" else h.hourLabel, color = LiquidColors.weatherInk(alpha = 0.58f), fontSize = 9.sp)
                             }
                         }
@@ -310,7 +312,14 @@ fun WeatherLargeWidget(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.width(44.dp)
                             )
-                            LiquidWeatherVectorIcon(weatherCode = day.weatherCode, size = 16.dp, tint = LiquidColors.WeatherInk, animated = false)
+                            // Procent stoi obok ikony, a miejsce po lewej trzyma ją na środku.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(36.dp))
+                                LiquidWeatherVectorIcon(weatherCode = day.weatherCode, size = 16.dp, tint = LiquidColors.WeatherInk, animated = false)
+                                Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.width(36.dp)) {
+                                    if (day.rainChance >= RAIN_WORTH_SAYING) RainPercent(day.rainChance, 10.5.sp)
+                                }
+                            }
                             Text(
                                 text = "${Degrees.text(day.minC)} / ${Degrees.text(day.maxC)}",
                                 color = LiquidColors.WeatherInk,

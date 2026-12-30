@@ -49,6 +49,8 @@ data class BluetoothBatterySnapshot(
     val phoneTempC: Float = 0f,
     /** Ile do pełna. Null, gdy telefon się nie ładuje albo jeszcze tego nie wie. */
     val fullInMin: Int? = null,
+    /** Pełne ładowania od nowości. Null, gdy telefon ich nie liczy. */
+    val cycles: Int? = null,
     val hasBluetoothPermission: Boolean = true,
     val devices: List<BtBatteryDevice> = emptyList()
 )
@@ -161,6 +163,7 @@ object BluetoothBatteryHub {
             isCharging = charging,
             phoneTempC = tempC,
             fullInMin = if (charging && phonePct < 100) fullIn(appCtx) else null,
+            cycles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) battIntent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, 0)?.takeIf { it > 0 } else null,
             hasBluetoothPermission = perm,
             devices = sorted
         )

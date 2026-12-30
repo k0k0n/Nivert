@@ -30,7 +30,8 @@ import kotlin.math.roundToInt
 data class HourlyForecast(
     val hourLabel: String,
     val tempC: Double,
-    val weatherCode: Int
+    val weatherCode: Int,
+    val rainChance: Int = 0
 )
 
 /** Godzina na wykresie otwartej pogody. [day] liczony od dzisiaj w mieście z prognozy. */
@@ -310,7 +311,8 @@ object WeatherHub {
                         HourlyForecast(
                             hourLabel = AppText.clock(hh),
                             tempC = temps.getDouble(idx),
-                            weatherCode = codes.getInt(idx)
+                            weatherCode = codes.getInt(idx),
+                            rainChance = chances?.optInt(idx, 0) ?: 0
                         )
                     )
                 }

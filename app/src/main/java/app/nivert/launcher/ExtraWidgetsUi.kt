@@ -55,13 +55,14 @@ data class WidgetExtras(
     val countdowns: List<CountdownItem> = emptyList(),
     val quickContacts: List<QuickContactEntry> = emptyList(),
     val onRequestBluetoothPermission: () -> Unit = {},
-    val onRefreshBluetoothBattery: () -> Unit = {},
     val onRequestActivityPermission: () -> Unit = {},
     val onTapHabit: (String) -> Unit = {},
     val onDecrementHabit: (String) -> Unit = {},
     val onOpenHabitsEditor: () -> Unit = {},
     val onOpenQuickContactsEditor: () -> Unit = {},
-    val onOpenSearchFromWidget: () -> Unit = {},
+    val currencies: List<String> = emptyList(),
+    /** Aplikacja, od której przyszło powiadomienie. */
+    val appOf: (String) -> AppInfo? = { null },
     /** Dotknięty widżet rośnie w kartę. [Rect] to jego miejsce na ekranie. */
     val onOpenCard: (CardKind, Rect?) -> Unit = { _, _ -> }
 )

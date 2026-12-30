@@ -99,8 +99,11 @@ class CardWaterTest {
         assertTrue("pusta, pod dolnym brzegiem", Waves.level(0f, 227f, dry = true) > 227f + 8f)
         assertEquals(Waves.level(1f, 227f), Waves.level(1f, 227f, dry = true), 0.01f)
         val five = TimerState(totalSeconds = 300, remainingSeconds = 300)
-        assertEquals(1f, TimerLevel.of(five, 300_000, 0), 0f)
-        assertEquals(0.5f, TimerLevel.of(five, 150_000, 0), 0.001f)
+        val poured = TimerLevel.of(5f)
+        assertEquals(poured, TimerLevel.of(five, 300_000, 0), 0f)
+        assertEquals("w połowie czasu zostaje połowa wody", poured / 2f, TimerLevel.of(five, 150_000, 0), 0.001f)
+        assertEquals("godzina to pełna szklanka", 1f, TimerLevel.of(TimerState(totalSeconds = 3600, remainingSeconds = 3600), 3_600_000, 0), 0f)
+        assertEquals("pomodoro zaczyna od pełnej", 1f, TimerLevel.of(TimerState(TimerMode.POMODORO, 1500, 1500), 1_500_000, 0), 0f)
         assertEquals(0f, TimerLevel.of(five, -40, 0), 0f)
         assertEquals("po końcu pusta", 0f, TimerLevel.of(five.copy(isFinished = true), 300_000, 0), 0f)
     }

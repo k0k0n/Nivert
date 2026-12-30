@@ -83,7 +83,7 @@ internal object Waves {
     }
 
     /** O ile palec przesunięty w górę o [up] dp zmienia miejsce w utworze. */
-    fun seek(up: Float, cardHeight: Float): Float = up / (cardHeight - EMPTY - FULL).coerceAtLeast(1f)
+    fun seek(up: Float, cardHeight: Float, dry: Boolean = false): Float = up / (cardHeight - (if (dry) DRY else EMPTY) - FULL).coerceAtLeast(1f)
 
     /** Odsunięcie kropli od boku karty, żeby przy zaokrąglonych rogach też leżała w środku. */
     fun side(y: Float, cardHeight: Float, corner: Float): Float {

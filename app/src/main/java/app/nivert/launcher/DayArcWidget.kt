@@ -471,4 +471,5 @@ internal fun DayArcWideWidget(
     }
 }
 
-private const val RAIN_WORTH_SAYING = 20
+/** Mniejsza szansa opadów tylko zaśmieca widżet. */
+internal const val RAIN_WORTH_SAYING = 20

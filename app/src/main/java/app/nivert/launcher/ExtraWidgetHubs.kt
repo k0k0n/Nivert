@@ -738,6 +738,16 @@ object TimerHub {
         if (current.isRunning) TimerAlarm.set(context, endElapsedMs, _state.value)
     }
 
+    /** Czas nalany wodą. Działa tylko, gdy minutnik nie odlicza. */
+    fun setMinutes(context: Context, minutes: Int) {
+        val current = _state.value
+        if (current.mode != TimerMode.TIMER || current.isRunning) return
+        val seconds = minutes.coerceIn(1, TimerLevel.FULL_MIN) * 60
+        if (current.remainingSeconds == seconds && current.totalSeconds == seconds) return
+        TimerAlarm.hush(context)
+        _state.value = current.copy(totalSeconds = seconds, remainingSeconds = seconds, isFinished = false)
+    }
+
     fun togglePomodoroPhase(context: Context) {
         val cur = _state.value
         if (cur.mode != TimerMode.POMODORO) return

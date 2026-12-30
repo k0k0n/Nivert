@@ -3,8 +3,6 @@ package app.nivert.launcher
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -16,13 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -84,16 +77,13 @@ internal fun rememberMusicPlace(media: MediaPlaybackData, active: Boolean): Musi
     return place
 }
 
-private val GRAB = 30.dp
 private const val MUSIC_FLOW = 0.62f
 
 /** Woda w karcie muzyki. Kroplę pływającą przy prawym brzegu można złapać i przewinąć utwór w górę lub w dół. */
 @Composable
 internal fun Modifier.musicInWater(place: MusicPlace, media: MediaPlaybackData, corner: Dp, enabled: Boolean, active: Boolean): Modifier {
     if (media.durationMs <= 0L) return this
-    val haptics = rememberLiquidHaptics()
     val latest by rememberUpdatedState(media)
-    val flat = ActiveTheme.isFlat
     val cover = ActiveTheme.tonal?.primary ?: media.ambientColor1?.let { Color(it) } ?: LiquidColors.AccentLight
     val held by animateFloatAsState(if (place.isHeld) 1f else 0f, tween(180), label = "waterHeld")
     // Przewinięcie zatrzymanego utworu też porusza wodą.
@@ -101,51 +91,18 @@ internal fun Modifier.musicInWater(place: MusicPlace, media: MediaPlaybackData, 
     return this
         .cardWater(water, cover) {
             if (!media.canSeek) return@cardWater
-            val c = water.shore(size.width / density, size.height / density) * density
-            val r = (4.4f + 2.2f * held).dp.toPx()
-            if (flat) {
-                drawCircle(cover, r, c)
-            } else {
-                drawCircle(Color.White, r, c, alpha = 0.30f + 0.30f * held)
-                drawCircle(Color.White, r, c, alpha = 0.90f, style = Stroke(1.1.dp.toPx()))
-                drawCircle(Color.White, r * 0.30f, c - Offset(r * 0.30f, r * 0.34f))
-            }
+            waterDrop(water, cover, held)
         }
-        .then(
-            if (!enabled || !media.canSeek) Modifier else Modifier.pointerInput(corner) {
-                awaitEachGesture {
-                    // Wcześniej niż przyciski i gesty pulpitu, ale zwykłe stuknięcie i ruch w bok zostają dla nich.
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val high = size.height / density
-                    if ((down.position - water.shore(size.width / density, high) * density).getDistance() > GRAB.toPx()) return@awaitEachGesture
-                    val start = place.shown
-                    var grabbedAt: Float? = null
-                    var finished = false
-                    var now = start
-                    try {
-                        while (true) {
-                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                            if (grabbedAt == null) {
-                                if (!change.pressed || change.isConsumed) break
-                                val moved = change.position - down.position
-                                if (moved.getDistance() < viewConfiguration.touchSlop) continue
-                                if (abs(moved.y) < abs(moved.x)) break
-                                grabbedAt = change.position.y
-                                haptics.tap()
-                            }
-                            now = (start + Waves.seek(((grabbedAt ?: 0f) - change.position.y) / density, high)).coerceIn(0f, 1f)
-                            place.scrub = now
-                            change.consume()
-                            if (!change.pressed) { finished = true; break }
-                        }
-                    } finally {
-                        if (finished) {
-                            place.fraction = now
-                            MediaHub.seekTo((now * latest.durationMs).toLong())
-                        }
-                        place.scrub = null
-                    }
+        .waterDrag(
+            water, corner, enabled && media.canSeek,
+            start = { place.shown },
+            onMove = { place.scrub = it },
+            onEnd = { at ->
+                if (at != null) {
+                    place.fraction = at
+                    MediaHub.seekTo((at * latest.durationMs).toLong())
                 }
+                place.scrub = null
             }
         )
 }

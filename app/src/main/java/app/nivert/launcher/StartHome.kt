@@ -876,7 +876,9 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
         state.screenLimitMin,
         state.habits,
         state.countdowns,
-        state.quickContacts
+        state.quickContacts,
+        state.currencies,
+        appsByPackage
     ) {
         WidgetExtras(
             hasCalendarAccess = hasCalendarAccess,
@@ -910,9 +912,6 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
                     BluetoothBatteryHub.refresh(context)
                 }
             },
-            onRefreshBluetoothBattery = {
-                BluetoothBatteryHub.refresh(context)
-            },
             onRequestActivityPermission = {
                 launchers.steps.launch(Manifest.permission.ACTIVITY_RECOGNITION)
             },
@@ -925,7 +924,8 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             onOpenHabitsEditor = { showHabitsEditor = true },
             onOpenCard = { kind, from -> overlays.open(StartOverlay.Card(kind, from)) },
             onOpenQuickContactsEditor = { showQuickContactsEditor = true },
-            onOpenSearchFromWidget = { showSearch = true }
+            currencies = state.currencies,
+            appOf = { appsByPackage[it] }
         )
     }
 }

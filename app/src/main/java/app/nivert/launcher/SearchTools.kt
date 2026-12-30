@@ -8,7 +8,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.widget.Toast
@@ -92,6 +96,33 @@ object ContactsRepository {
         }
 
         results
+    }
+
+    private const val FACE_PX = 192
+    private val faces = LruCache<String, ImageBitmap>(8)
+
+    fun knownFace(phone: String): ImageBitmap? = faces[phone]
+
+    /** Zdjęcie osoby o tym numerze. Null bez zdjęcia albo bez dostępu do kontaktów. */
+    suspend fun face(context: Context, phone: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        faces[phone]?.let { return@withContext it }
+        if (!hasPermission(context)) return@withContext null
+        try {
+            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(phone))
+            val photo = context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.PHOTO_URI), null, null, null)?.use { found ->
+                var at: String? = null
+                while (at == null && found.moveToNext()) at = found.getString(0)
+                at
+            } ?: return@withContext null
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, Uri.parse(photo))) { decoder, info, _ ->
+                val shrink = minOf(info.size.width, info.size.height) / FACE_PX.toFloat()
+                if (shrink > 1f) decoder.setTargetSize((info.size.width / shrink).toInt(), (info.size.height / shrink).toInt())
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }.asImageBitmap().also { faces.put(phone, it) }
+        } catch (e: Exception) {
+            Log.w("Nivert/Search", "Nie udało się wczytać zdjęcia kontaktu", e)
+            null
+        }
     }
 }
 

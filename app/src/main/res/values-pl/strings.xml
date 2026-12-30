@@ -261,7 +261,6 @@
     <string name="allow_bluetooth_access">Włącz dostęp Bluetooth</string>
     <string name="shows_the_battery_of_headphones_and">Pokaże baterię słuchawek i zegarka</string>
     <string name="no_bluetooth_devices_connected">Brak podpiętych urządzeń BT</string>
-    <string name="tap_to_refresh">Dotknij, aby odświeżyć</string>
     <string name="step_counter">Krokomierz</string>
     <string name="tap_to_allow_the_step_sensor">Dotknij, aby zezwolić na czujnik kroków</string>
     <string name="steps">KROKI</string>
@@ -1280,4 +1279,25 @@
     <string name="wallpaper_same_on">Jedno zdjęcie na pulpit i ekran blokady. Jest przycinane do środka, a jego kopia zostaje tylko w telefonie.</string>
     <string name="wallpaper_same_off">Nowe zdjęcie trafi tylko na pulpit. Ekran blokady zachowa swoją tapetę. Kopia zdjęcia zostaje tylko w telefonie.</string>
     <string name="whats_new_question">Co nowego?</string>
+    <string name="battery_not_charging">Na baterii</string>
+    <string name="battery_temperature">Temperatura</string>
+    <string name="battery_cycles">Cykle ładowania</string>
+    <string name="battery_until_full">Do pełna</string>
+    <string name="battery_devices">Połączone urządzenia</string>
+    <string name="battery_devices_need_access">Po włączeniu dostępu do Bluetooth widać tu baterię słuchawek i zegarka.</string>
+    <string name="battery_no_devices">Nic nie jest teraz połączone. Słuchawki i zegarek pojawią się tutaj same.</string>
+    <string name="battery_unknown">nie podaje baterii</string>
+    <string name="battery_usage">Zużycie baterii</string>
+    <string name="battery_saver">Oszczędzanie</string>
+    <string name="currencies">Waluty</string>
+    <string name="currency_rate_from">Kurs z %1$s. Dotknij waluty i wpisz kwotę.</string>
+    <string name="currency_no_rates">Kursy pobiorą się, gdy będzie internet.</string>
+    <string name="currency_search">Dodaj walutę, np. korona</string>
+    <string name="currency_most">Zmieści się najwyżej %1$d walut.</string>
+    <string name="currency_up">Wyżej: %1$s</string>
+    <string name="currency_remove">Usuń: %1$s</string>
+    <string name="currency_amount">Kwota, %1$s</string>
+    <string name="clear_notification">Usuń powiadomienie: %1$s</string>
+    <string name="call_someone">Zadzwoń: %1$s</string>
+    <string name="message_someone">Napisz: %1$s</string>
 </resources>
