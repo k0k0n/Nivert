@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.pow
 
 // Tapeta z głębią: Nivert rysuje zdjęcie sam, nad tapetą systemu i pod ikonami. Tylko tak szkło kart może jechać razem z nim,
 // a postać z przodu może zasłonić zegar.
@@ -68,10 +69,10 @@ internal object DepthWallpaper {
     }
 
     private const val TAG = "Nivert/Glebia"
-    private const val BACK = "_tlo2.jpg"
-    private const val FRONT = "_przod2.webp"
-    private const val FIELD = "_pole2"
-    private const val NOTHING = "_brak2"
+    private const val BACK = "_tlo3.jpg"
+    private const val FRONT = "_przod3.webp"
+    private const val FIELD = "_pole3"
+    private const val NOTHING = "_brak3"
     private const val SMALL = 2
     private val lock = Mutex()
     private val _status = MutableStateFlow<Status>(Status.Off)
@@ -195,6 +196,33 @@ internal object DepthWallpaper {
         part.renameTo(File(dir, "$id$BACK"))
     }
 
+    /**
+     * Sieć widzi kwadrat, więc wysoka tapeta jest dla niej mocno ściśnięta. Gdy na całym zdjęciu postać wychodzi słabo,
+     * dostaje jeszcze same dolne dwie trzecie, gdzie postać zwykle stoi, i wygrywa lepsza maska.
+     */
+    private fun findSubject(photo: Bitmap, net: PhotoCutout, stopped: () -> Boolean): FloatArray? {
+        val n = PhotoCutout.SIZE
+        fun look(top: Int): FloatArray? {
+            val part = if (top == 0) photo else Bitmap.createBitmap(photo, 0, top, photo.width, photo.height - top)
+            val small = Bitmap.createScaledBitmap(part, n, n, true)
+            val p = IntArray(n * n)
+            small.getPixels(p, 0, n, 0, 0, n, n)
+            val light = p.sumOf { (it shr 16 and 0xFF) + (it shr 8 and 0xFF) + (it and 0xFF) } / (765f * n * n)
+            val curve = DepthLayers.lift(light)
+            val lifted = FloatArray(256) { (it / 255f).pow(curve) }
+            return net.mask(FloatArray(3 * n * n) { lifted[p[it % (n * n)] shr 16 - 8 * (it / (n * n)) and 0xFF] }, stopped)
+        }
+        val whole = look(0) ?: return null
+        val asWhole = DepthLayers.scale(whole, n, n, DepthLayers.MASK_W, DepthLayers.MASK_H)
+        val first = DepthLayers.score(whole, n, n, cutTop = false)
+        if (first > CLEAR) return asWhole
+        val lower = look((photo.height * DepthLayers.LOWER).toInt()) ?: return null
+        return if (DepthLayers.score(lower, n, n, cutTop = true) > first + 0.02f) DepthLayers.lowerInWhole(lower, n, n) else asWhole
+    }
+
+    /** Tak wyraźnej postaci nie trzeba szukać drugi raz. */
+    private const val CLEAR = 0.25f
+
     internal class Split(val back: Bitmap, val front: Bitmap, val field: FloatArray)
 
     /** Null, gdy na zdjęciu nie ma czego wyciąć. */
@@ -206,15 +234,14 @@ internal object DepthWallpaper {
             if (small !== photo) small.recycle()
             return Array(3) { c -> FloatArray(w * h) { (p[it] shr 16 - 8 * c and 0xFF) / 255f } }
         }
-        val seen = planes(PhotoCutout.SIZE, PhotoCutout.SIZE)
-        val mask = net.mask(seen[0] + seen[1] + seen[2], stopped) ?: return null
+        val mask = findSubject(photo, net, stopped) ?: return null
         if (!DepthLayers.hasSubject(mask)) return null
 
         val w = photo.width; val h = photo.height
         val mw = w / 2; val mh = h / 2
         val rgb = planes(mw, mh)
         val luma = FloatArray(mw * mh) { 0.30f * rgb[0][it] + 0.59f * rgb[1][it] + 0.11f * rgb[2][it] }
-        val alpha = DepthLayers.refine(DepthLayers.scale(mask, PhotoCutout.SIZE, PhotoCutout.SIZE, mw, mh), luma, mw, mh)
+        val alpha = DepthLayers.refine(DepthLayers.scale(mask, DepthLayers.MASK_W, DepthLayers.MASK_H, mw, mh), luma, mw, mh)
 
         val fw = w / 6; val fh = h / 6
         val small = planes(fw, fh)
@@ -223,7 +250,7 @@ internal object DepthWallpaper {
         val soft = DepthLayers.box(FloatArray(fw * fh) { if (hole[it]) 1f else 0f }, fw, fh, 1)
 
         // Gdzie tło jedzie razem z postacią, nic się nie odsłania, więc zostaje tam ostre zdjęcie.
-        val field = DepthLayers.field(mask, PhotoCutout.SIZE, PhotoCutout.SIZE)
+        val field = DepthLayers.field(mask, DepthLayers.MASK_W, DepthLayers.MASK_H)
         for (i in soft.indices) {
             val with = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, (i % fw + 0.5f) / fw, (i / fw + 0.5f) / fh)
             soft[i] *= 1f - smooth((with - 0.62f) / 0.33f)

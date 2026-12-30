@@ -5,6 +5,34 @@ import kotlin.math.min
 
 /** Obróbka zdjęcia na warstwy: czysta matematyka na tablicach, bez Androida, żeby dało się ją sprawdzić w testach. */
 internal object DepthLayers {
+    /** Maska po wyborze kadru: tyle punktów wszerz co sieć, a w pionie więcej, bo tapeta jest wysoka. */
+    const val MASK_W = PhotoCutout.SIZE
+    const val MASK_H = PhotoCutout.SIZE * 3 / 2
+
+    /** Od tego miejsca w dół zaczyna się drugi kadr. */
+    const val LOWER = 0.35f
+
+    /** O ile rozjaśnić zdjęcie dla sieci (wykładnik). Na ciemnym widziała samą jasną głowę, a reszty postaci nie. */
+    fun lift(brightness: Float): Float = (0.5f + (brightness - 0.15f) * 2f).coerceIn(0.5f, 1f)
+
+    /** Ocena maski: dużo pewnych miejsc, mało niepewnych i nic uciętego górną krawędzią kadru. */
+    fun score(mask: FloatArray, w: Int, h: Int, cutTop: Boolean): Float {
+        // Drugi kadr zajmuje tylko część zdjęcia, więc jego udziały liczą się od całości.
+        val share = if (cutTop) 1f - LOWER else 1f
+        val sure = mask.count { it > 0.6f } / mask.size.toFloat() * share
+        val unsure = mask.count { it > 0.1f && it <= 0.6f } / mask.size.toFloat() * share
+        val edge = h / 40
+        // Postać dotyka górnej krawędzi kadru, więc jej czubek został nad nim.
+        if (cutTop && (0 until w * edge).count { mask[it] > 0.4f } > w * edge / 50) return -1f
+        return sure - 1.2f * unsure
+    }
+
+    /** Maska dolnego kadru wstawiona na swoje miejsce w całym zdjęciu. */
+    fun lowerInWhole(mask: FloatArray, w: Int, h: Int): FloatArray = FloatArray(MASK_W * MASK_H) { i ->
+        val y = (i / MASK_W + 0.5f) / MASK_H
+        if (y < LOWER) 0f else at(mask, w, h, (i % MASK_W + 0.5f) / MASK_W, (y - LOWER) / (1f - LOWER))
+    }
+
     /**
      * Czy sieć naprawdę coś znalazła. Prawie pusta albo prawie pełna maska to krajobraz lub zdjęcie z bardzo bliska,
      * a maska pełna niepewnych miejsc rozmazałaby zdjęcie.

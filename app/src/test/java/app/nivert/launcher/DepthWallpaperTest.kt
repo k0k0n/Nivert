@@ -74,6 +74,23 @@ class DepthWallpaperTest {
         }
     }
 
+    /** Na ciemnym, wysokim zdjęciu sieć widziała tylko jasną głowę. Dolny kadr pokazuje całą postać, o ile jej nie ucina. */
+    @Test
+    fun betterViewOfTheSubjectWins() {
+        val n = 40
+        val headOnly = FloatArray(n * n) { if (it / n in 15..18 && it % n in 18..22) 1f else if (it / n in 19..25 && it % n in 12..24) 0.3f else 0f }
+        val wholeBody = FloatArray(n * n) { if (it / n in 8..34 && it % n in 12..24) 1f else 0f }
+        val cutBody = FloatArray(n * n) { if (it / n < 34 && it % n in 12..24) 1f else 0f }
+        val first = DepthLayers.score(headOnly, n, n, cutTop = false)
+        assertTrue(DepthLayers.score(wholeBody, n, n, cutTop = true) > first + 0.02f)
+        assertTrue("ucięta postać przegrywa", DepthLayers.score(cutBody, n, n, cutTop = true) < 0f)
+        val placed = DepthLayers.lowerInWhole(FloatArray(n * n) { 1f }, n, n)
+        assertEquals("nad kadrem nic nie ma", 0f, placed[0], 0f)
+        assertEquals(1f, placed.last(), 0.001f)
+        assertEquals("jasnych zdjęć nie zmienia", 1f, DepthLayers.lift(0.5f), 0f)
+        assertEquals(0.5f, DepthLayers.lift(0.05f), 0f)
+    }
+
     @Test
     fun workCanBeStopped() {
         assertNull(net.mask(FloatArray(3 * PhotoCutout.SIZE * PhotoCutout.SIZE)) { true })

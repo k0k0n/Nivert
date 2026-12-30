@@ -8,12 +8,14 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 
 ### Fixed
 - 3D wallpaper: the person or object no longer splits in two. The ground at their feet and parts that are hard to tell apart now move together with them, and the movement is a little calmer
+- In dark and tall photos the whole person or object is recognised, not just its brightest part
 - Photos that cannot be separated cleanly move as a whole instead of blurring
 
 **Polski**
 
 ### Naprawiono
 - Tapeta 3D: postać lub przedmiot nie rozrywa się już na dwie części. Ziemia przy stopach i miejsca trudne do rozpoznania ruszają się teraz razem z nimi, a sam ruch jest trochę spokojniejszy
+- Na ciemnych i wysokich zdjęciach postać jest rozpoznawana w całości, a nie tylko w najjaśniejszym miejscu
 - Zdjęcia, których nie da się czysto rozdzielić, ruszają się w całości, zamiast się rozmazywać
 
 ## 7.10.0 (184) – 2026-12-30
