@@ -49,7 +49,7 @@ class LockWallpaperTest {
     fun photoFillsTheScreenWhenThePhoneLeans() {
         val back = Bitmap.createBitmap(90, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
         val front = Bitmap.createBitmap(90, 200, Bitmap.Config.ARGB_8888).apply { for (y in 90 until 110) for (x in 35 until 55) setPixel(x, y, Color.RED) }
-        val photo = DepthPhoto(1, back, front, back, front, null)
+        val photo = DepthPhoto(1, back, front, back, front, FloatArray(DepthLayers.FIELD_W * DepthLayers.FIELD_H) { it % 5 / 4f }, null)
         val tilt = mutableStateOf(TiltState())
         for (size in listOf(Size(180f, 400f), Size(240f, 400f), Size(160f, 400f))) for (x in listOf(-1f, 0f, 1f)) {
             tilt.value = TiltState(x, x)

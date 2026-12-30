@@ -4,7 +4,19 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.10.0 (184)
+## 7.10.1 (185)
+
+### Fixed
+- 3D wallpaper: the person or object no longer splits in two. The ground at their feet and parts that are hard to tell apart now move together with them, and the movement is a little calmer
+- Photos that cannot be separated cleanly move as a whole instead of blurring
+
+**Polski**
+
+### Naprawiono
+- Tapeta 3D: postać lub przedmiot nie rozrywa się już na dwie części. Ziemia przy stopach i miejsca trudne do rozpoznania ruszają się teraz razem z nimi, a sam ruch jest trochę spokojniejszy
+- Zdjęcia, których nie da się czysto rozdzielić, ruszają się w całości, zamiast się rozmazywać
+
+## 7.10.0 (184) – 2026-12-30
 
 ### Added
 - Wallpaper depth in Settings → Look: still, simple depth or a 3D effect that moves as you tilt the phone. In the 3D effect the person or object from your photo moves apart from the background and passes in front of the large clock, but never hides the time

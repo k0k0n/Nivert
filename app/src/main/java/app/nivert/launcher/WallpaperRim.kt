@@ -264,7 +264,7 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     private val matrix = Matrix()
 
     /** Przesunięcie zdjęcia, gdy tapeta ma głębię. Ustawiane przed rysowaniem klatki. */
-    var place: PhotoPlace = PhotoPlace.Still
+    var place: (Rect) -> PhotoPlace = { PhotoPlace.Still }
 
     init {
         val image = BitmapShader(photo, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
@@ -282,8 +282,9 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
         val scale = size.width * WallpaperCopy.systemZoom / photo.width
         matrix.setScale(scale, scale)
         matrix.postTranslate(center.x - photo.width / 2f * scale, center.y - photo.height / 2f * scale)
-        matrix.postScale(place.zoom, place.zoom, center.x, center.y)
-        matrix.postTranslate(place.x, place.y)
+        val moved = place(card)
+        matrix.postScale(moved.zoom, moved.zoom, center.x, center.y)
+        matrix.postTranslate(moved.x, moved.y)
         matrix.postScale(CARD_ZOOM, CARD_ZOOM, card.center.x, card.center.y)
         plainPhoto.setLocalMatrix(matrix)
         plain.colorFilter = tone
@@ -334,13 +335,14 @@ internal class RimPen(val photo: Bitmap, private val shader: RuntimeShader) {
     }
 
     private fun place(scope: DrawScope, card: Rect, radius: Float, depth: Float, bend: Float, strength: Float, zone: RimZone, magnify: Float, rainbow: Float = RIM_RAINBOW) = with(scope) {
+        val moved = place(card)
         shader.setFloatUniform("magnify", 1f / magnify)
         shader.setFloatUniform("joined", 0f)
         shader.setFloatUniform("curve", RIM_CURVE)
         shader.setFloatUniform("card", card.center.x, card.center.y, card.width / 2f, card.height / 2f)
         shader.setFloatUniform("rim", radius, depth, bend, rainbow)
-        shader.setFloatUniform("mid", center.x + place.x, center.y + place.y, photo.width / 2f, photo.height / 2f)
-        shader.setFloatUniform("zoom", photo.width / (size.width * WallpaperCopy.systemZoom * place.zoom))
+        shader.setFloatUniform("mid", center.x + moved.x, center.y + moved.y, photo.width / 2f, photo.height / 2f)
+        shader.setFloatUniform("zoom", photo.width / (size.width * WallpaperCopy.systemZoom * moved.zoom))
         shader.setFloatUniform("power", strength)
         shader.setFloatUniform("zone", zone.top, zone.top + zone.topFade, zone.bottom - zone.bottomFade, zone.bottom)
     }

@@ -56,6 +56,7 @@ class LockWallpaper : WallpaperService() {
         private var moving = false
         private var last = 0L
         private val matrix = Matrix()
+        private val bent = BentPhoto()
 
         private val unlocked = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = follow()
@@ -166,7 +167,7 @@ class LockWallpaper : WallpaperService() {
             } ?: return
             try {
                 canvas.drawColor(EMPTY)
-                photo?.let { canvas.drawDepth(it, motion, size, Density(this@LockWallpaper), matrix) }
+                photo?.let { canvas.drawDepth(it, motion, size, Density(this@LockWallpaper), matrix, bent) }
             } finally {
                 surfaceHolder.unlockCanvasAndPost(canvas)
             }
@@ -178,12 +179,13 @@ class LockWallpaper : WallpaperService() {
         private val EMPTY = Color.rgb(16, 20, 28)
 
         /** Zdjęcie w obu warstwach. Na ekranie o innych proporcjach zakrywa go od środka. */
-        internal fun Canvas.drawDepth(photo: DepthPhoto, motion: DepthMotion, size: Size, density: Density, matrix: Matrix) {
+        internal fun Canvas.drawDepth(photo: DepthPhoto, motion: DepthMotion, size: Size, density: Density, matrix: Matrix, bent: BentPhoto = BentPhoto()) {
             val screen = Size(maxOf(size.width, size.height * photo.back.width / photo.back.height), size.height)
             save()
             translate((size.width - screen.width) / 2f, 0f)
-            photoLayer(photo.back, screen, motion.back(size, density), matrix)
-            photo.front?.let { photoLayer(it, screen, motion.front(size, density), matrix) }
+            val front = motion.front(size, density)
+            bent.draw(this, photo, screen, motion.back(size, density), front)
+            photo.front?.let { photoLayer(it, screen, front, matrix) }
             restore()
         }
 

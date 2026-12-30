@@ -47,6 +47,8 @@ import kotlin.math.abs
 internal class DepthPhoto(
     val id: Int, val back: Bitmap, val front: Bitmap?,
     val smallBack: Bitmap, val smallFront: Bitmap?,
+    /** Które miejsca tła jadą razem z postacią, zob. [DepthLayers.field]. */
+    val field: FloatArray?,
     /** Maska w siatce [COVER_W]×[COVER_H], do sprawdzania, co postać zasłania. */
     val cover: FloatArray?
 ) {
@@ -66,9 +68,10 @@ internal object DepthWallpaper {
     }
 
     private const val TAG = "Nivert/Glebia"
-    private const val BACK = "_tlo.jpg"
-    private const val FRONT = "_przod.webp"
-    private const val NOTHING = "_brak"
+    private const val BACK = "_tlo2.jpg"
+    private const val FRONT = "_przod2.webp"
+    private const val FIELD = "_pole2"
+    private const val NOTHING = "_brak2"
     private const val SMALL = 2
     private val lock = Mutex()
     private val _status = MutableStateFlow<Status>(Status.Off)
@@ -152,7 +155,11 @@ internal object DepthWallpaper {
         val backFile = File(file.parentFile, "$id$BACK").takeIf { full && it.exists() } ?: file
         val frontFile = File(file.parentFile, "$id$FRONT").takeIf { full && it.exists() }
         val smallFront = frontFile?.let(::small)
-        return DepthPhoto(id, open(backFile), frontFile?.let(::open), small(backFile), smallFront, smallFront?.let(::coverOf))
+        return DepthPhoto(id, open(backFile), frontFile?.let(::open), small(backFile), smallFront, if (frontFile == null) null else readField(File(file.parentFile, "$id$FIELD")), smallFront?.let(::coverOf))
+    }
+
+    private fun readField(from: File): FloatArray = from.inputStream().buffered().use { file ->
+        java.io.DataInputStream(file).run { FloatArray(DepthLayers.FIELD_W * DepthLayers.FIELD_H) { readFloat() } }
     }
 
     private fun coverOf(front: Bitmap): FloatArray {
@@ -180,15 +187,18 @@ internal object DepthWallpaper {
         }
         @Suppress("DEPRECATION")
         val webp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-        File(dir, "$id$FRONT").outputStream().use { layers.second.compress(webp, 92, it) }
+        File(dir, "$id$FRONT").outputStream().use { layers.front.compress(webp, 92, it) }
+        java.io.DataOutputStream(File(dir, "$id$FIELD").outputStream().buffered()).use { out -> layers.field.forEach(out::writeFloat) }
         // Tło na końcu: jest znakiem, że obie warstwy są zapisane w całości.
         val part = File(dir, "$id$BACK.czesc")
-        part.outputStream().use { layers.first.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        part.outputStream().use { layers.back.compress(Bitmap.CompressFormat.JPEG, 94, it) }
         part.renameTo(File(dir, "$id$BACK"))
     }
 
-    /** Para: tło i postać. Null, gdy na zdjęciu nie ma czego wyciąć. */
-    internal fun split(photo: Bitmap, net: PhotoCutout, stopped: () -> Boolean = { false }): Pair<Bitmap, Bitmap>? {
+    internal class Split(val back: Bitmap, val front: Bitmap, val field: FloatArray)
+
+    /** Null, gdy na zdjęciu nie ma czego wyciąć. */
+    internal fun split(photo: Bitmap, net: PhotoCutout, stopped: () -> Boolean = { false }): Split? {
         fun planes(w: Int, h: Int): Array<FloatArray> {
             val small = Bitmap.createScaledBitmap(photo, w, h, true)
             val p = IntArray(w * h)
@@ -211,6 +221,13 @@ internal object DepthWallpaper {
         val hole = DepthLayers.grow(DepthLayers.scale(alpha, mw, mh, fw, fh), fw, fh, r = fw / 45)
         DepthLayers.fill(small, hole, fw, fh)
         val soft = DepthLayers.box(FloatArray(fw * fh) { if (hole[it]) 1f else 0f }, fw, fh, 1)
+
+        // Gdzie tło jedzie razem z postacią, nic się nie odsłania, więc zostaje tam ostre zdjęcie.
+        val field = DepthLayers.field(mask, PhotoCutout.SIZE, PhotoCutout.SIZE)
+        for (i in soft.indices) {
+            val with = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, (i % fw + 0.5f) / fw, (i / fw + 0.5f) / fh)
+            soft[i] *= 1f - smooth((with - 0.62f) / 0.33f)
+        }
 
         val back = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val front = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -237,7 +254,7 @@ internal object DepthWallpaper {
             back.setPixels(row, 0, w, 0, y, w, 1)
             front.setPixels(over, 0, w, 0, y, w, 1)
         }
-        return back to front
+        return Split(back, front, field)
     }
 }
 
@@ -269,8 +286,8 @@ internal class DepthMotion(private val tilt: State<TiltState>, private val seen:
     companion object {
         private const val ROOM = 0.09f
         const val FULL_ZOOM = 1f + ROOM
-        private const val BACK_DP = 17f
-        private const val FRONT_DP = 10f
+        private const val BACK_DP = 14f
+        private const val FRONT_DP = 7f
     }
 }
 
@@ -315,16 +332,49 @@ internal fun android.graphics.Canvas.photoLayer(photo: Bitmap, screen: Size, pla
 }
 
 /** Warstwy pod całym pulpitem. Szkło kart rysuje się zaraz po nich, więc od razu dostaje to samo przesunięcie. */
+private const val CELLS_X = DepthLayers.FIELD_W - 1
+private const val CELLS_Y = DepthLayers.FIELD_H - 1
+
+/** Miejsce tła w punkcie [x], [y] zdjęcia (ułamki): między ruchem samego tła a ruchem postaci. */
+internal fun DepthPhoto.placeAt(x: Float, y: Float, back: PhotoPlace, front: PhotoPlace): PhotoPlace {
+    val with = field?.let { DepthLayers.at(it, DepthLayers.FIELD_W, DepthLayers.FIELD_H, x, y) } ?: return back
+    return PhotoPlace(back.zoom, back.x + (front.x - back.x) * with, back.y + (front.y - back.y) * with)
+}
+
+/** Tło rozpięte na siatce: tam, gdzie styka się z postacią, nagina się za nią, zamiast się od niej odrywać. */
+internal class BentPhoto {
+    private val matrix = Matrix()
+    private val points = FloatArray((CELLS_X + 1) * (CELLS_Y + 1) * 2)
+
+    fun draw(canvas: android.graphics.Canvas, photo: DepthPhoto, screen: Size, back: PhotoPlace, front: PhotoPlace) {
+        val field = photo.field ?: return canvas.photoLayer(photo.back, screen, back, matrix)
+        val scale = WallpaperCopy.systemZoom * back.zoom
+        val high = screen.width * photo.back.height / photo.back.width
+        for (i in field.indices) {
+            val u = (i % (CELLS_X + 1)) / CELLS_X.toFloat()
+            val v = (i / (CELLS_X + 1)) / CELLS_Y.toFloat()
+            points[2 * i] = screen.width / 2f + (u - 0.5f) * screen.width * scale + back.x + (front.x - back.x) * field[i]
+            points[2 * i + 1] = screen.height / 2f + (v - 0.5f) * high * scale + back.y + (front.y - back.y) * field[i]
+        }
+        layerPaint.alpha = 255
+        canvas.drawBitmapMesh(photo.back, CELLS_X, CELLS_Y, points, 0, null, 0, layerPaint)
+    }
+}
+
 internal fun Modifier.depthWallpaper(motion: DepthMotion, backGlass: () -> List<RimPen?>, frontGlass: () -> Pair<RimPen, RimPen>?): Modifier {
     val matrix = Matrix()
+    val bent = BentPhoto()
     return drawBehind {
         val photo = motion.photo?.takeIf { WallpaperFit.matches(it.back.width, it.back.height, size.width, size.height) }
         val back = if (photo == null) PhotoPlace.Still else motion.back(size, this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) backGlass().forEach { it?.place = back }
+        val front = if (photo == null) PhotoPlace.Still else motion.front(size, this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val screen = size
+            backGlass().forEach { it?.place = { card -> photo?.placeAt(card.center.x / screen.width, card.center.y / screen.height, back, front) ?: back } }
+            frontGlass()?.run { first.place = { front }; second.place = { front } }
+        }
         if (photo == null) return@drawBehind
-        layer(photo.back, size, back, matrix)
-        val front = motion.front(size, this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) frontGlass()?.run { first.place = front; second.place = front }
+        drawIntoCanvas { bent.draw(it.nativeCanvas, photo, size, back, front) }
         photo.front?.let { layer(it, size, front, matrix) }
     }
 }

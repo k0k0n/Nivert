@@ -43,12 +43,35 @@ class DepthWallpaperTest {
             drawColor(Color.rgb(90, 140, 200))
             drawCircle(150f, 380f, 95f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(200, 40, 30) })
         }
-        val (back, front) = DepthWallpaper.split(photo, net)!!
+        val layers = DepthWallpaper.split(photo, net)!!
+        val back = layers.back
+        val front = layers.front
         assertTrue("środek kuli jest z przodu", Color.alpha(front.getPixel(150, 380)) > 240)
         assertTrue("tło nie jest z przodu", Color.alpha(front.getPixel(20, 40)) < 15)
-        val painted = back.getPixel(150, 380)
+        val painted = back.getPixel(150, 300)
         assertTrue("po kuli zostaje tło, a jest ${Integer.toHexString(painted)}", Color.blue(painted) > 150 && Color.red(painted) < 130)
         assertEquals("reszta zdjęcia bez zmian", photo.getPixel(20, 40), back.getPixel(20, 40))
+    }
+
+    /** Postać rozrywała się w pół: tułów jechał w jedną stronę, a pominięte nogi i ziemia pod nimi w drugą. */
+    @Test
+    fun groundAndUnsurePartsMoveWithTheSubject() {
+        val w = 100; val h = 200
+        // Tułów pewny, noga pod nim słabo widoczna, a po prawej u góry samo tło.
+        val mask = FloatArray(w * h) { i ->
+            val x = i % w; val y = i / w
+            when { x in 35..60 && y in 40..120 -> 1f; x in 40..52 && y in 121..160 -> 0.2f; else -> 0f }
+        }
+        val field = DepthLayers.field(mask, w, h)
+        fun at(x: Float, y: Float) = DepthLayers.at(field, DepthLayers.FIELD_W, DepthLayers.FIELD_H, x, y)
+        assertTrue("noga trzyma się tułowia: ${at(0.46f, 0.7f)}", at(0.46f, 0.7f) > 0.95f)
+        assertTrue("ziemia przy stopach też: ${at(0.9f, 0.85f)}", at(0.9f, 0.85f) > 0.95f)
+        assertTrue("niebo jedzie osobno: ${at(0.95f, 0.05f)}", at(0.95f, 0.05f) < 0.05f)
+        // Sąsiednie miejsca siatki nie mogą się rwać.
+        for (y in 0 until DepthLayers.FIELD_H - 1) for (x in 0 until DepthLayers.FIELD_W - 1) {
+            val i = y * DepthLayers.FIELD_W + x
+            assertTrue(kotlin.math.abs(field[i] - field[i + 1]) < 0.7f && kotlin.math.abs(field[i] - field[i + DepthLayers.FIELD_W]) < 0.7f)
+        }
     }
 
     @Test
@@ -62,6 +85,7 @@ class DepthWallpaperTest {
         assertFalse(DepthLayers.hasSubject(FloatArray(100)))
         assertFalse(DepthLayers.hasSubject(FloatArray(100) { 1f }))
         assertTrue(DepthLayers.hasSubject(FloatArray(100) { if (it < 30) 1f else 0f }))
+        assertFalse("niepewna maska maże zdjęcie", DepthLayers.hasSubject(FloatArray(100) { if (it < 10) 1f else if (it < 40) 0.3f else 0f }))
     }
 
     @Test

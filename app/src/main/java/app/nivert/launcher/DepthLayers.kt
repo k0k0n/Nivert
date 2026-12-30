@@ -5,8 +5,15 @@ import kotlin.math.min
 
 /** Obróbka zdjęcia na warstwy: czysta matematyka na tablicach, bez Androida, żeby dało się ją sprawdzić w testach. */
 internal object DepthLayers {
-    /** Czy sieć naprawdę coś znalazła. Prawie pusta albo prawie pełna maska to krajobraz lub zdjęcie z bardzo bliska. */
-    fun hasSubject(mask: FloatArray): Boolean = (mask.count { it > 0.5f } / mask.size.toFloat()) in 0.02f..0.72f
+    /**
+     * Czy sieć naprawdę coś znalazła. Prawie pusta albo prawie pełna maska to krajobraz lub zdjęcie z bardzo bliska,
+     * a maska pełna niepewnych miejsc rozmazałaby zdjęcie.
+     */
+    fun hasSubject(mask: FloatArray): Boolean {
+        val sure = mask.count { it > 0.6f }
+        val unsure = mask.count { it > 0.1f && it <= 0.6f }
+        return sure / mask.size.toFloat() in 0.018f..0.72f && unsure < sure * 1.4f
+    }
 
     /**
      * Maska z sieci jest mała i ma rozmyty brzeg. Filtr prowadzony dopasowuje ją do krawędzi widocznych na zdjęciu.
@@ -42,6 +49,30 @@ internal object DepthLayers {
             return to
         }
         return pass(pass(v, w, h, 1, w), h, w, w, 1)
+    }
+
+    const val FIELD_W = 13
+    const val FIELD_H = 27
+
+    /**
+     * Jak mocno tło ma jechać razem z postacią: 0 to samo tło, 1 ten sam ruch co postać. Siatka [FIELD_W]×[FIELD_H] na całe zdjęcie.
+     * Postać na czymś stoi, więc od jej stóp w dół ziemia rusza się z nią. Tak samo miejsca, których sieć nie była pewna:
+     * to zwykle ciemna noga albo ręka i odjeżdżały od reszty ciała. [mask] to surowa maska z sieci.
+     */
+    fun field(mask: FloatArray, w: Int, h: Int): FloatArray {
+        val rows = FloatArray(h) { y -> (0 until w).count { mask[y * w + it] > 0.5f } / w.toFloat() }
+        val bottom = rows.indexOfLast { it > 0.03f }
+        val top = rows.indexOfFirst { it > 0.03f }
+        if (bottom < 0) return FloatArray(FIELD_W * FIELD_H)
+        val unsure = box(box(FloatArray(w * h) { if (mask[it] in 0.04f..0.6f) 1f else 0f }, w, h, w / 26), w, h, w / 20)
+        val near = box(box(mask, w, h, w / 18), w, h, w / 18)
+        val rise = (bottom - top) * 0.45f
+        return FloatArray(FIELD_W * FIELD_H) { i ->
+            val x = (i % FIELD_W) / (FIELD_W - 1f)
+            val y = (i / FIELD_W) / (FIELD_H - 1f)
+            val ground = smooth((y * h - (bottom - rise)) / rise.coerceAtLeast(1f))
+            maxOf(ground, smooth(at(unsure, w, h, x, y) * 2.2f), 0.55f * smooth(at(near, w, h, x, y) * 1.6f))
+        }
     }
 
     /** Skalowanie z łagodnym przejściem między punktami. */

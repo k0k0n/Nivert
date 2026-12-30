@@ -1,4 +1,3 @@
-### Added
-- Wallpaper depth in Settings → Look: still, simple depth or a 3D effect that moves as you tilt the phone. In the 3D effect the person or object from your photo moves apart from the background and passes in front of the large clock, but never hides the time
-- The same photo can move on the lock screen. The system clock stays on top of it there
-- Shortcuts from other apps, for example a website added from the browser with “Add to home screen”. They work like apps: on the home screen, in the dock, folders, the Library and search
+### Fixed
+- 3D wallpaper: the person or object no longer splits in two. The ground at their feet and parts that are hard to tell apart now move together with them, and the movement is a little calmer
+- Photos that cannot be separated cleanly move as a whole instead of blurring
