@@ -73,7 +73,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-// Własny widżet na pulpicie i w podglądzie Kreatora: treść klocków, ich wygląd i woda w tle.
+// Własny widżet na pulpicie i w podglądzie Kreatora: treść klocków, ich wygląd i światło w tle.
 
 /** Co stoi w klocku. [words] to zdanie zamiast liczby. */
 private data class BlockFace(val value: String, val label: String? = null, val weatherCode: Int? = null, val words: Boolean = false)
@@ -511,31 +511,31 @@ private fun blockTap(
     }
 }
 
-/** Woda pod klockami. Sięga tak wysoko, jak pełne jest to, co pokazuje. */
+/** Światło pod klockami. Sięga tak daleko, jak pełne jest to, co pokazuje. */
 @Composable
-internal fun Modifier.ownInWater(of: WaterOf, extras: WidgetExtras, corner: Dp, active: Boolean): Modifier {
+internal fun Modifier.ownInLight(of: LightOf, extras: WidgetExtras, corner: Dp, active: Boolean): Modifier {
     var low = false
     val share = when (of) {
-        WaterOf.BATTERY -> rememberPhoneBattery().let { battery ->
+        LightOf.BATTERY -> rememberPhoneBattery().let { battery ->
             low = battery.level <= LOW_BATTERY && !battery.isCharging
             battery.level / 100f
         }
-        WaterOf.STEPS -> {
+        LightOf.STEPS -> {
             val steps by StepCounterHub.snapshot.collectAsStateWithLifecycle()
             steps.stepsToday.toFloat() / extras.stepGoal.coerceAtLeast(1)
         }
-        WaterOf.TASKS -> if (extras.checklist.isEmpty()) 0f else extras.checklist.count { it.isDone }.toFloat() / extras.checklist.size
-        WaterOf.HABITS -> {
+        LightOf.TASKS -> if (extras.checklist.isEmpty()) 0f else extras.checklist.count { it.isDone }.toFloat() / extras.checklist.size
+        LightOf.HABITS -> {
             val today by TodayDateHub.currentDate.collectAsState()
             if (extras.habits.isEmpty()) 0f
             else extras.habits.sumOf { HabitProgress.progressToday(it, today).toDouble() / it.target.coerceAtLeast(1) }.toFloat() / extras.habits.size
         }
-        WaterOf.DAY -> rememberMinute().minute() / DAY_MINUTES.toFloat()
+        LightOf.DAY -> rememberMinute().minute() / DAY_MINUTES.toFloat()
     }.coerceIn(0f, 1f)
-    val level = animateFloatAsState(share, tween(900), label = "ownWater")
-    val water = rememberCardWater(corner, flow = 0f, active, dry = true) { level.value }
-    val color = if (low) LiquidColors.Danger else ActiveTheme.tonal?.primary ?: WATER_BLUE
-    return cardWater(water, color)
+    val level = animateFloatAsState(share, tween(900), label = "ownLight")
+    val light = rememberCardLight(corner, alive = false, active) { level.value }
+    val color = if (low) LiquidColors.Danger else ActiveTheme.tonal?.primary ?: LIGHT_BLUE
+    return cardLight(light, color)
 }
 
 private const val LOW_BATTERY = 15

@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
 import kotlin.math.roundToInt
 
-// Kreator widżetów: podgląd karty na górze, a pod nim klocki, woda i rozmiar.
+// Kreator widżetów: podgląd karty na górze, a pod nim klocki, światło i rozmiar.
 
 /** Co składa Kreator: nowy widżet albo klocki tego, który już stoi. */
 internal sealed interface CreatorTarget {
@@ -226,12 +226,12 @@ private fun WidgetCreatorDialog(
                                     .padding(horizontal = 11.dp, vertical = 8.dp)
                             )
                         }
-                        Header(str(R.string.water_header))
+                        Header(str(R.string.light_header))
                         ChipRow {
-                            CardChip(str(R.string.none), own.water == null) { own = own.copy(water = null) }
-                            for (water in WaterOf.entries) CardChip(water.title, own.water == water) {
+                            CardChip(str(R.string.none), own.light == null) { own = own.copy(light = null) }
+                            for (light in LightOf.entries) CardChip(light.title, own.light == light) {
                                 haptics.toggle(true)
-                                own = own.copy(water = water)
+                                own = own.copy(light = light)
                             }
                         }
                         if (isNew) {

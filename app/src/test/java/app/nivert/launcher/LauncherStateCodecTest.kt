@@ -263,7 +263,7 @@ class LauncherStateCodecTest {
 
     @Test
     fun ownWidgetsRoundTrip() {
-        val own = OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.STEPS, BlockSize.WIDE), WidgetBlock(BlockKind.TEXT, text = "Hej")), WaterOf.STEPS)
+        val own = OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.STEPS, BlockSize.WIDE), WidgetBlock(BlockKind.TEXT, text = "Hej")), LightOf.STEPS)
         val saved = LauncherState(
             items = listOf(
                 HomeItem("a", 0, 0, 0, widgetType = WidgetType.OWN, customColSpan = 4, customRowSpan = 1, own = own),
@@ -271,7 +271,7 @@ class LauncherStateCodecTest {
             ),
             dockPackages = emptyList(),
             pageCount = 1,
-            todayWidgets = listOf(TodayWidgetEntry("t", WidgetType.OWN, colSpan = 4, rowSpan = 1, own = own.copy(water = null)))
+            todayWidgets = listOf(TodayWidgetEntry("t", WidgetType.OWN, colSpan = 4, rowSpan = 1, own = own.copy(light = null)))
         )
         val read = LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(saved))!!
         assertEquals(saved.items, read.items)

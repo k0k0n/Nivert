@@ -87,7 +87,7 @@ private class UpdateWords(ota: OtaUiState) {
 private val OFFERS = setOf(OtaStatus.UPDATE_AVAILABLE, OtaStatus.READY_TO_INSTALL)
 
 /**
- * Karta na ekranie aktualizacji: stan, postęp i jedyny przycisk. Pobieranie wypełnia ją wodą.
+ * Karta na ekranie aktualizacji: stan, postęp i jedyny przycisk. Pobieranie wypełnia ją światłem.
  * Wyjście z ekranu nie przerywa pobierania, ale launcher nie zniknie już nikomu spod palca, żeby się zainstalować.
  */
 @Composable
@@ -97,7 +97,7 @@ internal fun UpdateCard(ota: OtaUiState) {
     val words = UpdateWords(ota)
     SettingsGroup {
         Box {
-            if (ota.status == OtaStatus.DOWNLOADING || ota.status == OtaStatus.INSTALLING) UpdateWater(ota, Modifier.matchParentSize())
+            if (ota.status == OtaStatus.DOWNLOADING || ota.status == OtaStatus.INSTALLING) UpdateLight(ota, Modifier.matchParentSize())
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NivertMark(Modifier.size(46.dp))
@@ -260,19 +260,16 @@ private fun UpdatePopup(shown: Boolean, ota: OtaUiState, settings: LauncherSetti
 private fun CardText(text: String, size: Float, weight: FontWeight, color: Color) =
     Text(text = text, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-/** Woda pod napisami podnosi się razem z pobieraniem, a przy instalacji karta jest pełna. */
+/** Światło pod napisami idzie razem z pobieraniem, a przy instalacji świeci cała karta. */
 @Composable
-private fun UpdateWater(ota: OtaUiState, modifier: Modifier) {
+private fun UpdateLight(ota: OtaUiState, modifier: Modifier) {
     val level by animateFloatAsState(
         if (ota.status == OtaStatus.DOWNLOADING) ota.downloadProgress else 1f,
-        tween(700, easing = LinearOutSlowInEasing), label = "updateWater"
+        tween(700, easing = LinearOutSlowInEasing), label = "updateLight"
     )
-    val water = rememberCardWater(22.dp, UPDATE_FLOW, active = true) { level }
-    Box(modifier.cardWater(water, ActiveTheme.tonal?.primary ?: WATER_BLUE))
+    val light = rememberCardLight(22.dp, alive = true, active = true, pulse = true) { level }
+    Box(modifier.cardLight(light, ActiveTheme.tonal?.primary ?: LIGHT_BLUE))
 }
-
-/** Tak spokojnie jak w minutniku. */
-private const val UPDATE_FLOW = 0.42f
 
 /** Znak Nivert: dwa lodowe słupki i wstęga między nimi. */
 @Composable

@@ -1,8 +1,8 @@
 ### Added
-- Clock styles: the wide clock can now be Simple, a Timeline, a Clock in words or a Sky clock. Hold the clock, choose “Edit widget” and pick one from the live previews. The same choice is in Settings → Widgets
-- Timeline: the day slides under a glass lens, with your events, alarm, sunrise and sunset on it, and a line below says how long until the next one
-- Clock in words: “Quarter to seven” in large letters, a greeting for the time of day and the exact time in the corner
-- Sky clock: the sun crosses the sky behind the digits from your sunrise to your sunset, and at night there are stars and the moon in its real phase. The sky turns grey when it is cloudy
+- Seek and set the timer from left to right: grab the bright knob at the bottom of the light and slide it. In music it moves the track, in the timer it sets the minutes
 
-### Fixed
-- On very small screens the last row no longer gets cut off on the wide weather widget when rain is on the way
+### Updated
+- Light instead of water: music, the timer, the Day arc, your own widgets and the update screen now fill with light that crosses the glass from left to right. In music it comes out from behind the cover in its colour
+- A flash runs through the glass when the music starts, the track changes or the timer begins
+- The light is drawn only when its place changes, so a card at rest does nothing in the background
+- “Water behind” in the widget creator is now “Light behind”. Your saved widgets switch by themselves

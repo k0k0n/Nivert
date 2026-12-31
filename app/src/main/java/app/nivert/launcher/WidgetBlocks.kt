@@ -35,19 +35,19 @@ enum class BlockSize { SMALL, WIDE, MAIN }
 
 data class WidgetBlock(val kind: BlockKind, val size: BlockSize = kind.usual, val text: String = "")
 
-/** Czego poziom pokazuje woda pod klockami. */
-enum class WaterOf(@StringRes private val nameRes: Int) {
+/** Co pokazuje światło pod klockami. */
+enum class LightOf(@StringRes private val nameRes: Int) {
     BATTERY(R.string.battery),
     STEPS(R.string.steps_2),
     TASKS(R.string.block_tasks),
     HABITS(R.string.habits),
-    DAY(R.string.water_day);
+    DAY(R.string.light_day);
 
     val title: String get() = str(nameRes)
 }
 
 /** Widżet złożony w Kreatorze. Każdy klocek jest w nim najwyżej raz, a główny najwyżej jeden. */
-data class OwnWidget(val blocks: List<WidgetBlock>, val water: WaterOf? = null) {
+data class OwnWidget(val blocks: List<WidgetBlock>, val light: LightOf? = null) {
     private fun indexOf(kind: BlockKind) = blocks.indexOfFirst { it.kind == kind }
 
     operator fun contains(kind: BlockKind) = indexOf(kind) >= 0
@@ -100,7 +100,7 @@ data class OwnWidget(val blocks: List<WidgetBlock>, val water: WaterOf? = null) 
         val START = OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.WEATHER), WidgetBlock(BlockKind.STEPS), WidgetBlock(BlockKind.BATTERY)))
 
         /** Porządek po odczycie z zapisu albo kopii: bez powtórek i z jednym głównym klockiem. */
-        fun clean(blocks: List<WidgetBlock>, water: WaterOf?): OwnWidget {
+        fun clean(blocks: List<WidgetBlock>, light: LightOf?): OwnWidget {
             var hasMain = false
             return OwnWidget(
                 blocks.distinctBy { it.kind }.map { block ->
@@ -108,7 +108,7 @@ data class OwnWidget(val blocks: List<WidgetBlock>, val water: WaterOf? = null) 
                     if (block.size == BlockSize.MAIN) hasMain = true
                     block.copy(size = if (again) block.kind.plainSize else block.size, text = block.text.take(MAX_TEXT))
                 },
-                water
+                light
             )
         }
     }
@@ -120,15 +120,15 @@ private val BlockKind.plainSize: BlockSize get() = if (usual == BlockSize.MAIN) 
 internal enum class BlockSet(@StringRes private val nameRes: Int, val widget: OwnWidget) {
     DAY(
         R.string.set_day,
-        OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.WEATHER), WidgetBlock(BlockKind.RAIN), WidgetBlock(BlockKind.EVENT)), WaterOf.DAY)
+        OwnWidget(listOf(WidgetBlock(BlockKind.TIME), WidgetBlock(BlockKind.WEATHER), WidgetBlock(BlockKind.RAIN), WidgetBlock(BlockKind.EVENT)), LightOf.DAY)
     ),
     MOVE(
         R.string.set_move,
-        OwnWidget(listOf(WidgetBlock(BlockKind.STEPS, BlockSize.MAIN), WidgetBlock(BlockKind.HABITS), WidgetBlock(BlockKind.WEATHER), WidgetBlock(BlockKind.SUN), WidgetBlock(BlockKind.WIND)), WaterOf.STEPS)
+        OwnWidget(listOf(WidgetBlock(BlockKind.STEPS, BlockSize.MAIN), WidgetBlock(BlockKind.HABITS), WidgetBlock(BlockKind.WEATHER), WidgetBlock(BlockKind.SUN), WidgetBlock(BlockKind.WIND)), LightOf.STEPS)
     ),
     PHONE(
         R.string.set_phone,
-        OwnWidget(listOf(WidgetBlock(BlockKind.BATTERY, BlockSize.MAIN), WidgetBlock(BlockKind.HEADPHONES), WidgetBlock(BlockKind.SCREEN_TIME), WidgetBlock(BlockKind.ALARM)), WaterOf.BATTERY)
+        OwnWidget(listOf(WidgetBlock(BlockKind.BATTERY, BlockSize.MAIN), WidgetBlock(BlockKind.HEADPHONES), WidgetBlock(BlockKind.SCREEN_TIME), WidgetBlock(BlockKind.ALARM)), LightOf.BATTERY)
     );
 
     val title: String get() = str(nameRes)

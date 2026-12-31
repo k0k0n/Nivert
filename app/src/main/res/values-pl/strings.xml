@@ -396,7 +396,7 @@
     <string name="refracted_wallpaper_in_glass">Tapeta załamana w szkle</string>
     <string name="glass_off_battery_saver">Trwa oszczędzanie baterii, a „Lżejszy przy oszczędzaniu baterii” w Animacjach wyłącza wtedy szkło</string>
     <string name="lighter_on_battery_saver">Lżejszy przy oszczędzaniu baterii</string>
-    <string name="lighter_on_battery_saver_what">Wyłącza wtedy szkło z tapetą, efekt 3D i ruch wody</string>
+    <string name="lighter_on_battery_saver_what">Wyłącza wtedy szkło z tapetą, efekt 3D i błyski światła</string>
     <string name="full_glass_in_widgets_the_dock">Pełne szkło w widżetach, docku, oknach i ikonach „Szkło”: tapeta powiększona w środku i wygięta na brzegu</string>
     <string name="wallpaper_photo">Zdjęcie tapety</string>
     <string name="change">Zmień</string>
@@ -922,7 +922,7 @@
     <string name="block_alarm">Budzik</string>
     <string name="block_screen_time">Ekran</string>
     <string name="block_text">Napis</string>
-    <string name="water_day">Dzień</string>
+    <string name="light_day">Dzień</string>
     <string name="set_day">Plan dnia</string>
     <string name="set_move">Ruch</string>
     <string name="set_phone">Telefon</string>
@@ -930,7 +930,7 @@
     <string name="own_widget_sub">Ułóż własną kartę z klocków</string>
     <string name="widget_creator">Kreator widżetów</string>
     <string name="blocks_header">KLOCKI</string>
-    <string name="water_header">WODA W TLE</string>
+    <string name="light_header">ŚWIATŁO W TLE</string>
     <string name="sets_header">GOTOWE ZESTAWY</string>
     <string name="size_header">ROZMIAR</string>
     <string name="block_small">Mały</string>

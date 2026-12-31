@@ -104,7 +104,7 @@ internal fun Modifier.clockSky(news: ClockNews, isSouth: Boolean): Modifier {
     val look = remember(news.minute, sun) { ClockSky.at(news.minute, sun) }
     val cloudy = ClockSky.clouds(news.weather?.weatherCode)
     val age = remember(news.now.toLocalDate()) { ClockSky.moonAge(news.now.toInstant().toEpochMilli()) }
-    val strength = LocalWaterStrength.current
+    val strength = LocalLightStrength.current
     val flash = remember { Animatable(1f) }
     val shown = remember { longArrayOf(news.now.toEpochSecond() / 60L) }
     LaunchedEffect(news.now) {

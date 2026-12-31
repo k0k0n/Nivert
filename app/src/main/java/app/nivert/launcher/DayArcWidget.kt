@@ -153,9 +153,6 @@ private const val REST_MS = 2_600L
 private val GRAB = 30.dp
 private const val CARD_PAD = 14f
 
-/** Najwyżej taka część fal, bo to tylko ślad po słońcu na spokojnej wodzie. */
-private const val STIR = 0.22f
-
 private val NIGHT_BLUE = Color(0xFF3D4FC4)
 private val SUN = Color(0xFFFFCB52)
 private val MOON = Color(0xFFE3EBFF)
@@ -246,20 +243,18 @@ private class ArcPen(private val state: DayArcState, private val texts: TextMeas
     }
 }
 
-/** Woda do wysokości horyzontu i linia dnia. Słońce można złapać i przesunąć albo stuknąć w miejsce na linii. */
+/** Światło do miejsca, w którym stoi słońce, i linia dnia. Słońce można złapać i przesunąć albo stuknąć w miejsce na linii. */
 @Composable
-internal fun Modifier.dayOnWater(state: DayArcState, corner: Dp, enabled: Boolean): Modifier {
+internal fun Modifier.dayInLight(state: DayArcState, corner: Dp, enabled: Boolean): Modifier {
     val haptics = rememberLiquidHaptics()
     val texts = rememberTextMeasurer()
     val pen = remember(state, texts) { ArcPen(state, texts) }
     val held by animateFloatAsState(if (state.isHeld) 1f else 0f, tween(180), label = "sunHeld")
-    val water = rememberStillWater(corner, enabled, held = state.away != null, touch = { state.sunAt / DAY_MINUTES * STIR }) { high ->
-        ArcPlace(state.arc, 1f, high / state.scale).horizon * state.scale
-    }
-    val blue = ActiveTheme.tonal?.primary ?: WATER_BLUE
+    val light = rememberLight(corner, alive = state.away != null, active = false) { wide -> ArcPlace(state.arc, wide / state.scale, 1f).x(state.sunAt) * state.scale }
+    val blue = ActiveTheme.tonal?.primary ?: LIGHT_BLUE
     val deep = ActiveTheme.tonal?.let { lerp(it.primary, Color.Black, 0.35f) } ?: NIGHT_BLUE
     return this
-        .cardWater(water, blue, night = deep, dark = { state.arc.night(state.sunAt) }) { pen.draw(this, held) }
+        .cardLight(light, blue, night = deep, dark = { state.arc.night(state.sunAt) }) { pen.draw(this, held) }
         .then(
             if (!enabled) Modifier else Modifier.pointerInput(state) {
                 awaitEachGesture {

@@ -9,7 +9,7 @@ import java.time.ZoneOffset
 import kotlin.math.PI
 import kotlin.math.cos
 
-// Oś dnia: cała doba na jednej linii, po której idzie słońce. Woda w karcie to horyzont.
+// Oś dnia: cała doba na jednej linii, po której idzie słońce. Światło w karcie kończy się pod słońcem.
 
 internal const val DAY_MINUTES = 1440
 

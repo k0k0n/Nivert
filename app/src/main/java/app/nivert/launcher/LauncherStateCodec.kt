@@ -133,7 +133,7 @@ object LauncherStateCodec {
 
     private fun ownToDto(own: OwnWidget) = OwnWidgetDto(
         blocks = own.blocks.map { WidgetBlockDto(it.kind.name, it.size.name, it.text.takeIf(String::isNotBlank)) },
-        water = own.water?.name
+        water = own.light?.name
     )
 
     /** Klocki nieznane tej wersji odpadają, a widżet bez żadnego zaczyna od zestawu startowego. */
@@ -143,7 +143,7 @@ object LauncherStateCodec {
             val kind = enumOrNull<BlockKind>(b.kind) ?: return@mapNotNull null
             WidgetBlock(kind, enumOrDefault(b.size, kind.usual), b.text.orEmpty())
         }
-        return if (blocks.isEmpty()) OwnWidget.START else OwnWidget.clean(blocks, enumOrNull<WaterOf>(dto?.water))
+        return if (blocks.isEmpty()) OwnWidget.START else OwnWidget.clean(blocks, enumOrNull<LightOf>(dto?.water))
     }
 
     private inline fun <reified E : Enum<E>> enumOrDefault(raw: String?, default: E): E {

@@ -73,7 +73,7 @@ class WidgetPackTest {
         list.value = emptyMap()
     }
 
-    @Test fun pouredWaterIsTime() {
+    @Test fun setLightIsTime() {
         for (m in 1..TimerLevel.FULL_MIN) assertEquals(m, TimerLevel.minutes(TimerLevel.of(m.toFloat())))
         assertEquals(1, TimerLevel.minutes(0f))
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()

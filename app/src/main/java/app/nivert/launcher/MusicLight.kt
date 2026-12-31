@@ -9,23 +9,25 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-// Karta muzyki jak szklanka: utwór płynie, a woda w kolorze okładki się podnosi.
+// Karta muzyki: utwór płynie, a światło w kolorze okładki przechodzi przez szkło.
 
-/** Miejsce w utworze wspólne dla wody i napisów w karcie. */
+/** Miejsce w utworze wspólne dla światła i napisów w karcie. */
 @Stable
 internal class MusicPlace {
-    /** Czytane tylko przy rysowaniu, więc podnosząca się woda nie składa widżetu od nowa. */
+    /** Czytane tylko przy rysowaniu, więc przesuwające się światło nie składa widżetu od nowa. */
     var fraction by mutableFloatStateOf(0f)
 
     /** Miejsce pod palcem. Null, gdy nikt nie przewija. */
@@ -33,6 +35,9 @@ internal class MusicPlace {
 
     /** Zmienia się tylko przy złapaniu i puszczeniu. */
     val isHeld by derivedStateOf { scrub != null }
+
+    /** Szerokość dużej okładki w pikselach. Zakryłaby światło, więc wychodzi ono dopiero zza niej. */
+    var coverPx by mutableIntStateOf(0)
 
     val shown: Float get() = scrub?.coerceIn(0f, 1f) ?: fraction
 }
@@ -65,7 +70,7 @@ internal fun rememberMusicPlace(media: MediaPlaybackData, active: Boolean): Musi
             return@LaunchedEffect
         }
         owner.whileSeen(seen) {
-            // Nowy utwór albo przewinięcie: woda opada lub wzbiera spokojnie, zamiast przeskoczyć.
+            // Nowy utwór albo przewinięcie: światło spokojnie dochodzi na miejsce, zamiast przeskoczyć.
             if (abs(now() - place.fraction) > 0.01f) glideTo(place.fraction, { now() }) { place.fraction = it }
             place.fraction = now()
             while (media.isPlaying && media.durationMs > 0L) {
@@ -77,24 +82,25 @@ internal fun rememberMusicPlace(media: MediaPlaybackData, active: Boolean): Musi
     return place
 }
 
-private const val MUSIC_FLOW = 0.62f
+private const val CARD_PAD = 14f
+private const val BESIDE_COVER = 5f
 
-/** Woda w karcie muzyki. Kroplę pływającą przy prawym brzegu można złapać i przewinąć utwór w górę lub w dół. */
+/** Światło w karcie muzyki. Gałkę na jego krawędzi można złapać i przewinąć utwór w lewo lub w prawo. */
 @Composable
-internal fun Modifier.musicInWater(place: MusicPlace, media: MediaPlaybackData, corner: Dp, enabled: Boolean, active: Boolean): Modifier {
+internal fun Modifier.musicInLight(place: MusicPlace, media: MediaPlaybackData, corner: Dp, enabled: Boolean, active: Boolean): Modifier {
     if (media.durationMs <= 0L) return this
     val latest by rememberUpdatedState(media)
     val cover = ActiveTheme.tonal?.primary ?: media.ambientColor1?.let { Color(it) } ?: LiquidColors.AccentLight
-    val held by animateFloatAsState(if (place.isHeld) 1f else 0f, tween(180), label = "waterHeld")
-    // Przewinięcie zatrzymanego utworu też porusza wodą.
-    val water = rememberCardWater(corner, if (media.isPlaying) MUSIC_FLOW else 0f, active, held = place.isHeld) { place.shown }
+    val held by animateFloatAsState(if (place.isHeld) 1f else 0f, tween(180), label = "lightHeld")
+    val density = LocalDensity.current.density
+    val light = rememberCardLight(
+        corner, alive = media.isPlaying || place.isHeld, active, track = media.title to media.artist,
+        start = { if (place.coverPx == 0) 0f else CARD_PAD + place.coverPx / density + BESIDE_COVER }
+    ) { place.shown }
     return this
-        .cardWater(water, cover) {
-            if (!media.canSeek) return@cardWater
-            waterDrop(water, cover, held)
-        }
-        .waterDrag(
-            water, corner, enabled && media.canSeek,
+        .cardLight(light, cover) { if (media.canSeek) lightKnob(light, cover, held) }
+        .lightDrag(
+            light, enabled && media.canSeek,
             start = { place.shown },
             onMove = { place.scrub = it },
             onEnd = { at ->

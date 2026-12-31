@@ -397,7 +397,7 @@
     <string name="refracted_wallpaper_in_glass">Refracted wallpaper in glass</string>
     <string name="glass_off_battery_saver">Battery saver is on and “Lighter on battery saver” in Animations turns the glass off</string>
     <string name="lighter_on_battery_saver">Lighter on battery saver</string>
-    <string name="lighter_on_battery_saver_what">Turns off wallpaper glass, the 3D effect and moving water while battery saver is on</string>
+    <string name="lighter_on_battery_saver_what">Turns off wallpaper glass, the 3D effect and light sweeps while battery saver is on</string>
     <string name="full_glass_in_widgets_the_dock">Full glass in widgets, the dock, windows and “Glass” icons: the wallpaper is magnified in the middle and bent at the edge</string>
     <string name="wallpaper_photo">Wallpaper photo</string>
     <string name="change">Change</string>
@@ -923,7 +923,7 @@
     <string name="block_alarm">Alarm</string>
     <string name="block_screen_time">Screen</string>
     <string name="block_text">Text</string>
-    <string name="water_day">Day</string>
+    <string name="light_day">Day</string>
     <string name="set_day">My day</string>
     <string name="set_move">Activity</string>
     <string name="set_phone">Phone</string>
@@ -931,7 +931,7 @@
     <string name="own_widget_sub">Build your own card from blocks</string>
     <string name="widget_creator">Widget creator</string>
     <string name="blocks_header">BLOCKS</string>
-    <string name="water_header">WATER BEHIND</string>
+    <string name="light_header">LIGHT BEHIND</string>
     <string name="sets_header">READY-MADE SETS</string>
     <string name="size_header">SIZE</string>
     <string name="block_small">Small</string>

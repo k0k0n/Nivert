@@ -738,7 +738,7 @@ object TimerHub {
         if (current.isRunning) TimerAlarm.set(context, endElapsedMs, _state.value)
     }
 
-    /** Czas nalany wodą. Działa tylko, gdy minutnik nie odlicza. */
+    /** Czas nastawiony światłem. Działa tylko, gdy minutnik nie odlicza. */
     fun setMinutes(context: Context, minutes: Int) {
         val current = _state.value
         if (current.mode != TimerMode.TIMER || current.isRunning) return
@@ -881,7 +881,7 @@ object TimerHub {
         if (seconds >= 3600) String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
         else String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
 
-    /** Poziom wody w tej chwili, co do milisekundy, a nie co sekundę jak napis. */
+    /** Miejsce światła w tej chwili, co do milisekundy, a nie co sekundę jak napis. */
     internal fun level(nowMs: Long = SystemClock.elapsedRealtime()): Float {
         val t = _state.value
         return TimerLevel.of(

@@ -30,7 +30,7 @@ internal class ScreenRest {
     companion object {
         const val REST_MS = 6_000L
 
-        /** Tyle woda czeka przed następną klatką, gdy nikt nie dotyka ekranu: wychodzi z tego ok. 30 klatek na sekundę. */
+        /** Tyle szkło pogody czeka przed następną klatką, gdy nikt nie dotyka ekranu: wychodzi z tego ok. 30 klatek na sekundę. */
         const val SLOW_WAIT_MS = 24L
     }
 }

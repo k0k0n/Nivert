@@ -39,8 +39,8 @@ internal object StackCarousel {
         else -> ((2f - offset) * 5f).coerceIn(0f, 1f)
     }
 
-    /** Woda karty: na samym wystającym brzegu byłaby pasem gołego koloru, więc pojawia się dopiero, gdy przednia ruszy. */
-    fun water(offset: Float): Float = when {
+    /** Światło karty: na samym wystającym brzegu byłoby pasem gołego koloru, więc pojawia się dopiero, gdy przednia ruszy. */
+    fun light(offset: Float): Float = when {
         offset <= -0.999f || offset >= 0.999f -> 0f
         offset <= 0f -> 1f
         else -> ((1f - offset) * 5f).coerceAtMost(1f)

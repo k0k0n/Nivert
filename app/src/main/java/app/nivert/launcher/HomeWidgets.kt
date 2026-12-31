@@ -823,8 +823,8 @@ fun WidgetStackCard(
             ) {
                 val isFrontCard = (page == pagerState.currentPage)
                 val glassSeen = remember(page) { { StackCarousel.glass((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
-                val waterSeen = remember(page) { { StackCarousel.water((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
-                CompositionLocalProvider(LocalWaterStrength provides waterSeen) { WidgetCard(
+                val lightSeen = remember(page) { { StackCarousel.light((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction) } }
+                CompositionLocalProvider(LocalLightStrength provides lightSeen) { WidgetCard(
                     widgetType = widgetType,
                     settings = settings,
                     liveDataMap = liveDataMap,
@@ -968,12 +968,12 @@ fun WidgetCard(
 
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
-    val water = when {
-        localMediaData != null -> Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
+    val light = when {
+        localMediaData != null -> Modifier.musicInLight(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
         skyNews != null -> Modifier.clockSky(skyNews, isSouth = settings.weatherLat < 0.0)
-        dayArc != null -> Modifier.dayOnWater(dayArc, widgetCornerRadius(widgetType), enabled = !isEditMode)
-        widgetType == WidgetType.OWN && own?.water != null -> Modifier.ownInWater(own.water, widgetExtras, widgetCornerRadius(widgetType), active = !isEditMode)
-        widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
+        dayArc != null -> Modifier.dayInLight(dayArc, widgetCornerRadius(widgetType), enabled = !isEditMode)
+        widgetType == WidgetType.OWN && own?.light != null -> Modifier.ownInLight(own.light, widgetExtras, widgetCornerRadius(widgetType), active = !isEditMode)
+        widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInLight(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
     // Postać z tapety przechodzi przed cyframi tylko w prostym zegarze: na osi i na słowach zasłaniałaby treść.
@@ -989,7 +989,7 @@ fun WidgetCard(
     val surfaceModifier = if (isFrameless && !isHighlighted && !needsCard) {
         Modifier
             .clip(shape)
-            .then(water)
+            .then(light)
             .then(
                 if (showEditBorder) {
                     Modifier.border(0.9.dp, Color.White.copy(alpha = 0.28f), shape)
@@ -1012,7 +1012,7 @@ fun WidgetCard(
             .background(fill)
             .liquidFrostGlassSurface(glass.glassFrost)
             .then(if (widgetType in WEATHER_WIDGETS) Modifier.weatherOnGlass(skyWeather, widgetCornerRadius(widgetType), moving = !isEditMode, touch = weatherTouch) else Modifier)
-            .then(water)
+            .then(light)
             .liquid3DGlassHighlight(glass.depth3DMode, tiltState, settings.prismGlassEnabled, under = depthFront != null)
             .lightGlassEdge(shape, glass)
             .border(

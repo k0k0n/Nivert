@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -238,6 +239,7 @@ internal fun MusicWideWidget(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .coverBeside(MUSIC_BUTTONS_WIDE)
+                .onSizeChanged { place.coverPx = it.width }
                 .clip(RoundedCornerShape(18.dp))
                 .background(LiquidColors.ink(alpha = 0.14f))
                 .border(1.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(18.dp))

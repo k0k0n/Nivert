@@ -44,7 +44,7 @@ internal suspend fun LifecycleOwner.whileOnTop(block: suspend CoroutineScope.() 
 /** Czy choć kawałek strony z kartą widać i nic jej nie przykrywa. Zmienia się w ruchu, więc czytać poza składaniem. */
 internal val LocalPageSeen = staticCompositionLocalOf<() -> Boolean> { { true } }
 
-/** Jak [whileOnTop], ale tylko dopóki widać stronę. Woda i krople płyną więc także podczas przesuwania. */
+/** Jak [whileOnTop], ale tylko dopóki widać stronę. Światło i krople płyną więc także podczas przesuwania. */
 internal suspend fun LifecycleOwner.whileSeen(seen: () -> Boolean, block: suspend CoroutineScope.() -> Unit) = whileOnTop {
     snapshotFlow(seen).collectLatest { if (it) coroutineScope(block) }
 }

@@ -46,10 +46,10 @@ class StackCarouselTest {
 
     @Test
     fun waterWaitsUntilTheFrontCardMoves() {
-        assertEquals(1f, StackCarousel.water(0f), 0f)
-        assertEquals("przednia w połowie wyjazdu", 1f, StackCarousel.water(-0.5f), 0f)
-        assertTrue("tylna dopiero się odsłania", StackCarousel.water(0.95f) in 0.1f..0.5f)
-        assertEquals("na samym brzegu nie ma wody", 0f, StackCarousel.water(1f), 0f)
+        assertEquals(1f, StackCarousel.light(0f), 0f)
+        assertEquals("przednia w połowie wyjazdu", 1f, StackCarousel.light(-0.5f), 0f)
+        assertTrue("tylna dopiero się odsłania", StackCarousel.light(0.95f) in 0.1f..0.5f)
+        assertEquals("na samym brzegu nie ma światła", 0f, StackCarousel.light(1f), 0f)
     }
 
     @Test

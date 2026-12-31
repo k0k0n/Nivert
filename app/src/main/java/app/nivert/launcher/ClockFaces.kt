@@ -326,7 +326,7 @@ private fun TapeLens(news: ClockNews, shift: () -> Float, digits: androidx.compo
     val needle = LiquidColors.Danger
     val point = remember { Path() }
     // W stosie lupa znika razem z odjeżdżającą kartą, zamiast świecić przez następną.
-    val seen = LocalWaterStrength.current
+    val seen = LocalLightStrength.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
