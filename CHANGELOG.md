@@ -8,11 +8,15 @@ Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsk
 
 ### Fixed
 - On the Today page you can now see your widgets passing under “Search”. The glass used to blur and darken them almost completely, and now they fade only under the word itself. The App Library bar works the same way
+- The 3D effect on clocks now adapts to any wallpaper. When a photo has no clear figure, the clock stays a plain, clean card instead of getting dark fog and torn edges, and the photo moves as a whole. On the Sky clock a figure appears only when it can be cut out cleanly
+- Words and digits slip behind the figure only when every part of them stays readable
 
 **Polski**
 
 ### Naprawiono
 - Na stronie Dzisiaj pod „Szukaj” widać już przejeżdżające widżety. Szkło rozmywało je i przyciemniało prawie do zera, a teraz bledną tylko pod samym napisem. Tak samo działa pasek w Bibliotece aplikacji
+- Efekt 3D przy zegarach dopasowuje się teraz do każdej tapety. Gdy na zdjęciu nie ma wyraźnej postaci, zegar zostaje zwykłą, czystą kartą bez ciemnej mgły i urwanych krawędzi, a zdjęcie rusza się w całości. Na zegarze z niebem postać pojawia się tylko wtedy, gdy da się ją czysto wyciąć
+- Słowa i cyfry chowają się za postacią tylko wtedy, gdy każdy ich kawałek zostaje czytelny
 
 ## 7.13.1 (193) – 2026-12-31
 

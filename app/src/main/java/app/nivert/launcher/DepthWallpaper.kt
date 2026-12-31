@@ -61,7 +61,9 @@ internal class DepthPhoto(
     /** Które miejsca tła jadą razem z postacią, zob. [DepthLayers.field]. */
     val field: FloatArray?,
     /** Maska w siatce [COVER_W]×[COVER_H], do sprawdzania, co postać zasłania. */
-    val cover: FloatArray?
+    val cover: FloatArray?,
+    /** Jak czysto postać jest wycięta. Null tylko przy zdjęciach podstawionych w testach. */
+    val cut: CutMap? = null
 ) {
     /** Czy ciemny napis zginąłby na postaci. */
     val isSubjectDark: Boolean by lazy {
@@ -93,10 +95,12 @@ internal object DepthWallpaper {
     }
 
     private const val TAG = "Nivert/Glebia"
-    private const val BACK = "_tlo3.jpg"
-    private const val FRONT = "_przod3.webp"
-    private const val FIELD = "_pole3"
-    private const val NOTHING = "_brak3"
+    private const val BACK = "_tlo4.jpg"
+    private const val FRONT = "_przod4.webp"
+    private const val FIELD = "_pole4"
+    private const val NOTHING = "_brak4"
+    /** Warstwy z wcześniejszych wersji, wycinane bez [CutQuality]. */
+    private val OLD = listOf("_tlo3.jpg", "_przod3.webp", "_pole3", "_brak3")
     private const val SMALL = 2
     private val lock = Mutex()
     private val _status = MutableStateFlow<Status>(Status.Off)
@@ -180,11 +184,14 @@ internal object DepthWallpaper {
         val backFile = File(file.parentFile, "$id$BACK").takeIf { full && it.exists() } ?: file
         val frontFile = File(file.parentFile, "$id$FRONT").takeIf { full && it.exists() }
         val smallFront = frontFile?.let(::small)
-        return DepthPhoto(id, open(backFile), frontFile?.let(::open), small(backFile), smallFront, if (frontFile == null) null else readField(File(file.parentFile, "$id$FIELD")), smallFront?.let(::coverOf))
+        val (field, cut) = if (frontFile == null) null to null else readField(File(file.parentFile, "$id$FIELD"))
+        return DepthPhoto(id, open(backFile), frontFile?.let(::open), small(backFile), smallFront, field, smallFront?.let(::coverOf), cut)
     }
 
-    private fun readField(from: File): FloatArray = from.inputStream().buffered().use { file ->
-        java.io.DataInputStream(file).run { FloatArray(DepthLayers.FIELD_W * DepthLayers.FIELD_H) { readFloat() } }
+    private fun readField(from: File): Pair<FloatArray, CutMap> = from.inputStream().buffered().use { file ->
+        java.io.DataInputStream(file).run {
+            FloatArray(DepthLayers.FIELD_W * DepthLayers.FIELD_H) { readFloat() } to CutMap().also { cut -> cut.all.forEach { part -> for (i in part.indices) part[i] = readFloat() } }
+        }
     }
 
     private fun coverOf(front: Bitmap): FloatArray {
@@ -201,6 +208,7 @@ internal object DepthWallpaper {
     /** Dzieli zdjęcie na postać i tło z domalowanym miejscem po niej. Trwa kilka sekund. */
     private suspend fun split(context: Context, file: File, id: Int) {
         val dir = file.parentFile
+        OLD.forEach { File(dir, "$id$it").delete() }
         val photo = BitmapFactory.decodeFile(file.path) ?: error("Zdjęcie się nie wczytało")
         val scope = currentCoroutineContext()
         val net = context.resources.openRawResource(R.raw.pierwszy_plan).use(PhotoCutout::read)
@@ -213,7 +221,7 @@ internal object DepthWallpaper {
         @Suppress("DEPRECATION")
         val webp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
         File(dir, "$id$FRONT").outputStream().use { layers.front.compress(webp, 92, it) }
-        java.io.DataOutputStream(File(dir, "$id$FIELD").outputStream().buffered()).use { out -> layers.field.forEach(out::writeFloat) }
+        java.io.DataOutputStream(File(dir, "$id$FIELD").outputStream().buffered()).use { out -> layers.field.forEach(out::writeFloat); layers.cut.all.forEach { it.forEach(out::writeFloat) } }
         // Tło na końcu: jest znakiem, że obie warstwy są zapisane w całości.
         val part = File(dir, "$id$BACK.czesc")
         part.outputStream().use { layers.back.compress(Bitmap.CompressFormat.JPEG, 94, it) }
@@ -247,7 +255,7 @@ internal object DepthWallpaper {
     /** Tak wyraźnej postaci nie trzeba szukać drugi raz. */
     private const val CLEAR = 0.25f
 
-    internal class Split(val back: Bitmap, val front: Bitmap, val field: FloatArray)
+    internal class Split(val back: Bitmap, val front: Bitmap, val field: FloatArray, val cut: CutMap)
 
     /** Null, gdy na zdjęciu nie ma czego wyciąć. */
     internal fun split(photo: Bitmap, net: PhotoCutout, stopped: () -> Boolean = { false }): Split? {
@@ -266,6 +274,11 @@ internal object DepthWallpaper {
         val rgb = planes(mw, mh)
         val luma = FloatArray(mw * mh) { 0.30f * rgb[0][it] + 0.59f * rgb[1][it] + 0.11f * rgb[2][it] }
         val alpha = DepthLayers.refine(DepthLayers.scale(mask, DepthLayers.MASK_W, DepthLayers.MASK_H, mw, mh), luma, mw, mh)
+
+        val ch = CutQuality.W * h / w
+        val cut = CutQuality.of(DepthLayers.scale(alpha, mw, mh, CutQuality.W, ch), planes(CutQuality.W, ch), ch)
+        if (cut.lost > CutQuality.TOO_VAGUE) return null
+        for (i in alpha.indices) alpha[i] *= DepthLayers.at(cut.keep, CutQuality.W, ch, (i % mw + 0.5f) / mw, (i / mw + 0.5f) / mh)
 
         val fw = w / 6; val fh = h / 6
         val small = planes(fw, fh)
@@ -308,7 +321,7 @@ internal object DepthWallpaper {
             back.setPixels(row, 0, w, 0, y, w, 1)
             front.setPixels(over, 0, w, 0, y, w, 1)
         }
-        return Split(back, front, field)
+        return Split(back, front, field, cut.map)
     }
 }
 
@@ -422,29 +435,38 @@ internal class DepthFront(
     private val frame: LayoutAnchor = card,
     private val order: () -> Float = { 0f },
     /** Postać zawsze stoi przed szkłem karty, a do rozstrzygnięcia zostają tylko cyfry. */
-    private val isAlwaysOut: Boolean = false
+    private val isAlwaysOut: Boolean = false,
+    /** Karta ma własne, nieprzezroczyste tło. Widać na nim każdą niedokładność wycięcia, więc postać musi być wycięta czysto. */
+    private val isOpaque: Boolean = false
 ) {
     /** Zmienia się z miejscem i rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich ruchem. */
     var digitsAt by mutableStateOf(Rect.Zero)
 
     private var before: Boolean? = null
+    private var isCrisp = false
     private var decidedFor: DepthPhoto? = null
 
     /** Osobny dla każdej karty: w krótkim stosie ten sam zegar bywa przez chwilę złożony dwa razy. */
-    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, isAlwaysOut: Boolean = false, order: () -> Float) =
-        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order, isAlwaysOut)
+    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, isAlwaysOut: Boolean = false, isOpaque: Boolean = false, order: () -> Float) =
+        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order, isAlwaysOut, isOpaque)
 
     /** Efekt 3D działa. Szkło zegara nic wtedy nie załamuje: wygięta kopia postaci kłóciłaby się z tą prawdziwą. */
-    val isStraight: Boolean get() = motion.photo?.front != null
+    val isStraight: Boolean get() = motion.photo?.front != null && !(isOpaque && !isAllowed())
 
     /** Jak mocno postać przechodzi przed zegarem. Karta przesuwa się za nią, więc w ruchu nic się nie zmienia. */
-    fun over(): Float = if (isBefore()) seen() else 0f
+    fun over(): Float = if (isBefore() && isAllowed()) seen() else 0f
 
     /** Jak mocno postać stoi przed szkłem karty. */
-    fun out(): Float = if (isAlwaysOut) seen() else over()
+    fun out(): Float = if (!isAlwaysOut) over() else if (isAllowed()) seen() else 0f
 
     /** To samo wokół karty. W stosie leży tam następna karta, więc tylko gdy zegar jest na wierzchu i stoi. */
     fun around(): Float = out() * stillPage(order())
+
+    private fun isAllowed(): Boolean {
+        if (!isOpaque) return true
+        isBefore()
+        return isCrisp
+    }
 
     /**
      * Czy postać stoi przed cyframi, czy za nimi. Zawsze jedno albo drugie, rozstrzygane dla miejsca w spoczynku:
@@ -460,15 +482,27 @@ internal class DepthFront(
             val at = page.resting(frame)?.topLeft?.let { inCard?.translate(it) }
             val size = screen()
             if (at != null && size.minDimension >= 1f) {
-                fun covered(left: Float, right: Float) =
-                    DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, left / size.width, at.top / size.height, right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
-                // Bez dużych cyfr prostego zegara liczy się gorsza połowa: zasłonięta cała godzina albo pół słowa nic już nie mówi.
-                val covered = if (isAlwaysOut) maxOf(covered(at.left, at.center.x), covered(at.center.x, at.right)) else covered(at.left, at.right)
+                val zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM
+                fun covered(left: Float, right: Float, top: Float = at.top, bottom: Float = at.bottom) =
+                    DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, left / size.width, top / size.height, right / size.width, bottom / size.height, zoom)
+                if (isOpaque) page.resting(frame)?.let {
+                    // Postać na całą kartę zasłoniłaby całe niebo.
+                    isCrisp = covered(it.left, it.right, it.top, it.bottom) < MOST_OF_CARD &&
+                        photo.cut?.isCrisp(it.left / size.width, it.top / size.height, it.right / size.width, it.bottom / size.height, zoom) != false
+                }
+                // Bez dużych cyfr prostego zegara liczy się najgorsza ćwiartka: zasłonięta godzina albo kawałek słowa nic już nie mówi.
+                val part = at.width / PARTS
+                val covered = if (isAlwaysOut) (0 until PARTS).maxOf { covered(at.left + it * part, at.left + (it + 1) * part) } else covered(at.left, at.right)
                 before = DepthLayers.beforeClock(covered, before.takeIf { !isNew })
                 decidedFor = photo
             }
         }
         return before == true && decidedFor === photo
+    }
+
+    private companion object {
+        const val MOST_OF_CARD = 0.75f
+        const val PARTS = 4
     }
 }
 

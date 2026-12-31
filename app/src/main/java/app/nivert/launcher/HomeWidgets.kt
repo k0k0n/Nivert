@@ -981,7 +981,7 @@ fun WidgetCard(
     val face = settings.clockFace
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
-    val depthFront = remember(pageFront, rimStack, face) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame, isAlwaysOut = face != ClockFace.PLAIN) { rimStack?.order?.invoke() ?: 0f } }
+    val depthFront = remember(pageFront, rimStack, face) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame, isAlwaysOut = face != ClockFace.PLAIN, isOpaque = face == ClockFace.SKY) { rimStack?.order?.invoke() ?: 0f } }
     val inCard = remember(depthFront, face) { if (face == ClockFace.PLAIN) Modifier else Modifier.subjectInCard(depthFront) }
     val around = remember(depthFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { depthFront } }
     if (rimStack != null && depthFront != null && isFrontCard) DisposableEffect(rimStack.clock, depthFront) {
