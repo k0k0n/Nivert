@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.13.1 (193)
+## 7.13.2 (194)
+
+### Fixed
+- On the Today page you can now see your widgets passing under “Search”. The glass used to blur and darken them almost completely, and now they fade only under the word itself. The App Library bar works the same way
+
+**Polski**
+
+### Naprawiono
+- Na stronie Dzisiaj pod „Szukaj” widać już przejeżdżające widżety. Szkło rozmywało je i przyciemniało prawie do zera, a teraz bledną tylko pod samym napisem. Tak samo działa pasek w Bibliotece aplikacji
+
+## 7.13.1 (193) – 2026-12-31
 
 ### Fixed
 - The 3D effect now works in every clock style. With a 3D wallpaper, the figure stands in front of the glass, and on the Sky clock also in front of the sun and clouds. Small text stays on top, and large digits and words slip behind the figure only when it hides little of them

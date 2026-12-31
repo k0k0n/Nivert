@@ -59,6 +59,7 @@ class LiquidLensTest {
         val water = LENS_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")
         assertEquals("ostry obraz i rozmyty środek", 2, Regex("content\\.eval").findAll(water).count())
         assertTrue("rozmycie tylko w środku", "if (calm > 0.0)" in water)
+        assertTrue("obok napisu widać listę", "* (1.0 - aside)" in water && "labels.x)" in LENS_SHADER)
         assertFalse("bez tęczy", Regex("c\\.[rb] =").containsMatchIn(water))
         assertEquals("okna", 1, Regex("content\\.eval").findAll(WINDOW_SHADER.substringAfter("half4 through(").substringBefore("half4 main(")).count())
         assertTrue("w pasku zostaje spokojny środek", LensLook.DEPTH < PAGE_PILL / 2)

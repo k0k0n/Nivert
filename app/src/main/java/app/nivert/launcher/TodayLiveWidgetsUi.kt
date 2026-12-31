@@ -751,6 +751,7 @@ fun TodayViewPage(
                     Spacer(modifier = Modifier.width(9.dp))
                     Text(
                         text = str(R.string.search),
+                        modifier = lensSurface.label("szukaj"),
                         color = LiquidColors.ink(alpha = 0.86f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium

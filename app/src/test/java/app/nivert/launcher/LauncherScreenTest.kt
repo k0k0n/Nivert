@@ -833,7 +833,8 @@ class LauncherScreenTest {
             val colors = (310 until 690 step 3).flatMap { x -> (300 until 440 step 3).map { y -> all.getPixel(x, y) } }
             val red = colors.count { android.graphics.Color.red(it) > 240 && android.graphics.Color.green(it) < 12 } / colors.size.toFloat()
             assertTrue("$face: postać przed kartą, $red", red > 0.45f)
-            assertTrue("$face: napisy na postaci", colors.any { android.graphics.Color.green(it) > 200 })
+            // Słowa i duże cyfry zależnie od godziny stoją przed postacią albo za nią, a lupa z osią zawsze przed nią.
+            if (face == ClockFace.TAPE) assertTrue("$face: napisy na postaci", colors.any { android.graphics.Color.green(it) > 200 })
         }
         model.updateSettings { it.copy(clockFace = ClockFace.PLAIN) }
         pass(1_000)

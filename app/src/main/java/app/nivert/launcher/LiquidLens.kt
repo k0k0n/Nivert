@@ -83,13 +83,17 @@ internal object LensLook {
 /** Szkła leżące nad jedną przewijaną listą. Położenie liczone jest względem listy, więc zmiana strony go nie rusza. */
 @Stable
 internal class LensSurface {
-    /** [corner] = null to pigułka: rogi zaokrąglone do końca. */
-    data class Glass(val rect: Rect, val corner: Dp?)
+    /**
+     * [corner] = null to pigułka: rogi zaokrąglone do końca. [label] to połowa szerokości napisu na środku w pikselach:
+     * tylko pod nim obraz cichnie, a obok widać listę. 0 = cichnie całe szkło.
+     */
+    data class Glass(val rect: Rect, val corner: Dp?, val label: Float = 0f)
 
     private class Place(val at: LayoutCoordinates, val corner: Dp?)
 
     private var layer: LayoutCoordinates? = null
     private val places = LinkedHashMap<String, Place>()
+    private val labels = HashMap<String, LayoutCoordinates>()
 
     /** Od góry ekranu. Nad pierwszym szkłem lista znika. */
     var glasses by mutableStateOf(emptyList<Glass>())
@@ -111,6 +115,9 @@ internal class LensSurface {
     fun glass(key: String, corner: Dp? = null): Modifier =
         Modifier.onGloballyPositioned { places[key] = Place(it, corner); refresh() }
 
+    /** Napis na środku szkła [key]. Prawy koniec wystarczy, bo z lewej jest tyle samo miejsca. */
+    fun label(key: String): Modifier = Modifier.onGloballyPositioned { labels[key] = it; refresh() }
+
     /** Szkło, które zniknęło. Pozostałe mogą się przy tym nie ruszyć, więc samo położenie by tego nie wykryło. */
     fun remove(key: String) {
         places.remove(key)
@@ -120,8 +127,13 @@ internal class LensSurface {
     private fun refresh() {
         val base = layer?.takeIf { it.isAttached } ?: return
         places.values.removeAll { !it.at.isAttached }
-        val now = places.values
-            .map { Glass(base.localBoundingBoxOf(it.at, clipBounds = false), it.corner) }
+        labels.values.removeAll { !it.isAttached }
+        val now = places
+            .map { (key, place) ->
+                val rect = base.localBoundingBoxOf(place.at, clipBounds = false)
+                val end = labels[key]?.let { base.localBoundingBoxOf(it, clipBounds = false).right }
+                Glass(rect, place.corner, if (end == null) 0f else (end - rect.center.x).coerceAtLeast(0f))
+            }
             .sortedBy { it.rect.top }
             .take(MAX_GLASSES)
         if (now != glasses) glasses = now
@@ -208,6 +220,8 @@ private fun Modifier.underGlass(
                     shader.setFloatUniform("g$i", r?.center?.x ?: 0f, r?.center?.y ?: 0f, (r?.width ?: 0f) / 2f, (r?.height ?: 0f) / 2f)
                 }
                 shader.setFloatUniform("corners", corner(0), corner(1), corner(2))
+                fun label(i: Int) = glasses.getOrNull(i)?.label ?: 0f
+                shader.setFloatUniform("labels", label(0), label(1), label(2))
                 shader.setFloatUniform("glass", if (glass) 1f else 0f)
                 shader.setFloatUniform("above", above)
                 shader.setFloatUniform("header", header.toPx(), PAGE_FADE.toPx())
@@ -313,6 +327,7 @@ uniform float4 g0;
 uniform float4 g1;
 uniform float4 g2;
 uniform float3 corners;
+uniform float3 labels;
 uniform float glass;
 uniform float above;
 uniform float2 header;
@@ -320,15 +335,19 @@ uniform float2 below;
 uniform float2 look;
 uniform float light;
 
-half4 through(float2 p, float4 g, float r, float d) {
+half4 through(float2 p, float4 g, float r, float d, float word) {
     // Czyste grube szkło: środek stoi spokojnie, a im bliżej brzegu, tym mocniej obraz ucieka w głąb, jak pod kroplą.
     // Brzeg jest ostry i bez rozszczepiania kolorów. Rozmywa się tylko środek paska, tam gdzie leży napis albo znak.
     float t = clamp(1.0 + d / min(look.y, r), 0.0, 1.0);
-    float2 from = p - outward(p, g, r) * look.x * (1.0 - sqrt(max(0.0, 1.0 - t * t)));
+    // Pigułka z napisem jest niska: pełne wygięcie z obu brzegów zostawiało z listy tylko wąski pasek pośrodku.
+    float bend = look.x * (word > 0.0 ? 0.5 : 1.0);
+    float2 from = p - outward(p, g, r) * bend * (1.0 - sqrt(max(0.0, 1.0 - t * t)));
     half4 c = content.eval(from);
-    // Kolory zostają żywe. Cichnie tylko obraz pod samym napisem, a na karcie, gdzie leżą przyciski, cały środek.
+    // Kolory zostają żywe. Cichnie tylko obraz pod samym napisem albo znakiem, a na karcie, gdzie leżą przyciski, cały środek.
     float card = smoothstep(28.5 * dp, 32.0 * dp, g.w);
-    float calm = (1.0 - card) * (1.0 - smoothstep(0.35, 0.95, t));
+    // Obok napisu szkło jest przejrzyste jak w pasku trybów, żeby było widać, co pod nim przejeżdża.
+    float aside = word > 0.0 ? smoothstep(word, word + 30.0 * dp, abs(p.x - g.x)) : 0.0;
+    float calm = (1.0 - card) * (1.0 - smoothstep(0.35, 0.95, t)) * (1.0 - aside);
     if (calm > 0.0) {
         float2 turn = float2(1.0, 0.0);
         for (int i = 1; i < 14; i++) {
@@ -337,11 +356,11 @@ half4 through(float2 p, float4 g, float r, float d) {
         }
         c /= 14.0;
     }
-    float quiet = mix(0.36 + 0.36 * calm, 0.10 + 0.42 * (1.0 - t), card);
+    // Pod napisem treść blednie, a nie czernieje: ciemna plama wokół słowa wyglądałaby jak brud na szkle.
+    c *= half(1.0 - 0.74 * calm);
+    float quiet = mix(0.08, 0.10 + 0.42 * (1.0 - t), card);
     c.rgb = half3(mix(float3(c.rgb), float3(c.a * light), quiet));
-    // Cienka zasłona pod napisem, żeby był czytelny także między ikonami.
-    half veil = half(0.20 * calm * above);
-    return half4(c.rgb * (1.0 - veil) + half3(half(light) * veil), c.a + veil * (1.0 - c.a));
+    return c;
 }
 
 half4 main(float2 p) {
@@ -354,9 +373,9 @@ half4 main(float2 p) {
     float d0 = g0.z > 0.0 ? edge(p, g0, corners.x) : 1e5;
     float d1 = g1.z > 0.0 ? edge(p, g1, corners.y) : 1e5;
     float d2 = g2.z > 0.0 ? edge(p, g2, corners.z) : 1e5;
-    if (d0 < 0.0) return through(p, g0, corners.x, d0);
-    if (d1 < 0.0) return through(p, g1, corners.y, d1);
-    if (d2 < 0.0) return through(p, g2, corners.z, d2);
+    if (d0 < 0.0) return through(p, g0, corners.x, d0, labels.x);
+    if (d1 < 0.0) return through(p, g1, corners.y, d1, labels.y);
+    if (d2 < 0.0) return through(p, g2, corners.z, d2, labels.z);
     float d = min(d0, min(d1, d2));
     // Lista wjeżdża pod szkło i już nad nim nie wychodzi: skrawek treści między paskiem a zegarem wyglądał jak błąd.
     keep *= smoothstep(g0.y - 4.0 * dp, g0.y + g0.w, p.y);

@@ -277,6 +277,7 @@ fun AppLibraryPage(
                         Spacer(modifier = Modifier.width(9.dp))
                         Text(
                             text = str(R.string.app_library),
+                            modifier = lensSurface.label("pasek"),
                             color = LiquidColors.ink(alpha = 0.86f),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
