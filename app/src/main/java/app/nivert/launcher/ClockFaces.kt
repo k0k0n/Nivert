@@ -155,14 +155,21 @@ private val TOP = 15.sp
 private fun clockInk(size: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.Medium, alpha: Float = 1f) =
     TextStyle(color = LiquidColors.ink(alpha = alpha), fontSize = size, fontWeight = weight, shadow = GlassStyle.labelShadow)
 
+/** Napis, który zostaje na wierzchu także wtedy, gdy pod nim stoi postać z tapety. */
+@Composable
+private fun rememberOnSubject(front: DepthFront?): Modifier {
+    val isLight = ActiveTheme.isLight
+    return remember(front, isLight) { if (isLight) Modifier.lightOnSubject(front) else Modifier }
+}
+
 /** Godzina słowami, a dokładna w rogu. */
 @Composable
-internal fun WordsClock(news: ClockNews, modifier: Modifier = Modifier) {
+internal fun WordsClock(news: ClockNews, modifier: Modifier = Modifier, front: DepthFront? = null) {
     val words = remember(news) { ClockWords.of(news.minute) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isLow = maxHeight < with(LocalDensity.current) { 110.sp.toDp() }
         Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = rememberOnSubject(front)) {
                 Text(str(ClockWords.greeting(news.minute)), style = clockInk(TOP, alpha = 0.90f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(news.time, style = clockInk(18.sp, FontWeight.SemiBold), maxLines = 1)
             }
@@ -173,8 +180,8 @@ internal fun WordsClock(news: ClockNews, modifier: Modifier = Modifier) {
                 },
                 label = "clockWords",
                 modifier = Modifier.weight(1f).fillMaxWidth()
-            ) { lines -> FittingWords(lines) }
-            if (!isLow) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ) { lines -> FittingWords(lines, front, isLeaving = lines != words) }
+            if (!isLow) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = rememberOnSubject(front)) {
                 Text(news.date("EEEE, d MMM"), style = clockInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 news.alarm?.let { IconFact(LiquidIconKind.BELL, it, LiquidColors.ink(alpha = 0.90f), 13.sp) }
                 news.sky?.let { Text(it, style = clockInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)) }
@@ -185,12 +192,14 @@ internal fun WordsClock(news: ClockNews, modifier: Modifier = Modifier) {
 
 /** Tak duże litery, jakie zmieszczą obie linijki. Pierwsza jest gruba, druga cienka. */
 @Composable
-private fun FittingWords(lines: List<String>) {
+private fun FittingWords(lines: List<String>, front: DepthFront?, isLeaving: Boolean) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val size = remember(lines, maxWidth, maxHeight, density) { wordsSize(lines, measurer, density, constraints) }
-        Column {
+        val isLight = ActiveTheme.isLight
+        val behind = remember(front, isLeaving, isLight) { (if (isLight) Modifier.lightOnSubject(front, hides = true) else Modifier).behindSubject(front, isLeaving) }
+        Column(behind) {
             lines.forEachIndexed { i, line ->
                 Text(
                     text = line,
@@ -212,7 +221,7 @@ private fun wordsSize(lines: List<String>, measurer: TextMeasurer, density: Dens
 
 /** Dzień jak skala starego radia: przesuwa się pod szklaną lupą, w której jest teraz. */
 @Composable
-internal fun TapeClock(news: ClockNews, modifier: Modifier = Modifier) {
+internal fun TapeClock(news: ClockNews, modifier: Modifier = Modifier, front: DepthFront? = null) {
     val marks = remember(news) {
         ClockTape.marks(
             news.now.toInstant().toEpochMilli(), news.minute, news.events,
@@ -240,17 +249,17 @@ internal fun TapeClock(news: ClockNews, modifier: Modifier = Modifier) {
         val lensTall = with(density) { digits.toDp() } * 1.18f + if (isLow) 10.dp else 16.dp
         val lensWide = with(density) { digits.toDp() } * 2.62f + 40.dp
         Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = rememberOnSubject(front)) {
                 Text(news.date("EEEE, d MMMM"), style = clockInk(TOP), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 news.sky?.let { Text(it, style = clockInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)) }
             }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                TapeScale(news.minute, marks, { shift.value }, lensWide, lensTall)
+                TapeScale(news.minute, marks, { shift.value }, lensWide, lensTall, rememberOnSubject(front))
                 TapeLens(news, { shift.value }, digits, Modifier.size(lensWide, lensTall))
             }
             if (!isLow && next != null) Text(
                 text = "${next.title} • ${if (next.away <= 0) str(R.string.until_time, clockText(news.minute + next.endsIn)) else str(R.string.in_time, lengthText(next.away))}",
-                style = clockInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                style = clockInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = rememberOnSubject(front).fillMaxWidth()
             )
         }
     }
@@ -264,7 +273,7 @@ private fun tapeColor(kind: TapeKind): Color = when (kind) {
 }
 
 @Composable
-private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, lensWide: androidx.compose.ui.unit.Dp, lensTall: androidx.compose.ui.unit.Dp) {
+private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, lensWide: androidx.compose.ui.unit.Dp, lensTall: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val ink = LiquidColors.Ink
     val hourStyle = clockInk(14.sp, FontWeight.Medium, 0.92f)
@@ -273,7 +282,7 @@ private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, le
     val near = marks.filter { abs(it.away) <= ClockTape.REACH + 5 }
     val hole = remember { Path() }
     val spoken = near.filter { it.away >= 0 }.joinToString { "${it.title} ${clockText(minute + it.away)}" }
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = spoken }) {
+    Canvas(modifier.fillMaxSize().semantics { contentDescription = spoken }) {
         val middle = size.width / 2f
         val line = size.height / 2f
         val step = middle / ClockTape.REACH
@@ -281,6 +290,8 @@ private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, le
         val half = lensTall.toPx() / 2f
         fun x(away: Float) = middle + (away - late) * step
         fun seen(at: Float) = ((1f - abs(at - middle) / middle) * 3.2f).coerceIn(0f, 1f)
+        // Sama przezroczystość napisu nie gasi jego cienia i przy bokach karty zostawały smugi.
+        fun shadow(alpha: Float) = GlassStyle.labelShadow?.let { it.copy(color = it.color.copy(alpha = it.color.alpha * alpha)) }
         hole.rewind()
         val lens = Rect(middle - lensWide.toPx() / 2f, line - half, middle + lensWide.toPx() / 2f, line + half)
         hole.addRoundRect(RoundRect(lens, CornerRadius(half)))
@@ -297,7 +308,7 @@ private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, le
             val at = (minute + away).mod(DAY_MINUTES)
             if (at % 60 != 0) continue
             val label = measurer.measure(clockText(at), hourStyle, maxLines = 1, softWrap = false)
-            drawText(label, topLeft = Offset(x(away.toFloat()) - label.size.width / 2f, line + half + 3.dp.toPx()), alpha = seen(x(away.toFloat())))
+            drawText(label, topLeft = Offset(x(away.toFloat()) - label.size.width / 2f, line + half + 3.dp.toPx()), alpha = seen(x(away.toFloat())), shadow = shadow(seen(x(away.toFloat()))))
         }
         // Wydarzenia mają pierwszeństwo, a napis, na który nie ma miejsca, zostaje samą kropką.
         val taken = mutableListOf<ClosedFloatingPointRange<Float>>()
@@ -315,7 +326,7 @@ private fun TapeScale(minute: Int, marks: List<TapeMark>, shift: () -> Float, le
             val top = dot - 6.dp.toPx() - name.size.height
             if (top < -4.dp.toPx() || taken.any { it.start <= room.endInclusive && room.start <= it.endInclusive }) continue
             taken += room
-            drawText(name, topLeft = Offset(left, top), alpha = alpha)
+            drawText(name, topLeft = Offset(left, top), alpha = alpha, shadow = shadow(alpha))
         }
     }
 }

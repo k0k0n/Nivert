@@ -4,7 +4,19 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.13.0 (192)
+## 7.13.1 (193)
+
+### Fixed
+- The 3D effect now works in every clock style. With a 3D wallpaper, the figure stands in front of the glass, and on the Sky clock also in front of the sun and clouds. Small text stays on top, and large digits and words slip behind the figure only when it hides little of them
+- On the Timeline, fading hours no longer leave dark smudges at the sides of the card
+
+**Polski**
+
+### Naprawiono
+- Efekt 3D działa teraz w każdym stylu zegara. Z tapetą 3D postać stoi przed szkłem karty, a w zegarze z niebem także przed słońcem i chmurami. Małe napisy zostają na wierzchu, a duże cyfry i słowa chowają się za postacią tylko wtedy, gdy zasłania ich niewiele
+- Na Osi czasu gasnące godziny nie zostawiają już ciemnych smug przy bokach karty
+
+## 7.13.0 (192) – 2026-12-31
 
 ### Added
 - Seek and set the timer from left to right: grab the bright knob at the bottom of the light and slide it. In music it moves the track, in the timer it sets the minutes

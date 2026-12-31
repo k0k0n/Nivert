@@ -193,7 +193,8 @@ private fun skyInk(size: TextUnit, weight: FontWeight = FontWeight.SemiBold) =
     TextStyle(color = Color.White, fontSize = size, fontWeight = weight, shadow = Shadow(Color.Black.copy(alpha = 0.50f), Offset(0f, 1.5f), 7f))
 
 @Composable
-internal fun SkyClock(news: ClockNews, modifier: Modifier = Modifier) {
+internal fun SkyClock(news: ClockNews, modifier: Modifier = Modifier, front: DepthFront? = null) {
+    val behind = remember(front) { Modifier.behindSubject(front) }
     val sun = news.weather?.sun
     val ahead = news.weather?.ahead(news.now.offset) ?: 0
     val event = remember(news) { ClockTape.next(ClockTape.marks(news.now.toInstant().toEpochMilli(), news.minute, news.events, null, null, "", "", "")) }
@@ -207,7 +208,7 @@ internal fun SkyClock(news: ClockNews, modifier: Modifier = Modifier) {
                 news.sky?.let { Text(it, style = skyInk(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)) }
             }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
-                RollingTime(news.time, skyInk(digits, FontWeight.Medium).copy(letterSpacing = (-1).sp), Modifier)
+                RollingTime(news.time, skyInk(digits, FontWeight.Medium).copy(letterSpacing = (-1).sp), behind)
             }
             if (!isLow) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (sun != null) {

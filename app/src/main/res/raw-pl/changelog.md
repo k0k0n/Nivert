@@ -1,8 +1,3 @@
-### Dodano
-- Przewijanie i nastawianie minutnika od lewej do prawej: złap jasną gałkę na dole światła i przesuń ją. W muzyce zmienia miejsce w utworze, a w minutniku ustawia minuty
-
-### Zaktualizowano
-- Światło zamiast wody: muzyka, minutnik, Oś dnia, własne widżety i ekran aktualizacji wypełniają się światłem, które przechodzi przez szkło od lewej do prawej. W muzyce wychodzi zza okładki w jej kolorze
-- Gdy rusza muzyka, zmienia się utwór albo startuje minutnik, przez szkło przebiega błysk
-- Światło rysuje się tylko wtedy, gdy zmienia się jego miejsce, więc stojąca karta nic nie robi w tle
-- „Woda w tle” w Kreatorze to teraz „Światło w tle”. Zapisane widżety zmienią się same
+### Naprawiono
+- Efekt 3D działa teraz w każdym stylu zegara. Z tapetą 3D postać stoi przed szkłem karty, a w zegarze z niebem także przed słońcem i chmurami. Małe napisy zostają na wierzchu, a duże cyfry i słowa chowają się za postacią tylko wtedy, gdy zasłania ich niewiele
+- Na Osi czasu gasnące godziny nie zostawiają już ciemnych smug przy bokach karty

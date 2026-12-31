@@ -420,7 +420,9 @@ internal class DepthFront(
     val card: LayoutAnchor = LayoutAnchor(),
     /** Miejsce karty, gdy nic się nie rusza: w stosie jego ramka, a poza nim sama karta. */
     private val frame: LayoutAnchor = card,
-    private val order: () -> Float = { 0f }
+    private val order: () -> Float = { 0f },
+    /** Postać zawsze stoi przed szkłem karty, a do rozstrzygnięcia zostają tylko cyfry. */
+    private val isAlwaysOut: Boolean = false
 ) {
     /** Zmienia się z miejscem i rozmiarem cyfr. Bez tego obraz zostawałby taki, jaki był przed ich ruchem. */
     var digitsAt by mutableStateOf(Rect.Zero)
@@ -429,8 +431,8 @@ internal class DepthFront(
     private var decidedFor: DepthPhoto? = null
 
     /** Osobny dla każdej karty: w krótkim stosie ten sam zegar bywa przez chwilę złożony dwa razy. */
-    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, order: () -> Float) =
-        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order)
+    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, isAlwaysOut: Boolean = false, order: () -> Float) =
+        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order, isAlwaysOut)
 
     /** Efekt 3D działa. Szkło zegara nic wtedy nie załamuje: wygięta kopia postaci kłóciłaby się z tą prawdziwą. */
     val isStraight: Boolean get() = motion.photo?.front != null
@@ -438,8 +440,11 @@ internal class DepthFront(
     /** Jak mocno postać przechodzi przed zegarem. Karta przesuwa się za nią, więc w ruchu nic się nie zmienia. */
     fun over(): Float = if (isBefore()) seen() else 0f
 
+    /** Jak mocno postać stoi przed szkłem karty. */
+    fun out(): Float = if (isAlwaysOut) seen() else over()
+
     /** To samo wokół karty. W stosie leży tam następna karta, więc tylko gdy zegar jest na wierzchu i stoi. */
-    fun around(): Float = over() * stillPage(order())
+    fun around(): Float = out() * stillPage(order())
 
     /**
      * Czy postać stoi przed cyframi, czy za nimi. Zawsze jedno albo drugie, rozstrzygane dla miejsca w spoczynku:
@@ -455,7 +460,10 @@ internal class DepthFront(
             val at = page.resting(frame)?.topLeft?.let { inCard?.translate(it) }
             val size = screen()
             if (at != null && size.minDimension >= 1f) {
-                val covered = DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, at.left / size.width, at.top / size.height, at.right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
+                fun covered(left: Float, right: Float) =
+                    DepthLayers.covered(cover, DepthPhoto.COVER_W, DepthPhoto.COVER_H, left / size.width, at.top / size.height, right / size.width, at.bottom / size.height, zoom = WallpaperCopy.systemZoom * DepthMotion.FULL_ZOOM)
+                // Bez dużych cyfr prostego zegara liczy się gorsza połowa: zasłonięta cała godzina albo pół słowa nic już nie mówi.
+                val covered = if (isAlwaysOut) maxOf(covered(at.left, at.center.x), covered(at.center.x, at.right)) else covered(at.left, at.right)
                 before = DepthLayers.beforeClock(covered, before.takeIf { !isNew })
                 decidedFor = photo
             }
@@ -538,29 +546,41 @@ internal fun DrawScope.plainSubject(motion: DepthMotion, matrix: Matrix, alpha: 
 }
 
 /** Cyfry zegara na pulpicie: to, co na zdjęciu jest z przodu, przechodzi także przed nimi. Data i reszta karty zostają na wierzchu. */
-internal fun Modifier.behindSubject(front: DepthFront?): Modifier {
+internal fun Modifier.behindSubject(front: DepthFront?, isLeaving: Boolean = false): Modifier {
     if (front == null) return this
+    val own = LayoutAnchor()
     val pen = SubjectPen()
+    // O tym, czy cyfry się schowają, decydują te, które zostają, a nie te, które właśnie znikają.
+    val main = if (isLeaving) Modifier else front.digits.modifier.onGloballyPositioned { front.digits.place?.let { at -> front.digitsAt = at } }
     // Karta przycina wszystko do swojego kształtu, więc tu granic nie trzeba.
-    return then(front.digits.modifier).onGloballyPositioned { front.digits.place?.let { at -> front.digitsAt = at } }.drawWithContent {
+    return then(own.modifier).then(main).drawWithContent {
         drawContent()
-        with(pen) { subject(front, front.digits, front.over()) }
+        with(pen) { subject(front, own, front.over()) }
     }
 }
 
-/** Ciemny napis w jasnym wyglądzie: tam, gdzie leży na ciemnej postaci, robi się biały. */
-internal fun Modifier.lightOnSubject(front: DepthFront?): Modifier {
+/** Postać przed szkłem karty, ale pod jej treścią. */
+internal fun Modifier.subjectInCard(front: DepthFront?): Modifier {
+    if (front == null) return this
+    val own = LayoutAnchor()
+    val pen = SubjectPen()
+    return then(own.modifier).drawBehind { with(pen) { subject(front, own, front.out()) } }
+}
+
+/** Ciemny napis w jasnym wyglądzie: tam, gdzie leży na ciemnej postaci, robi się biały. [hides] = ten napis sam chowa się czasem za postacią. */
+internal fun Modifier.lightOnSubject(front: DepthFront?, hides: Boolean = false): Modifier {
     if (front == null) return this
     val own = LayoutAnchor()
     val pen = SubjectPen()
     val white = androidx.compose.ui.graphics.Paint().apply { colorFilter = ColorFilter.tint(Color.White) }
     return then(own.modifier).drawWithContent {
         drawContent()
-        if (front.motion.photo?.isSubjectDark != true || front.over() <= 0.01f) return@drawWithContent
+        val seen = front.out() * if (hides) 1f - front.over() else 1f
+        if (front.motion.photo?.isSubjectDark != true || seen <= 0.01f) return@drawWithContent
         drawIntoCanvas { canvas ->
             canvas.saveLayer(Rect(Offset.Zero, size), white)
             drawContent()
-            with(pen) { subject(front, own, front.over(), cut = true) }
+            with(pen) { subject(front, own, seen, cut = true) }
             canvas.restore()
         }
     }

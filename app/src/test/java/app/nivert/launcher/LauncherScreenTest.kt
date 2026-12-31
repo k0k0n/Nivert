@@ -825,6 +825,18 @@ class LauncherScreenTest {
         // Pierwsza klatka dopiero ustawia położenie cyfr, a na telefonie zaraz jest następna.
         fun isBefore(): Boolean = picture().let { picture() }.let { all -> all.getPixel(560, 400).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 } }
         assertTrue("na starcie", isBefore())
+        // W pozostałych stylach postać stoi przed szkłem i niebem karty, a napisy zostają na niej.
+        for (face in ClockFace.entries - ClockFace.PLAIN) {
+            model.updateSettings { it.copy(clockFace = face) }
+            pass(1_000)
+            val all = picture().let { picture() }
+            val colors = (310 until 690 step 3).flatMap { x -> (300 until 440 step 3).map { y -> all.getPixel(x, y) } }
+            val red = colors.count { android.graphics.Color.red(it) > 240 && android.graphics.Color.green(it) < 12 } / colors.size.toFloat()
+            assertTrue("$face: postać przed kartą, $red", red > 0.45f)
+            assertTrue("$face: napisy na postaci", colors.any { android.graphics.Color.green(it) > 200 })
+        }
+        model.updateSettings { it.copy(clockFace = ClockFace.PLAIN) }
+        pass(1_000)
         // Przechył: strona obraca się w perspektywie, a postać na karcie ma dalej leżeć równo z tą na tapecie, bez kresek na krawędziach.
         model.updateSettings { it.copy(depth3DMode = Depth3DMode.STRONG) }
         val moved = listOf(1f, -1f).map { side ->

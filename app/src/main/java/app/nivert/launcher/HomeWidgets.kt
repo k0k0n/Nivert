@@ -976,11 +976,13 @@ fun WidgetCard(
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInLight(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
-    // Postać z tapety przechodzi przed cyframi tylko w prostym zegarze: na osi i na słowach zasłaniałaby treść.
-    val pageFront = if (widgetType == WidgetType.CLOCK_WIDE && settings.clockFace == ClockFace.PLAIN) LocalDepthFront.current else null
+    val pageFront = if (widgetType == WidgetType.CLOCK_WIDE) LocalDepthFront.current else null
+    // W prostym zegarze postać zasłania same cyfry albo nic. W pozostałych stoi przed szkłem, a treść zostaje na wierzchu.
+    val face = settings.clockFace
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
-    val depthFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame) { rimStack?.order?.invoke() ?: 0f } }
+    val depthFront = remember(pageFront, rimStack, face) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame, isAlwaysOut = face != ClockFace.PLAIN) { rimStack?.order?.invoke() ?: 0f } }
+    val inCard = remember(depthFront, face) { if (face == ClockFace.PLAIN) Modifier else Modifier.subjectInCard(depthFront) }
     val around = remember(depthFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { depthFront } }
     if (rimStack != null && depthFront != null && isFrontCard) DisposableEffect(rimStack.clock, depthFront) {
         rimStack.clock.front = depthFront
@@ -1040,6 +1042,7 @@ fun WidgetCard(
                 // W stosie obrys rysuje cały stos, bo jego ramka ucina karty.
                 .then(if (depthFront == null || rimStack != null) Modifier else around)
                 .then(surfaceModifier)
+                .then(inCard)
                 .then(
                     if (!isEditMode) {
                         Modifier.combinedClickable(
@@ -1076,9 +1079,9 @@ fun WidgetCard(
                     val news = skyNews ?: rememberClockNews(widgetExtras.hasCalendarAccess)
                     val open = Modifier.cardClick(!isEditMode, onEnterEditMode) { WidgetAppLauncher.openClockApp(context) }
                     when (settings.clockFace) {
-                        ClockFace.TAPE -> TapeClock(news, open)
-                        ClockFace.SKY -> SkyClock(news, open)
-                        else -> WordsClock(news, open)
+                        ClockFace.TAPE -> TapeClock(news, open, depthFront)
+                        ClockFace.SKY -> SkyClock(news, open, depthFront)
+                        else -> WordsClock(news, open, depthFront)
                     }
                 }
                 WidgetType.CLOCK_ANALOG_SMALL -> ClockAnalogSmallWidget(
