@@ -383,7 +383,9 @@ data class LauncherSettings(
     val homeMotion: HomeMotion = HomeMotion.CALM,
     val wallpaperDepth: WallpaperDepth = WallpaperDepth.STILL,
     /** Pogoda na całym ekranie strony Dzisiaj. Wyłączona zostaje tylko na widżecie i karcie pogody. */
-    val weatherOnToday: Boolean = true
+    val weatherOnToday: Boolean = true,
+    /** Wygląd szerokiego zegara. */
+    val clockFace: ClockFace = ClockFace.PLAIN
 ) {
     fun isLight(powerSaving: Boolean): Boolean = powerSaving && lightOnBatterySaver
 

@@ -348,7 +348,7 @@
     <string name="pages_home_screen_remove_clear_sort">pages home screen remove clear sort alphabetically folders gaps tidy library apps new apps hidden shortcuts navigation bar full screen</string>
     <string name="profiles_focus_schedule_work_modes">home screen modes profiles focus schedule work night</string>
     <string name="suggestions_smart_hints_island_activity_musi">island activity music timer call navigation</string>
-    <string name="widgets_notifications_music_calendar_adaptiv">widgets notifications music calendar adaptive stack permissions</string>
+    <string name="widgets_notifications_music_calendar_adaptiv">widgets notifications music calendar adaptive stack permissions clock style face timeline words</string>
     <string name="weather_city_gps_location_open_meteo">weather city gps location open-meteo celsius fahrenheit units temperature</string>
     <string name="photos_album_frame_photo_widget">photos album frame photo widget</string>
     <string name="search_find_contacts_auto_launch">search find contacts auto launch suggestions smart hints history</string>
@@ -1268,4 +1268,62 @@
     <string name="reset_timer">Reset</string>
     <string name="delete_last">Delete last character</string>
     <string name="photo_full_screen">Full screen</string>
+    <string name="clock_face">Clock style</string>
+    <string name="clock_face_where">For the wide clock. You can also change it when editing the widget itself.</string>
+    <string name="clock_plain">Simple</string>
+    <string name="clock_plain_about">Time and date. The person in a 3D wallpaper can stand in front of the digits</string>
+    <string name="clock_tape">Timeline</string>
+    <string name="clock_tape_about">The day slides under a glass lens, with your events, alarm and the sun on it</string>
+    <string name="clock_words">Clock in words</string>
+    <string name="clock_words_about">The time the way people say it, with the exact time in the corner</string>
+    <string name="clock_midnight">Midnight</string>
+    <string name="clock_noon">Noon</string>
+    <string name="hello_morning">Good morning</string>
+    <string name="hello_afternoon">Good afternoon</string>
+    <string name="hello_evening">Good evening</string>
+    <string name="hello_night">Good night</string>
+    <string name="alarm_mark">Alarm</string>
+    <string-array name="clock_hours">
+        <item>twelve</item>
+        <item>one</item>
+        <item>two</item>
+        <item>three</item>
+        <item>four</item>
+        <item>five</item>
+        <item>six</item>
+        <item>seven</item>
+        <item>eight</item>
+        <item>nine</item>
+        <item>ten</item>
+        <item>eleven</item>
+    </string-array>
+    <string-array name="clock_hours_after">
+        <item>twelve</item>
+        <item>one</item>
+        <item>two</item>
+        <item>three</item>
+        <item>four</item>
+        <item>five</item>
+        <item>six</item>
+        <item>seven</item>
+        <item>eight</item>
+        <item>nine</item>
+        <item>ten</item>
+        <item>eleven</item>
+    </string-array>
+    <!-- %1$s and %3$s: this and the next hour, %2$s and %4$s: the same after "past" and "to". | splits the lines. -->
+    <string-array name="clock_phrases">
+        <item>%1$s|o’clock</item>
+        <item>five|past %2$s</item>
+        <item>ten|past %2$s</item>
+        <item>quarter|past %2$s</item>
+        <item>twenty|past %2$s</item>
+        <item>twenty-five|past %2$s</item>
+        <item>half|past %2$s</item>
+        <item>twenty-five|to %4$s</item>
+        <item>twenty|to %3$s</item>
+        <item>quarter|to %3$s</item>
+        <item>ten|to %3$s</item>
+        <item>five|to %3$s</item>
+    </string-array>
 </resources>

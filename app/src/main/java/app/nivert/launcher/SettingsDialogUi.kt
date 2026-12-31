@@ -175,6 +175,7 @@ private val settingsIndex: List<Pair<Int, SettingsRoute>> = listOf(
     R.string.contacts_in_search to SettingsRoute.SEARCH,
     R.string.app_suggestions to SettingsRoute.SEARCH,
     R.string.adaptive_stack to SettingsRoute.WIDGETS,
+    R.string.clock_face to SettingsRoute.WIDGETS,
     R.string.notifications_and_music to SettingsRoute.WIDGETS,
     R.string.weather_on_today to SettingsRoute.WEATHER,
     R.string.units to SettingsRoute.WEATHER,

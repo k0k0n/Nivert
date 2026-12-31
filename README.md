@@ -13,7 +13,7 @@ This is a test version. The interface is in English or Polish, following your ph
 </p>
 
 ## What it does
-- **Widgets:** weather, calendar, day arc, checklist, habits, steps, phone and headphone battery, currencies, quick contacts, notifications, timer, music, photos, calculator and screen time. Many of them open into a card with details, such as a currency converter or steps from the last 7 days. They can be stacked, and widgets from other apps can stand next to them
+- **Widgets:** a clock in three styles, weather, calendar, day arc, checklist, habits, steps, phone and headphone battery, currencies, quick contacts, notifications, timer, music, photos, calculator and screen time. Many of them open into a card with details, such as a currency converter or steps from the last 7 days. They can be stacked, and widgets from other apps can stand next to them
 - **Widget creator:** your own card made of blocks, such as the time, weather, steps and battery
 - **Three themes**, light and dark. In Fluid glass, cards refract the wallpaper and show rain, snow and fog on the glass
 - **3D wallpaper:** the person in your photo stands in front of the clock and moves as you tilt the phone. One photo for the home and lock screens

@@ -1,21 +1,7 @@
 ### Dodano
-- Bateria: stuknięcie otwiera kartę z telefonem, słuchawkami i zegarkiem, temperaturą i liczbą cykli ładowania, jeśli telefon ją podaje
-- Waluty: własny wybór walut i ich kolejności, a na otwartej karcie przelicznik dowolnej kwoty
-- Minutnik: złap kroplę na wodzie i przesuń ją w górę lub w dół, żeby ustawić czas od 1 minuty do godziny
-- Pogoda: szansa opadów na wszystkich trzech widżetach
-- Zdjęcia: przycisk na ramce otwiera zdjęcie na cały ekran. Przesunięcie w bok pokazuje następne, dwa palce albo podwójne stuknięcie powiększają, a przesunięcie w dół zamyka
-- Kroki: szeroki widżet pokazuje ostatnie 7 dni i cel
-- Czas przed ekranem: porównanie z wczoraj od razu na widżecie
-- Data: mały kalendarz pokazuje najbliższe wydarzenie
-- Kalkulator: klawisz %, a po = następna liczba zaczyna nowe działanie
-
-### Zaktualizowano
-- Szybkie kontakty: zdjęcia z kontaktów i duży przycisk wiadomości pod każdą osobą
-- Powiadomienia: ikony aplikacji, tyle wpisów, ile mieści karta, i ✕, który je usuwa
-- Zegar wskazówkowy: bez sekundnika, więc rysuje się raz na minutę, a nie co sekundę, i zużywa mniej baterii
-- Wszystkie widżety: jednakowe tytuły i własne ikony zamiast emoji
-- Na liście widżetów nie ma już „Lokalizacji i Kompasu” ani małego „Monitora systemu”. Te, które już stoją na pulpicie, zostają
+- Style zegara: szeroki zegar może być teraz Prosty, z Osią czasu albo Zegarem, który mówi. Przytrzymaj zegar, wybierz „Edytuj widżet” i wskaż jeden z żywych podglądów. Ten sam wybór jest w Ustawienia → Widżety
+- Oś czasu: dzień przesuwa się pod szklaną lupą, a na nim są wydarzenia, budzik, wschód i zachód słońca. Linijka pod spodem mówi, ile zostało do najbliższego
+- Zegar, który mówi: „Za kwadrans siódma” dużymi literami, powitanie zależne od pory dnia i dokładny czas w rogu
 
 ### Naprawiono
-- W motywie „Paleta” ikony aplikacji na kartach czasu przed ekranem i systemu były białe na jasnym tle
-- Stuknięcie w widżet nie pokazuje już ciemnego prostokąta w środku karty
+- Na bardzo małych ekranach szeroki widżet pogody nie ucina już ostatniego wiersza, gdy zapowiada się deszcz

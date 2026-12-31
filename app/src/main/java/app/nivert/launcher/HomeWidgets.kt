@@ -973,7 +973,8 @@ fun WidgetCard(
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
         else -> Modifier
     }
-    val pageFront = if (widgetType == WidgetType.CLOCK_WIDE) LocalDepthFront.current else null
+    // Postać z tapety przechodzi przed cyframi tylko w prostym zegarze: na osi i na słowach zasłaniałaby treść.
+    val pageFront = if (widgetType == WidgetType.CLOCK_WIDE && settings.clockFace == ClockFace.PLAIN) LocalDepthFront.current else null
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
     val depthFront = remember(pageFront, rimStack) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame) { rimStack?.order?.invoke() ?: 0f } }
@@ -1062,12 +1063,17 @@ fun WidgetCard(
                     onOpenCard = openCard,
                     onLongClick = onEnterEditMode
                 )
-                WidgetType.CLOCK_WIDE -> ClockWideWidget(
+                WidgetType.CLOCK_WIDE -> if (settings.clockFace == ClockFace.PLAIN) ClockWideWidget(
                     depthFront = depthFront,
                     liveDataMap = liveDataMap,
                     isEditMode = isEditMode,
                     onLongClick = onEnterEditMode
-                )
+                ) else {
+                    val context = LocalContext.current
+                    val news = rememberClockNews(widgetExtras.hasCalendarAccess)
+                    val open = Modifier.cardClick(!isEditMode, onEnterEditMode) { WidgetAppLauncher.openClockApp(context) }
+                    if (settings.clockFace == ClockFace.TAPE) TapeClock(news, open) else WordsClock(news, open)
+                }
                 WidgetType.CLOCK_ANALOG_SMALL -> ClockAnalogSmallWidget(
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
@@ -1484,6 +1490,8 @@ private fun WeatherWideWidget(
     val info = weather?.let { WeatherHub.weatherInfo(it.weatherCode) }
     val cityName = weather?.cityName ?: cityFallback
 
+    BoxWithConstraints { // Na niskiej karcie procenty ucięłyby się na dole.
+    val isLow = maxHeight < with(LocalDensity.current) { 88.sp.toDp() } + 40.dp
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
@@ -1500,7 +1508,7 @@ private fun WeatherWideWidget(
                     text = if (weather != null) Degrees.text(weather.tempC) else "--°",
                     style = TextStyle(
                         color = LiquidColors.WeatherInk,
-                        fontSize = 38.sp,
+                        fontSize = if (isLow) 30.sp else 38.sp,
                         fontWeight = FontWeight.ExtraLight,
                         shadow = GlassStyle.labelShadow
                     )
@@ -1558,12 +1566,12 @@ private fun WeatherWideWidget(
                     .fillMaxWidth()
                     // Na szkle osobna płytka pod godzinami wyglądała jak przypadkowy prostokąt.
                     .then(
-                        if (ActiveTheme.isFlat) Modifier.clip(RoundedCornerShape(14.dp)).background(LiquidColors.weatherInk(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 6.dp)
+                        if (ActiveTheme.isFlat) Modifier.clip(RoundedCornerShape(14.dp)).background(LiquidColors.weatherInk(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = if (isLow) 2.dp else 6.dp)
                         else Modifier.padding(horizontal = 4.dp)
                     )
             ) {
                 val slots = weather.hourly.take(4)
-                val rainy = slots.any { it.rainChance >= RAIN_WORTH_SAYING }
+                val rainy = !isLow && slots.any { it.rainChance >= RAIN_WORTH_SAYING }
                 slots.forEach { slot ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -1575,7 +1583,7 @@ private fun WeatherWideWidget(
                             weatherCode = slot.weatherCode,
                             size = 18.dp, tint = LiquidColors.WeatherInk,
                             animated = false,
-                            modifier = Modifier.padding(vertical = 2.dp)
+                            modifier = Modifier.padding(vertical = if (isLow) 0.dp else 2.dp)
                         )
                         Text(
                             text = Degrees.text(slot.tempC),
@@ -1588,6 +1596,7 @@ private fun WeatherWideWidget(
                 }
             }
         }
+    }
     }
 }
 
@@ -1615,7 +1624,7 @@ internal fun RainPercent(chance: Int, size: TextUnit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ClockWideWidget(
+internal fun ClockWideWidget(
     depthFront: DepthFront?,
     liveDataMap: Map<String, LiveTileData>,
     isEditMode: Boolean,

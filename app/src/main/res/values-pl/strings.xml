@@ -347,7 +347,7 @@
     <string name="pages_home_screen_remove_clear_sort">strony pulpit usuń wyczyść sortuj alfabetycznie foldery luki porządek biblioteka aplikacji nowe aplikacje ukryte skróty pasek nawigacji pełny ekran</string>
     <string name="profiles_focus_schedule_work_modes">tryby pulpitu profile skupienia focus harmonogram praca noc</string>
     <string name="suggestions_smart_hints_island_activity_musi">wyspa aktywności muzyka minutnik połączenie nawigacja wiadomości</string>
-    <string name="widgets_notifications_music_calendar_adaptiv">widżety powiadomienia muzyka kalendarz inteligentny stos uprawnienia</string>
+    <string name="widgets_notifications_music_calendar_adaptiv">widżety powiadomienia muzyka kalendarz inteligentny stos uprawnienia zegar styl wygląd oś czasu słowami</string>
     <string name="weather_city_gps_location_open_meteo">pogoda miasto gps lokalizacja open-meteo celsjusz fahrenheit jednostki temperatura stopnie</string>
     <string name="photos_album_frame_photo_widget">zdjęcia album ramka widżet zdjęć</string>
     <string name="search_find_contacts_auto_launch">wyszukiwarka szukaj wyszukiwanie kontakty auto uruchamianie sugestie inteligentne podpowiedzi historia</string>
@@ -1303,4 +1303,62 @@
     <string name="reset_timer">Ustaw od nowa</string>
     <string name="delete_last">Usuń ostatni znak</string>
     <string name="photo_full_screen">Na cały ekran</string>
+    <string name="clock_face">Styl zegara</string>
+    <string name="clock_face_where">Dotyczy szerokiego zegara. Zmienisz go też w edycji samego widżetu.</string>
+    <string name="clock_plain">Prosty</string>
+    <string name="clock_plain_about">Godzina i data. Postać z tapety 3D może stanąć przed cyframi</string>
+    <string name="clock_tape">Oś czasu</string>
+    <string name="clock_tape_about">Dzień przesuwa się pod szklaną lupą, a na nim wydarzenia, budzik i słońce</string>
+    <string name="clock_words">Zegar, który mówi</string>
+    <string name="clock_words_about">Godzina słowami, tak jak się ją mówi, i dokładny czas w rogu</string>
+    <string name="clock_midnight">Północ</string>
+    <string name="clock_noon">Południe</string>
+    <string name="hello_morning">Dzień dobry</string>
+    <string name="hello_afternoon">Dzień dobry</string>
+    <string name="hello_evening">Dobry wieczór</string>
+    <string name="hello_night">Dobrej nocy</string>
+    <string name="alarm_mark">Budzik</string>
+    <string-array name="clock_hours">
+        <item>dwunasta</item>
+        <item>pierwsza</item>
+        <item>druga</item>
+        <item>trzecia</item>
+        <item>czwarta</item>
+        <item>piąta</item>
+        <item>szósta</item>
+        <item>siódma</item>
+        <item>ósma</item>
+        <item>dziewiąta</item>
+        <item>dziesiąta</item>
+        <item>jedenasta</item>
+    </string-array>
+    <string-array name="clock_hours_after">
+        <item>dwunastej</item>
+        <item>pierwszej</item>
+        <item>drugiej</item>
+        <item>trzeciej</item>
+        <item>czwartej</item>
+        <item>piątej</item>
+        <item>szóstej</item>
+        <item>siódmej</item>
+        <item>ósmej</item>
+        <item>dziewiątej</item>
+        <item>dziesiątej</item>
+        <item>jedenastej</item>
+    </string-array>
+    <!-- %1$s i %3$s: ta i następna godzina, %2$s i %4$s: te same po „po” i „do”. | dzieli linijki. -->
+    <string-array name="clock_phrases">
+        <item>%1$s</item>
+        <item>pięć|po %2$s</item>
+        <item>dziesięć|po %2$s</item>
+        <item>kwadrans|po %2$s</item>
+        <item>dwadzieścia|po %2$s</item>
+        <item>za pięć|wpół do %4$s</item>
+        <item>wpół|do %4$s</item>
+        <item>pięć po|wpół do %4$s</item>
+        <item>za dwadzieścia|%3$s</item>
+        <item>za kwadrans|%3$s</item>
+        <item>za dziesięć|%3$s</item>
+        <item>za pięć|%3$s</item>
+    </string-array>
 </resources>

@@ -56,6 +56,12 @@ internal fun StartStage.ItemEditWindow() {
                 } else {
                     null
                 },
+                hasCalendarAccess = hasCalendarAccess,
+                onClockFace = if (WidgetType.CLOCK_WIDE in editItem.effectiveWidgets) {
+                    { face -> launcherViewModel.updateSettings { it.copy(clockFace = face) } }
+                } else {
+                    null
+                },
                 onToggleFrameless = if (editItem.isBuiltInWidget) {
                     {
                         val updated = TileGridEngine.toggleWidgetFrameless(state, editItem.id)

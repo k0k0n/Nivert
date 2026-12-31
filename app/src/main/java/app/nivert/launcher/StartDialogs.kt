@@ -164,6 +164,8 @@ internal fun ItemEditDialog(
     onMoveToPage: (Int) -> Unit,
     onResizeNativeWidget: ((NativeWidgetSize) -> Unit)?,
     onEditBlocks: (() -> Unit)? = null,
+    hasCalendarAccess: Boolean = false,
+    onClockFace: ((ClockFace) -> Unit)? = null,
     onToggleFrameless: (() -> Unit)? = null,
     onAddWidgetToStack: ((WidgetType) -> Unit)?,
     onRemoveWidgetFromStack: ((WidgetType) -> Unit)?,
@@ -276,6 +278,13 @@ internal fun ItemEditDialog(
             if (onEditBlocks != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 DialogActionTile(text = str(R.string.edit_blocks), onClick = onEditBlocks, modifier = Modifier.fillMaxWidth())
+            }
+
+            if (onClockFace != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(str(R.string.clock_face), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                ClockFacePicker(settings.clockFace, hasCalendarAccess, onClockFace)
             }
 
             if (item.isBuiltInWidget && onToggleFrameless != null) {

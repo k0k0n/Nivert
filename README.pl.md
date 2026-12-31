@@ -13,7 +13,7 @@ Wersja testowa. Interfejs jest po polsku i po angielsku.
 </p>
 
 ## Co potrafi
-- **Widżety:** pogoda, kalendarz, łuk dnia, checklista, nawyki, kroki, bateria telefonu i słuchawek, waluty, szybkie kontakty, powiadomienia, minutnik, muzyka, zdjęcia, kalkulator i czas przed ekranem. Wiele z nich otwiera się w kartę ze szczegółami, np. z przelicznikiem walut albo krokami z 7 dni. Można je układać w stosy, a obok stawiać widżety innych aplikacji
+- **Widżety:** zegar w trzech stylach, pogoda, kalendarz, łuk dnia, checklista, nawyki, kroki, bateria telefonu i słuchawek, waluty, szybkie kontakty, powiadomienia, minutnik, muzyka, zdjęcia, kalkulator i czas przed ekranem. Wiele z nich otwiera się w kartę ze szczegółami, np. z przelicznikiem walut albo krokami z 7 dni. Można je układać w stosy, a obok stawiać widżety innych aplikacji
 - **Kreator widżetów:** własna karta z klocków, np. godziny, pogody, kroków i baterii
 - **Trzy motywy**, jasne i ciemne. W Płynnym szkle karty załamują tapetę, a na nich widać deszcz, śnieg i mgłę
 - **Tapeta 3D:** postać ze zdjęcia stoi przed zegarem i rusza się przy przechylaniu telefonu. Jedno zdjęcie na pulpit i ekran blokady

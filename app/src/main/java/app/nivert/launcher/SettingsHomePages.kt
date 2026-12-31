@@ -267,6 +267,9 @@ internal fun WidgetsPage(dialogState: SettingsDialogState, actions: SettingsDial
             onClick = actions.onRequestCalendarAccess
         )
     }
+    SettingsGroup(header = str(R.string.clock_face), footer = str(R.string.clock_face_where)) {
+        SettingsCustomRow { ClockFacePicker(settings.clockFace, dialogState.hasCalendarAccess, { actions.onUpdateSettings(settings.copy(clockFace = it)) }) }
+    }
     SettingsGroup(
         header = str(R.string.adaptive_stack),
         footer = str(R.string.the_stack_brings_up_music_while) + "\n\n" + str(R.string.currency_data)
