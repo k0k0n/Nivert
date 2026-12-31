@@ -964,10 +964,13 @@ fun WidgetCard(
 
     val dayArc = if (widgetType == WidgetType.DAY_ARC_WIDE) rememberDayArcState(active = !isEditMode, scale = LocalWidgetScale.current) else null
 
+    val skyNews = if (widgetType == WidgetType.CLOCK_WIDE && settings.clockFace == ClockFace.SKY) rememberClockNews(widgetExtras.hasCalendarAccess) else null
+
     // Ciemny tekst zniknąłby na ciemnej tapecie, a biały na jasnej, więc wtedy karta zostaje.
     val needsCard = ActiveTheme.isLight != glassPalette.isLightWallpaper
     val water = when {
         localMediaData != null -> Modifier.musicInWater(musicPlace, localMediaData, widgetCornerRadius(widgetType), enabled = !isEditMode, active = !isEditMode)
+        skyNews != null -> Modifier.clockSky(skyNews, isSouth = settings.weatherLat < 0.0)
         dayArc != null -> Modifier.dayOnWater(dayArc, widgetCornerRadius(widgetType), enabled = !isEditMode)
         widgetType == WidgetType.OWN && own?.water != null -> Modifier.ownInWater(own.water, widgetExtras, widgetCornerRadius(widgetType), active = !isEditMode)
         widgetType == WidgetType.TIMER_SMALL || widgetType == WidgetType.TIMER_WIDE -> Modifier.timerInWater(widgetCornerRadius(widgetType), active = !isEditMode)
@@ -1070,9 +1073,13 @@ fun WidgetCard(
                     onLongClick = onEnterEditMode
                 ) else {
                     val context = LocalContext.current
-                    val news = rememberClockNews(widgetExtras.hasCalendarAccess)
+                    val news = skyNews ?: rememberClockNews(widgetExtras.hasCalendarAccess)
                     val open = Modifier.cardClick(!isEditMode, onEnterEditMode) { WidgetAppLauncher.openClockApp(context) }
-                    if (settings.clockFace == ClockFace.TAPE) TapeClock(news, open) else WordsClock(news, open)
+                    when (settings.clockFace) {
+                        ClockFace.TAPE -> TapeClock(news, open)
+                        ClockFace.SKY -> SkyClock(news, open)
+                        else -> WordsClock(news, open)
+                    }
                 }
                 WidgetType.CLOCK_ANALOG_SMALL -> ClockAnalogSmallWidget(
                     isEditMode = isEditMode,

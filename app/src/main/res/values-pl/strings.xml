@@ -724,7 +724,7 @@
     <string name="square_2_2_dial_with_hands">Kwadrat 2×2 • tarcza ze wskazówkami</string>
     <string name="photos_small">Zdjęcia (mała)</string>
     <string name="square_2_2_album_and_frame">Kwadrat 2×2 • album i ramka</string>
-    <string name="photos_wide">Zdjęcia (szeroka)</string>
+    <string name="photos_wide">Zdjęcia (szerokie)</string>
     <string name="wide_4_2_album_and_frame">Szeroki 4×2 • album i ramka</string>
     <string name="photos_large">Zdjęcia (duża)</string>
     <string name="large_4_4_full_photo_frame">Duży 4×4 • pełna ramka zdjęć</string>
@@ -1311,6 +1311,8 @@
     <string name="clock_tape_about">Dzień przesuwa się pod szklaną lupą, a na nim wydarzenia, budzik i słońce</string>
     <string name="clock_words">Zegar, który mówi</string>
     <string name="clock_words_about">Godzina słowami, tak jak się ją mówi, i dokładny czas w rogu</string>
+    <string name="clock_sky">Zegar z niebem</string>
+    <string name="clock_sky_about">W dzień idzie słońce od wschodu do zachodu, a nocą księżyc w prawdziwej fazie</string>
     <string name="clock_midnight">Północ</string>
     <string name="clock_noon">Południe</string>
     <string name="hello_morning">Dzień dobry</string>

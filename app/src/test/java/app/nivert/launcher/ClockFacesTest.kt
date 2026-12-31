@@ -1,5 +1,6 @@
 package app.nivert.launcher
 
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,5 +66,37 @@ class ClockFacesTest {
             val state = LauncherState(emptyList(), emptyList(), 1, settings = LauncherSettings(clockFace = face))
             assertEquals(face, LauncherStateCodec.decodeOrNull(LauncherStateCodec.encode(state))!!.settings.clockFace)
         }
+    }
+
+    private val winter = SunTimes(464, 932)
+
+    @Test fun sunCrossesTheSkyAndTheMoonTakesOver() {
+        assertTrue(ClockSky.at(464, winter).let { it.isSun && it.place == 0f })
+        assertEquals(0.5f, ClockSky.at(698, winter).place, 0.01f)
+        assertTrue("zaraz po zachodzie jest już księżyc", !ClockSky.at(932, winter).isSun)
+        val midnight = ClockSky.at(0, winter)
+        assertTrue(!midnight.isSun && midnight.night == 1f)
+        assertTrue("noc idzie dalej po północy", ClockSky.at(180, winter).place > ClockSky.at(1_430, winter).place)
+    }
+
+    @Test fun whiteDigitsAreReadableAllDay() {
+        for (sun in listOf(winter, SunTimes(255, 1_260), null)) for (m in 0 until 1440) {
+            val look = ClockSky.at(m, sun)
+            for (c in listOf(look.top, look.bottom)) assertTrue("$m $c", 1.05f / (c.luminance() + 0.05f) >= 3f)
+        }
+    }
+
+    @Test fun skyNeverJumps() {
+        for (m in 0 until 1440) {
+            val a = ClockSky.at(m, winter); val b = ClockSky.at((m + 1) % 1440, winter)
+            assertTrue("$m", kotlin.math.abs(a.top.luminance() - b.top.luminance()) < 0.02f && kotlin.math.abs(a.night - b.night) < 0.05f)
+        }
+    }
+
+    @Test fun moonHasItsRealPhase() {
+        fun age(iso: String) = ClockSky.moonAge(java.time.Instant.parse(iso).toEpochMilli())
+        assertEquals("pełnia 21 stycznia 2000", 0.5f, age("2000-01-21T04:40:00Z"), 0.03f)
+        assertEquals("pełnia 25 stycznia 2024", 0.5f, age("2024-01-25T17:54:00Z"), 0.03f)
+        assertTrue("nów 8 kwietnia 2024", age("2024-04-08T18:21:00Z").let { it < 0.03f || it > 0.97f })
     }
 }

@@ -268,7 +268,7 @@ internal fun WidgetsPage(dialogState: SettingsDialogState, actions: SettingsDial
         )
     }
     SettingsGroup(header = str(R.string.clock_face), footer = str(R.string.clock_face_where)) {
-        SettingsCustomRow { ClockFacePicker(settings.clockFace, dialogState.hasCalendarAccess, { actions.onUpdateSettings(settings.copy(clockFace = it)) }) }
+        SettingsCustomRow { ClockFacePicker(settings.clockFace, settings.weatherLat < 0.0, dialogState.hasCalendarAccess, { actions.onUpdateSettings(settings.copy(clockFace = it)) }) }
     }
     SettingsGroup(
         header = str(R.string.adaptive_stack),

@@ -1276,6 +1276,8 @@
     <string name="clock_tape_about">The day slides under a glass lens, with your events, alarm and the sun on it</string>
     <string name="clock_words">Clock in words</string>
     <string name="clock_words_about">The time the way people say it, with the exact time in the corner</string>
+    <string name="clock_sky">Sky clock</string>
+    <string name="clock_sky_about">The sun crosses it from sunrise to sunset, and at night the moon in its real phase</string>
     <string name="clock_midnight">Midnight</string>
     <string name="clock_noon">Noon</string>
     <string name="hello_morning">Good morning</string>

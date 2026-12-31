@@ -284,7 +284,7 @@ internal fun ItemEditDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(str(R.string.clock_face), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(8.dp))
-                ClockFacePicker(settings.clockFace, hasCalendarAccess, onClockFace)
+                ClockFacePicker(settings.clockFace, settings.weatherLat < 0.0, hasCalendarAccess, onClockFace)
             }
 
             if (item.isBuiltInWidget && onToggleFrameless != null) {

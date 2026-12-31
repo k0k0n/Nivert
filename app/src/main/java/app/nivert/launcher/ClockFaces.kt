@@ -56,12 +56,13 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
-// Style szerokiego zegara: prosty jest w HomeWidgets.kt, a tutaj oś czasu i zegar słowami.
+// Style szerokiego zegara: prosty jest w HomeWidgets.kt, oś czasu i zegar słowami tutaj, a niebo w ClockSky.kt.
 
 enum class ClockFace(@StringRes private val labelRes: Int, @StringRes private val aboutRes: Int) {
     PLAIN(R.string.clock_plain, R.string.clock_plain_about),
     TAPE(R.string.clock_tape, R.string.clock_tape_about),
-    WORDS(R.string.clock_words, R.string.clock_words_about);
+    WORDS(R.string.clock_words, R.string.clock_words_about),
+    SKY(R.string.clock_sky, R.string.clock_sky_about);
 
     val label: String get() = str(labelRes)
     val about: String get() = str(aboutRes)
@@ -356,7 +357,7 @@ private fun TapeLens(news: ClockNews, shift: () -> Float, digits: androidx.compo
 
 /** Zmienia się tylko ta cyfra, która jest inna, i przetacza się jak w liczniku. */
 @Composable
-private fun RollingTime(time: String, style: TextStyle, modifier: Modifier) {
+internal fun RollingTime(time: String, style: TextStyle, modifier: Modifier) {
     Row(modifier.clipToBounds().semantics(mergeDescendants = true) {}) {
         time.forEachIndexed { i, digit ->
             key(time.length - i) {
@@ -375,7 +376,7 @@ private fun RollingTime(time: String, style: TextStyle, modifier: Modifier) {
 
 /** Wybór stylu z prawdziwymi podglądami. Ten sam w edycji widżetu i w Ustawieniach. */
 @Composable
-internal fun ClockFacePicker(chosen: ClockFace, hasCalendarAccess: Boolean, onChoose: (ClockFace) -> Unit, modifier: Modifier = Modifier) {
+internal fun ClockFacePicker(chosen: ClockFace, isSouth: Boolean, hasCalendarAccess: Boolean, onChoose: (ClockFace) -> Unit, modifier: Modifier = Modifier) {
     val news = rememberClockNews(hasCalendarAccess)
     val haptics = rememberLiquidHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
@@ -392,12 +393,14 @@ internal fun ClockFacePicker(chosen: ClockFace, hasCalendarAccess: Boolean, onCh
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
                 val density = LocalDensity.current
-                Box(Modifier.fillMaxWidth().height(112.dp)) {
+                val sky = if (face == ClockFace.SKY) Modifier.clip(RoundedCornerShape(14.dp)).clockSky(news, isSouth).padding(horizontal = 10.dp, vertical = 7.dp) else Modifier
+                Box(Modifier.fillMaxWidth().height(if (face == ClockFace.SKY) 124.dp else 112.dp).then(sky)) {
                     CompositionLocalProvider(LocalDensity provides Density(density.density * PREVIEW, density.fontScale), LocalWallpaperRims provides null) {
                         when (face) {
                             ClockFace.PLAIN -> ClockWideWidget(depthFront = null, liveDataMap = emptyMap(), isEditMode = true, onLongClick = {})
                             ClockFace.TAPE -> TapeClock(news)
                             ClockFace.WORDS -> WordsClock(news)
+                            ClockFace.SKY -> SkyClock(news)
                         }
                     }
                 }
