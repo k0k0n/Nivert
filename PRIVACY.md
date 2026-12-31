@@ -22,14 +22,14 @@ You can refuse any of them. Only the feature that needs it will stop working.
 
 | Permission | What for |
 |---|---|
-| Notification access | icon badges, the island, the music player |
-| Contacts | finding people and the quick contacts widget |
-| Calendar | the events widget |
+| Notification access | icon badges, the notifications widget, the island, the music player |
+| Contacts | finding people and the quick contacts widget with photos |
+| Calendar | the event widgets |
 | Approximate location | weather and the name of the area you are in |
 | Physical activity | step counter |
 | Usage access | screen time and recently used apps |
-| Bluetooth | battery and name of connected headphones |
-| Notifications | news about a new version of Nivert |
+| Bluetooth | battery and name of connected headphones or a watch |
+| Notifications | the end of a timer, task reminders and news about a new version of Nivert |
 | Installing apps | Nivert updates |
 
 The launcher also sees the list of installed apps, because otherwise it could not show and open them.

@@ -727,14 +727,14 @@ class LauncherScreenTest {
         assertEquals(TaskDue(tomorrow, 11 * 60), due())
         turn("Minuty", 1)
         assertEquals(TaskDue(tomorrow, 11 * 60 + 5), due())
-        // Miesiąc rozwija się w karcie i zastępuje kółka, zamiast leżeć na nich.
+        // Miesiąc rozwija się w karcie i zastępuje kółka, zamiast leżeć na nich. Otwiera się na wybranym dniu, więc 31. już na następnym.
         tap("Inny dzień")
         assertHidden("Przypomnij o")
         rule.onNodeWithContentDescription("Następny miesiąc", useUnmergedTree = true).performClick()
         pass(500)
         tap("20")
         assertShown("Przypomnij o")
-        assertEquals(TaskDue(java.time.YearMonth.now().plusMonths(1).atDay(20), 11 * 60 + 5), due())
+        assertEquals(TaskDue(java.time.YearMonth.from(tomorrow).plusMonths(1).atDay(20), 11 * 60 + 5), due())
         back()
         assertHidden("Checklista i Notatki")
         assertShown("Oddać książki")
@@ -807,7 +807,8 @@ class LauncherScreenTest {
         model.updateState(model.state.value.let { now ->
             now.copy(
                 items = now.items.filter { it.page != 0 } + HomeItem(id = "stos", page = 0, col = 0, row = 0, widgetType = WidgetType.CLOCK_WIDE, widgetStack = stack),
-                settings = now.settings.copy(themeStyle = ThemeStyle.CLASSIC, wallpaperDepth = WallpaperDepth.SIMPLE)
+                // Mądry stos rano sam pokazuje łuk dnia zamiast zegara.
+                settings = now.settings.copy(themeStyle = ThemeStyle.CLASSIC, wallpaperDepth = WallpaperDepth.SIMPLE, smartStackEnabled = false)
             )
         })
         model.putWallpaperInGlass(Uri.fromFile(file), 786, 1702)

@@ -13,12 +13,17 @@ This is a test version. The interface is in English or Polish, following your ph
 </p>
 
 ## What it does
-- Widget creator: your own card made of blocks, such as the time, weather, steps and battery
-- Widgets: weather, calendar, checklist, habits, steps, battery, photos, music, widget stacks and widgets from other apps
-- App library with categories, folders, dock and focus profiles
-- Search for apps and contacts, with a calculator and a currency and unit converter
-- Icon styles: Colour, Dark, Tinted and Glass, plus icon packs
-- Backup to a file, with optional password encryption
+- **Widgets:** weather, calendar, day arc, checklist, habits, steps, phone and headphone battery, currencies, quick contacts, notifications, timer, music, photos, calculator and screen time. Many of them open into a card with details, such as a currency converter or steps from the last 7 days. They can be stacked, and widgets from other apps can stand next to them
+- **Widget creator:** your own card made of blocks, such as the time, weather, steps and battery
+- **Three themes**, light and dark. In Fluid glass, cards refract the wallpaper and show rain, snow and fog on the glass
+- **3D wallpaper:** the person in your photo stands in front of the clock and moves as you tilt the phone. One photo for the home and lock screens
+- **Animations** for changing pages and unlocking: Accordion, Cascade and Domino
+- **App library** with categories, folders, dock, app lock and hidden apps, and home screen modes for different times of day
+- **Search** for apps and contacts, with a calculator and a currency and unit converter
+- **Icons:** Colour, Dark, Tinted and Glass styles, plus icon packs and websites added from the browser
+- **Island** at the top of the screen: music, timer, download progress and new notifications
+- **Screen time** with your own daily limit and a comparison with yesterday
+- **Backup** to a file, with optional password encryption
 
 ## Installation
 Android 10 or newer. The full glass effect needs Android 13.

@@ -22,14 +22,14 @@ Możesz odmówić każdej z nich. Przestanie działać tylko to, co jej potrzebu
 
 | Zgoda | Do czego |
 |---|---|
-| Dostęp do powiadomień | liczniki na ikonach, wyspa, odtwarzacz muzyki |
-| Kontakty | wyszukiwanie osób i widżet szybkich kontaktów |
-| Kalendarz | widżet z wydarzeniami |
+| Dostęp do powiadomień | liczniki na ikonach, widżet powiadomień, wyspa, odtwarzacz muzyki |
+| Kontakty | wyszukiwanie osób i widżet szybkich kontaktów ze zdjęciami |
+| Kalendarz | widżety z wydarzeniami |
 | Przybliżona lokalizacja | pogoda i nazwa okolicy, w której jesteś |
 | Aktywność fizyczna | licznik kroków |
 | Dostęp do użycia aplikacji | czas przed ekranem i ostatnio używane aplikacje |
-| Bluetooth | bateria i nazwa podłączonych słuchawek |
-| Powiadomienia | informacja o nowej wersji Nivert |
+| Bluetooth | bateria i nazwa podłączonych słuchawek lub zegarka |
+| Powiadomienia | koniec minutnika, przypomnienia o zadaniach i informacja o nowej wersji Nivert |
 | Instalowanie aplikacji | aktualizacje Nivert |
 
 Launcher widzi też listę zainstalowanych aplikacji, bo inaczej nie mógłby ich pokazać i uruchomić.

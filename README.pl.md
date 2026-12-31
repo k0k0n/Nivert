@@ -13,12 +13,17 @@ Wersja testowa. Interfejs jest po polsku i po angielsku.
 </p>
 
 ## Co potrafi
-- Kreator widżetów: własna karta z klocków, np. godziny, pogody, kroków i baterii
-- Widżety: pogoda, kalendarz, checklista, nawyki, kroki, bateria, zdjęcia, muzyka, stosy widżetów i widżety innych aplikacji
-- Biblioteka aplikacji z kategoriami, foldery, dock, profile skupienia
-- Wyszukiwarka aplikacji i kontaktów z kalkulatorem oraz przelicznikiem walut i jednostek
-- Style ikon: Kolor, Ciemny, Barwiony i Szkło, a do tego paczki ikon
-- Kopia zapasowa do pliku, opcjonalnie szyfrowana hasłem
+- **Widżety:** pogoda, kalendarz, łuk dnia, checklista, nawyki, kroki, bateria telefonu i słuchawek, waluty, szybkie kontakty, powiadomienia, minutnik, muzyka, zdjęcia, kalkulator i czas przed ekranem. Wiele z nich otwiera się w kartę ze szczegółami, np. z przelicznikiem walut albo krokami z 7 dni. Można je układać w stosy, a obok stawiać widżety innych aplikacji
+- **Kreator widżetów:** własna karta z klocków, np. godziny, pogody, kroków i baterii
+- **Trzy motywy**, jasne i ciemne. W Płynnym szkle karty załamują tapetę, a na nich widać deszcz, śnieg i mgłę
+- **Tapeta 3D:** postać ze zdjęcia stoi przed zegarem i rusza się przy przechylaniu telefonu. Jedno zdjęcie na pulpit i ekran blokady
+- **Animacje** zmiany stron i odblokowania: Harmonijka, Kaskada i Domino
+- **Biblioteka aplikacji** z kategoriami, foldery, dock, blokada i ukrywanie aplikacji oraz tryby pulpitu na różne pory dnia
+- **Wyszukiwarka** aplikacji i kontaktów z kalkulatorem oraz przelicznikiem walut i jednostek
+- **Ikony:** style Kolor, Ciemny, Barwiony i Szkło, a do tego paczki ikon i strony dodane z przeglądarki
+- **Wyspa** na górze ekranu: muzyka, minutnik, postęp pobierania i nowe powiadomienia
+- **Czas przed ekranem** z własnym dziennym limitem i porównaniem z wczoraj
+- **Kopia zapasowa** do pliku, opcjonalnie szyfrowana hasłem
 
 ## Instalacja
 Android 10 lub nowszy. Pełny efekt szkła wymaga Androida 13.
