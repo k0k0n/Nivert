@@ -5,3 +5,6 @@
 ### Updated
 - Nivert uses less battery while music plays. The island at the top was redrawn about 75 times a second through the whole track, and now it is about 8
 - The light in music and in the timer moves only as often as you can see it, and the equalizer bars slow down when nobody touches the screen and stop on battery saver
+
+### Fixed
+- With a 3D wallpaper, the edge of a stack no longer cuts through the figure when the clock is moved lower. The figure stands in front of the whole card, and digits it would cover stay on top of it

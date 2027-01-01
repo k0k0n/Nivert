@@ -434,8 +434,8 @@ internal class DepthFront(
     /** Miejsce karty, gdy nic się nie rusza: w stosie jego ramka, a poza nim sama karta. */
     private val frame: LayoutAnchor = card,
     private val order: () -> Float = { 0f },
-    /** Postać zawsze stoi przed szkłem karty, a do rozstrzygnięcia zostają tylko cyfry. */
-    private val isAlwaysOut: Boolean = false,
+    /** Duże cyfry prostego zegara można czytać także w połowie zasłonięte. W pozostałych liczy się najbardziej zasłonięty kawałek. */
+    private val isPlain: Boolean = true,
     /** Karta ma własne, nieprzezroczyste tło. Widać na nim każdą niedokładność wycięcia, więc postać musi być wycięta czysto. */
     private val isOpaque: Boolean = false
 ) {
@@ -447,8 +447,8 @@ internal class DepthFront(
     private var decidedFor: DepthPhoto? = null
 
     /** Osobny dla każdej karty: w krótkim stosie ten sam zegar bywa przez chwilę złożony dwa razy. */
-    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, isAlwaysOut: Boolean = false, isOpaque: Boolean = false, order: () -> Float) =
-        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order, isAlwaysOut, isOpaque)
+    fun forCard(digits: LayoutAnchor, card: LayoutAnchor, frame: LayoutAnchor?, isPlain: Boolean = true, isOpaque: Boolean = false, order: () -> Float) =
+        DepthFront(motion, page, seen, still, screen, digits, card, frame ?: card, order, isPlain, isOpaque)
 
     /** Efekt 3D działa. Szkło zegara nic wtedy nie załamuje: wygięta kopia postaci kłóciłaby się z tą prawdziwą. */
     val isStraight: Boolean get() = motion.photo?.front != null && !(isOpaque && !isAllowed())
@@ -456,8 +456,8 @@ internal class DepthFront(
     /** Jak mocno postać przechodzi przed zegarem. Karta przesuwa się za nią, więc w ruchu nic się nie zmienia. */
     fun over(): Float = if (isBefore() && isAllowed()) seen() else 0f
 
-    /** Jak mocno postać stoi przed szkłem karty. */
-    fun out(): Float = if (!isAlwaysOut) over() else if (isAllowed()) seen() else 0f
+    /** Jak mocno postać stoi przed szkłem karty. Zawsze, także gdy cyfry są na niej: inaczej przecinał ją brzeg karty i stosu. */
+    fun out(): Float = if (isAllowed()) seen() else 0f
 
     /** To samo wokół karty. W stosie leży tam następna karta, więc tylko gdy zegar jest na wierzchu i stoi. */
     fun around(): Float = out() * stillPage(order())
@@ -490,9 +490,9 @@ internal class DepthFront(
                     isCrisp = covered(it.left, it.right, it.top, it.bottom) < MOST_OF_CARD &&
                         photo.cut?.isCrisp(it.left / size.width, it.top / size.height, it.right / size.width, it.bottom / size.height, zoom) != false
                 }
-                // Bez dużych cyfr prostego zegara liczy się najgorsza ćwiartka: zasłonięta godzina albo kawałek słowa nic już nie mówi.
+                // Liczy się najgorsza ćwiartka: zasłonięta godzina albo kawałek słowa nic już nie mówi.
                 val part = at.width / PARTS
-                val covered = if (isAlwaysOut) (0 until PARTS).maxOf { covered(at.left + it * part, at.left + (it + 1) * part) } else covered(at.left, at.right)
+                val covered = if (isPlain) covered(at.left, at.right) else (0 until PARTS).maxOf { covered(at.left + it * part, at.left + (it + 1) * part) }
                 before = DepthLayers.beforeClock(covered, before.takeIf { !isNew })
                 decidedFor = photo
             }

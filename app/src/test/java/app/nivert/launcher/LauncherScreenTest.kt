@@ -838,6 +838,18 @@ class LauncherScreenTest {
         }
         model.updateSettings { it.copy(clockFace = ClockFace.PLAIN) }
         pass(1_000)
+        // Postać zasłoniłaby całą godzinę, więc cyfry są na niej. Ona sama dalej stoi przed kartą i wystającym brzegiem stosu.
+        @Suppress("UNCHECKED_CAST")
+        val shown = status.get(DepthWallpaper) as kotlinx.coroutines.flow.MutableStateFlow<DepthWallpaper.Status>
+        val first = shown.value
+        shown.value = DepthWallpaper.Status.Ready(DepthPhoto(2, gray, red, gray, red, null, FloatArray(cover.size) { 1f }))
+        pass(1_000)
+        picture().let { picture() }.let { all ->
+            fun isRed(x: Int, y: Int) = all.getPixel(x, y).let { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 }
+            assertEquals("brzeg stosu nie przecina postaci", emptyList<Int>(), (430..540).filterNot { isRed(620, it) })
+        }
+        shown.value = first
+        pass(1_000)
         // Przechył: strona obraca się w perspektywie, a postać na karcie ma dalej leżeć równo z tą na tapecie, bez kresek na krawędziach.
         model.updateSettings { it.copy(depth3DMode = Depth3DMode.STRONG) }
         val moved = listOf(1f, -1f).map { side ->

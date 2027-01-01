@@ -977,12 +977,12 @@ fun WidgetCard(
         else -> Modifier
     }
     val pageFront = if (widgetType == WidgetType.CLOCK_WIDE) LocalDepthFront.current else null
-    // W prostym zegarze postać zasłania same cyfry albo nic. W pozostałych stoi przed szkłem, a treść zostaje na wierzchu.
+    // Postać stoi przed szkłem karty. Cyfry chowają się za nią tylko wtedy, gdy da się je dalej odczytać, a reszta treści zostaje na wierzchu.
     val face = settings.clockFace
     val clockDigits = rememberLayoutAnchor()
     val clockCard = rememberLayoutAnchor()
-    val depthFront = remember(pageFront, rimStack, face) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame, isAlwaysOut = face != ClockFace.PLAIN, isOpaque = face == ClockFace.SKY) { rimStack?.order?.invoke() ?: 0f } }
-    val inCard = remember(depthFront, face) { if (face == ClockFace.PLAIN) Modifier else Modifier.subjectInCard(depthFront) }
+    val depthFront = remember(pageFront, rimStack, face) { pageFront?.forCard(clockDigits, clockCard, rimStack?.clock?.frame, isPlain = face == ClockFace.PLAIN, isOpaque = face == ClockFace.SKY) { rimStack?.order?.invoke() ?: 0f } }
+    val inCard = remember(depthFront) { Modifier.subjectInCard(depthFront) }
     val around = remember(depthFront) { Modifier.subjectAround(widgetCornerRadius(widgetType)) { depthFront } }
     if (rimStack != null && depthFront != null && isFrontCard) DisposableEffect(rimStack.clock, depthFront) {
         rimStack.clock.front = depthFront
@@ -1697,7 +1697,7 @@ internal fun ClockWideWidget(
         ) {
             Text(
                 text = timeText,
-                modifier = Modifier.behindSubject(depthFront),
+                modifier = remember(depthFront, isLight) { (if (isLight) Modifier.lightOnSubject(depthFront, hides = true) else Modifier).behindSubject(depthFront) },
                 style = TextStyle(
                     color = LiquidColors.Ink,
                     // Przed zegarem przechodzi postać z tapety, więc cyfry są większe i grubsze: część z nich będzie zasłonięta.
