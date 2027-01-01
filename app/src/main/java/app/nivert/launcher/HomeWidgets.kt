@@ -1103,6 +1103,7 @@ fun WidgetCard(
                     folder = widgetExtras.photoFolder,
                     autoRotate = widgetExtras.photoAutoRotate,
                     every = widgetExtras.photoSeconds * 1_000L,
+                    change = widgetExtras.photoChange,
                     isEditMode = isEditMode,
                     isLiveActive = isLiveActive,
                     onPickPhotos = widgetExtras.onPickPhotoWidgetImages,
@@ -2274,6 +2275,7 @@ private fun PhotoFrameWidget(
     folder: Boolean,
     autoRotate: Boolean,
     every: Long,
+    change: PhotoChange,
     isEditMode: Boolean,
     isLiveActive: Boolean,
     onPickPhotos: () -> Unit,
@@ -2352,7 +2354,8 @@ private fun PhotoFrameWidget(
                 photo = shown!!,
                 description = str(R.string.photo_in_the_widget),
                 from = { touched.also { touched = null } },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                change = change
             )
             // Subtle bottom vignette for glass controls legibility
             Box(

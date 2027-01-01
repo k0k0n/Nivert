@@ -350,7 +350,7 @@
     <string name="suggestions_smart_hints_island_activity_musi">island activity music timer call navigation</string>
     <string name="widgets_notifications_music_calendar_adaptiv">widgets notifications music calendar adaptive stack permissions clock style face timeline words</string>
     <string name="weather_city_gps_location_open_meteo">weather city gps location open-meteo celsius fahrenheit units temperature</string>
-    <string name="photos_album_frame_photo_widget">photos album frame photo widget</string>
+    <string name="photos_album_frame_photo_widget">photos album frame photo widget photo change effect transition</string>
     <string name="search_find_contacts_auto_launch">search find contacts auto launch suggestions smart hints history</string>
     <string name="gestures_swipe_up_down">gestures swipe up down</string>
     <string name="privacy_biometrics_fingerprint_hidden_locked">privacy biometrics fingerprint hidden locked</string>
@@ -1267,6 +1267,15 @@
     <string name="message_someone">Message: %1$s</string>
     <string name="reset_timer">Reset</string>
     <string name="delete_last">Delete last character</string>
+    <string name="photo_change">Photo change effect</string>
+    <string name="photo_change_where">For every photo frame. You can also change it when editing the widget itself.</string>
+    <string name="photo_change_where_simple">For every photo frame. You can also change it when editing the widget itself. On this Android version the effects are simpler.</string>
+    <string name="photo_change_drop">Drop</string>
+    <string name="photo_change_light">Light</string>
+    <string name="photo_change_ribs">Fluted glass</string>
+    <string name="photo_change_fly">Fly-through</string>
+    <string name="photo_change_page">Page</string>
+    <string name="photo_change_random">Random</string>
     <string name="photo_full_screen">Full screen</string>
     <string name="clock_face">Clock style</string>
     <string name="clock_face_where">For the wide clock. You can also change it when editing the widget itself.</string>

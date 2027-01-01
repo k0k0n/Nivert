@@ -396,6 +396,9 @@ internal fun PhotosPage(dialogState: SettingsDialogState, actions: SettingsDialo
             onClick = actions.onPickPhotoWidgetImages
         )
     }
+    SettingsGroup(header = str(R.string.photo_change), footer = str(if (lensSupported()) R.string.photo_change_where else R.string.photo_change_where_simple)) {
+        SettingsCustomRow { PhotoChangePicker(settings, { actions.onUpdateSettings(settings.copy(photoWidgetChange = it)) }) }
+    }
     if (settings.photoWidgetAutoRotate) PhotoPaceGroup(settings.photoWidgetSeconds) {
         actions.onUpdateSettings(settings.copy(photoWidgetSeconds = it))
     }

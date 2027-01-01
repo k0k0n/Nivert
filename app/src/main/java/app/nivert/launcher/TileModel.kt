@@ -356,6 +356,8 @@ data class LauncherSettings(
     val photoWidgetAutoRotate: Boolean = true,
     /** Co ile sekund ramka zmienia zdjęcie. */
     val photoWidgetSeconds: Int = PhotoPace.DEFAULT,
+    /** Jak zdjęcie w ramce zmienia się na następne. */
+    val photoWidgetChange: PhotoChange = PhotoChange.DROP,
     val weatherCity: String = "Warszawa",
     val weatherLat: Double = 52.2297,
     val weatherLon: Double = 21.0122,

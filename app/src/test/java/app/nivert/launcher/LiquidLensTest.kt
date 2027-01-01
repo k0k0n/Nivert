@@ -76,19 +76,19 @@ class LiquidLensTest {
             "trunc", "sample", "unpremul", "toLinearSrgb", "fromLinearSrgb", "half", "float", "int", "bool", "shader"
         )
         val declared = Regex("""\b(?:uniform\s+)?(?:shader|half[234]?|float[234]?|int|bool)\s+(\w+)\s*[;=(,)]""")
-        listOf(LENS_SHADER, DROP_SHADER, WALLPAPER_SHADER).forEach { source ->
+        listOf(LENS_SHADER, DROP_SHADER, WALLPAPER_SHADER, PHOTO_LIGHT_SHADER, PHOTO_RIBS_SHADER, PHOTO_FLY_SHADER, PHOTO_PAGE_SHADER).forEach { source ->
             val names = declared.findAll(source).map { it.groupValues[1] }.toSet()
-            assertTrue("test widzi nazwy", ("content" in names || "photo" in names) && "main" in names)
+            assertTrue("test widzi nazwy", listOf("content", "photo", "before").any { it in names } && "main" in names)
             assertEquals(emptySet<String>(), names intersect builtIns)
         }
     }
 
     @Test
     fun everyUniformIsSet() {
-        val code = listOf("LiquidLens.kt", "WallpaperRim.kt").joinToString("\n") {
+        val code = listOf("LiquidLens.kt", "WallpaperRim.kt", "PhotoChange.kt").joinToString("\n") {
             java.io.File("src/main/java/app/nivert/launcher/$it").readText()
         }
-        listOf(LENS_SHADER, DROP_SHADER, WALLPAPER_SHADER).forEach { source ->
+        listOf(LENS_SHADER, DROP_SHADER, WALLPAPER_SHADER, PHOTO_LIGHT_SHADER, PHOTO_RIBS_SHADER, PHOTO_FLY_SHADER, PHOTO_PAGE_SHADER).forEach { source ->
             Regex("""uniform\s+(?!shader)\w+\s+(\w+);""").findAll(source).map { it.groupValues[1] }.forEach { name ->
                 val set = "setFloatUniform(\"$name\"" in code || (name.startsWith("g") && "setFloatUniform(\"g\$i\"" in code)
                 assertTrue("brak wartości dla $name", set)

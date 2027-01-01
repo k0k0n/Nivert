@@ -79,6 +79,7 @@ object PhotoWidgetHub {
     private const val SHOWN_SIDE = 960
     private const val LARGE_SIDE = 2_400
     private const val THUMB_SIDE = 220
+    private const val PREVIEW_SIDE = 720
 
     private fun photosDir(context: Context): File =
         File(context.applicationContext.filesDir, "photo_widget").apply { mkdirs() }
@@ -129,6 +130,19 @@ object PhotoWidgetHub {
             source(context, name)?.let { decode(it, THUMB_SIDE) }?.asImageBitmap()
         } catch (e: IOException) {
             Log.w("Nivert/Photos", "loadThumb: błąd pominięty", e)
+            null
+        }
+    }
+
+    /** Zdjęcie do podglądu efektów: mniejsze niż w ramce, ale ostre na pół szerokości ekranu. */
+    suspend fun loadPreview(context: Context, name: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        try {
+            source(context, name)?.let { decode(it, PREVIEW_SIDE) }?.asImageBitmap()
+        } catch (e: IOException) {
+            Log.w("Nivert/Photos", "loadPreview: błąd pominięty", e)
+            null
+        } catch (e: SecurityException) {
+            Log.w("Nivert/Photos", "loadPreview: brak dostępu do folderu", e)
             null
         }
     }

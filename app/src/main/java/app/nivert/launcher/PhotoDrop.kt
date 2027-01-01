@@ -36,15 +36,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-// Ramka zdjęć: nowe zdjęcie rozlewa się kroplą od miejsca dotknięcia, a jej krawędź załamuje obraz jak szkło.
+// Ramka zdjęć. Domyślnie nowe zdjęcie rozlewa się kroplą od miejsca dotknięcia, a jej krawędź załamuje obraz jak szkło.
+// Pozostałe efekty są w [PhotoChange].
 
-/** Jedna kropla: zdjęcie, skąd rośnie i jak daleko już jest (0..1). */
-private class Drop(val photo: ImageBitmap, val from: Offset?, start: Float) {
+/** Jedna zmiana: zdjęcie, skąd rusza i jak daleko już jest (0..1). */
+private class Drop(val photo: ImageBitmap, val from: Offset?, start: Float, val kind: PhotoChange = PhotoChange.DROP) {
     val grow = Animatable(start)
     var pen: Any? = null
 }
@@ -69,13 +71,33 @@ internal object PhotoDrops {
 
 /** [from]: miejsce ostatniego dotknięcia albo null, gdy zdjęcie zmieniło się samo (wtedy kropla rośnie od środka). */
 @Composable
-internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offset?, modifier: Modifier = Modifier) {
+internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offset?, modifier: Modifier = Modifier, change: PhotoChange = PhotoChange.DROP) {
     val drops = remember { mutableStateListOf(Drop(photo, null, 1f)) }
     val scope = rememberCoroutineScope()
     val glass = LocalLiquidLens.current && lensSupported()
+    val shaders = lensSupported() && !LocalLightLook.current
+    val last = remember { arrayOfNulls<PhotoChange>(1) }
+    val turning = remember { arrayOfNulls<Job>(1) }
+    val wanted = remember { arrayOf(photo) }
     LaunchedEffect(photo) {
+        wanted[0] = photo
         if (drops.last().photo === photo) return@LaunchedEffect
-        val drop = Drop(photo, from(), 0f)
+        val kind = change.pick(last[0])
+        last[0] = kind
+        val drop = Drop(photo, from(), 0f, kind)
+        if (kind != PhotoChange.DROP || drops.any { it.kind != PhotoChange.DROP && it.grow.value < 1f }) {
+            // Te efekty zajmują całą kartę, więc kolejne stuknięcie najpierw szybko kończy to, co trwa.
+            turning[0]?.cancel()
+            turning[0] = scope.launch {
+                drops.last().grow.let { if (it.value < 1f) it.animateTo(1f, tween(HURRY_MS)) }
+                while (drops.size > 1) drops.removeAt(0)
+                if (wanted[0] !== photo) return@launch
+                drops += drop
+                drop.grow.animateTo(1f, tween(kind.millis, easing = LinearEasing))
+                while (drops.first() !== drop) drops.removeAt(0)
+            }
+            return@LaunchedEffect
+        }
         drops += drop
         // Osobno od efektu: kolejne stuknięcie dokłada następną kroplę, a ta rośnie dalej.
         scope.launch {
@@ -87,6 +109,13 @@ internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offs
         drops.forEachIndexed { i, drop ->
             val t = drop.grow.value
             if (t >= 1f) return@forEachIndexed photo(drop.photo)
+            if (drop.kind != PhotoChange.DROP) {
+                val old = drops.getOrNull(i - 1)?.photo ?: return@forEachIndexed photo(drop.photo)
+                val own = if (shaders) drop.pen ?: drop.kind.shader?.let(::lensShader)?.also { drop.pen = it } else null
+                if (Build.VERSION.SDK_INT >= 33 && own is RuntimeShader) photoChange(own, old, drop.photo, drop.from ?: center, t)
+                else plainPhotoChange(drop.kind, old, drop.photo, drop.from ?: center, t)
+                return@forEachIndexed
+            }
             val pen = if (glass) drop.pen ?: lensShader(PHOTO_DROP_SHADER)?.also { drop.pen = it } else null
             val under = drops.getOrNull(i - 1)
             if (Build.VERSION.SDK_INT >= 33 && pen is RuntimeShader && under != null) {
@@ -96,12 +125,15 @@ internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offs
     }
 }
 
-private fun DrawScope.photo(image: ImageBitmap) {
+private const val HURRY_MS = 140
+
+internal fun DrawScope.photo(image: ImageBitmap, alpha: Float = 1f) {
     val r = PhotoDrops.crop(Size(image.width.toFloat(), image.height.toFloat()), size)
     drawImage(
         image,
         dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
-        dstSize = IntSize(r.width.roundToInt(), r.height.roundToInt())
+        dstSize = IntSize(r.width.roundToInt(), r.height.roundToInt()),
+        alpha = alpha
     )
 }
 
@@ -115,7 +147,7 @@ private fun DrawScope.plainDrop(drop: Drop, t: Float) {
 }
 
 @RequiresApi(33)
-private fun fitted(image: ImageBitmap, card: Size): BitmapShader {
+internal fun fitted(image: ImageBitmap, card: Size): BitmapShader {
     val r = PhotoDrops.crop(Size(image.width.toFloat(), image.height.toFloat()), card)
     return BitmapShader(image.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
         filterMode = BitmapShader.FILTER_MODE_LINEAR

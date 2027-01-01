@@ -349,7 +349,7 @@
     <string name="suggestions_smart_hints_island_activity_musi">wyspa aktywności muzyka minutnik połączenie nawigacja wiadomości</string>
     <string name="widgets_notifications_music_calendar_adaptiv">widżety powiadomienia muzyka kalendarz inteligentny stos uprawnienia zegar styl wygląd oś czasu słowami</string>
     <string name="weather_city_gps_location_open_meteo">pogoda miasto gps lokalizacja open-meteo celsjusz fahrenheit jednostki temperatura stopnie</string>
-    <string name="photos_album_frame_photo_widget">zdjęcia album ramka widżet zdjęć</string>
+    <string name="photos_album_frame_photo_widget">zdjęcia album ramka widżet zdjęć efekt zmiany zdjęcia przejście</string>
     <string name="search_find_contacts_auto_launch">wyszukiwarka szukaj wyszukiwanie kontakty auto uruchamianie sugestie inteligentne podpowiedzi historia</string>
     <string name="gestures_swipe_up_down">gesty przesunięcie w górę w dół</string>
     <string name="privacy_biometrics_fingerprint_hidden_locked">prywatność biometria odcisk ukryte zablokowane</string>
@@ -1302,6 +1302,15 @@
     <string name="message_someone">Napisz: %1$s</string>
     <string name="reset_timer">Ustaw od nowa</string>
     <string name="delete_last">Usuń ostatni znak</string>
+    <string name="photo_change">Efekt zmiany zdjęcia</string>
+    <string name="photo_change_where">Dla każdej ramki ze zdjęciami. Zmienisz go też w edycji samego widżetu.</string>
+    <string name="photo_change_where_simple">Dla każdej ramki ze zdjęciami. Zmienisz go też w edycji samego widżetu. Na tej wersji Androida efekty są prostsze.</string>
+    <string name="photo_change_drop">Kropla</string>
+    <string name="photo_change_light">Światło</string>
+    <string name="photo_change_ribs">Żłobione szkło</string>
+    <string name="photo_change_fly">Przelot</string>
+    <string name="photo_change_page">Kartka</string>
+    <string name="photo_change_random">Losowo</string>
     <string name="photo_full_screen">Na cały ekran</string>
     <string name="clock_face">Styl zegara</string>
     <string name="clock_face_where">Dotyczy szerokiego zegara. Zmienisz go też w edycji samego widżetu.</string>

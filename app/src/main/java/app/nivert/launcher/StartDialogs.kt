@@ -166,6 +166,7 @@ internal fun ItemEditDialog(
     onEditBlocks: (() -> Unit)? = null,
     hasCalendarAccess: Boolean = false,
     onClockFace: ((ClockFace) -> Unit)? = null,
+    onPhotoChange: ((PhotoChange) -> Unit)? = null,
     onToggleFrameless: (() -> Unit)? = null,
     onAddWidgetToStack: ((WidgetType) -> Unit)?,
     onRemoveWidgetFromStack: ((WidgetType) -> Unit)?,
@@ -285,6 +286,13 @@ internal fun ItemEditDialog(
                 Text(str(R.string.clock_face), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(8.dp))
                 ClockFacePicker(settings.clockFace, settings.weatherLat < 0.0, hasCalendarAccess, onClockFace)
+            }
+
+            if (onPhotoChange != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(str(R.string.photo_change), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                PhotoChangePicker(settings, onPhotoChange)
             }
 
             if (item.isBuiltInWidget && onToggleFrameless != null) {

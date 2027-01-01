@@ -332,7 +332,8 @@ object LauncherStateCodec {
                 homeMotion = settings.homeMotion.name,
                 wallpaperDepth = settings.wallpaperDepth.name,
                 weatherOnToday = settings.weatherOnToday,
-                clockFace = settings.clockFace.name
+                clockFace = settings.clockFace.name,
+                photoChange = settings.photoWidgetChange.name
             ),
             usageCounts = usageCounts.filterValues { it > 0 },
             checklist = checklist.map { c ->
@@ -410,6 +411,7 @@ object LauncherStateCodec {
                 wallpaperDepth = enumOrDefault(s.wallpaperDepth, WallpaperDepth.STILL),
                 weatherOnToday = s.weatherOnToday,
                 clockFace = enumOrDefault(s.clockFace, ClockFace.PLAIN),
+                photoWidgetChange = enumOrDefault(s.photoChange, PhotoChange.DROP),
                 themeMode = s.appearance?.let { enumOrDefault(it, ThemeMode.SYSTEM) }
                     ?: if (s.themeMode == ThemeMode.LIGHT.name) ThemeMode.LIGHT else ThemeMode.SYSTEM
             ).let { if (s.wallpaperLensEnabled && !s.clearGlass) it.withGlassClarity(0f) else it }
@@ -795,6 +797,7 @@ private data class LauncherSettingsDto(
     val wallpaperDepth: String = "STILL",
     val weatherOnToday: Boolean = true,
     val clockFace: String = "PLAIN",
+    val photoChange: String = "DROP",
     /** Pole z 5.2.0: „DARK” zapisywało się tam samo, bez wyboru użytkownika, więc czytamy tylko „LIGHT”. */
     val themeMode: String? = null
 )

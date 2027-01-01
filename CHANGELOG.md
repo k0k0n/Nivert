@@ -4,7 +4,17 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.13.2 (194)
+## 7.14.0 (195)
+
+### Added
+- Photo change effects: when the photo frame moves to the next picture, it can now do it in five ways: Drop, Light, Fluted glass, Fly-through or Page. “Random” picks a different one each time. Hold the widget, choose “Edit widget” and see every effect on your own photos. The same choice is in Settings → Widget photos
+
+**Polski**
+
+### Dodano
+- Efekty zmiany zdjęcia: ramka może teraz przejść do następnego zdjęcia na pięć sposobów: Kropla, Światło, Żłobione szkło, Przelot albo Kartka. „Losowo” za każdym razem wybiera inny. Przytrzymaj widżet, wybierz „Edytuj widżet” i zobacz każdy efekt na swoich zdjęciach. Ten sam wybór jest w Ustawienia → Zdjęcia na widżecie
+
+## 7.13.2 (194) – 2026-12-31
 
 ### Fixed
 - On the Today page you can now see your widgets passing under “Search”. The glass used to blur and darken them almost completely, and now they fade only under the word itself. The App Library bar works the same way

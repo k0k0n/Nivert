@@ -62,6 +62,11 @@ internal fun StartStage.ItemEditWindow() {
                 } else {
                     null
                 },
+                onPhotoChange = if (editItem.effectiveWidgets.any { it in PHOTO_WIDGETS }) {
+                    { change -> launcherViewModel.updateSettings { it.copy(photoWidgetChange = change) } }
+                } else {
+                    null
+                },
                 onToggleFrameless = if (editItem.isBuiltInWidget) {
                     {
                         val updated = TileGridEngine.toggleWidgetFrameless(state, editItem.id)

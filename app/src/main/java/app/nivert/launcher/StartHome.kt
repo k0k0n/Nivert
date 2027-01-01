@@ -872,6 +872,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
         folderFiles,
         settings.photoWidgetAutoRotate,
         settings.photoWidgetSeconds,
+        settings.photoWidgetChange,
         state.stepGoal,
         state.screenLimitMin,
         state.habits,
@@ -897,6 +898,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
             photoFolder = folder != null && !folderFiles.isNullOrEmpty(),
             photoAutoRotate = settings.photoWidgetAutoRotate,
             photoSeconds = settings.photoWidgetSeconds,
+            photoChange = settings.photoWidgetChange,
             onPickPhotoWidgetImages = {
                 launchers.widgetPhotos.launch(ONLY_PHOTOS)
             },
