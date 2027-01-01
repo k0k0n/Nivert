@@ -69,7 +69,12 @@ data class MediaPlaybackData(
     val speed: Float = 1f,
     /** Radio i transmisje na żywo nie dają się przewijać. */
     val canSeek: Boolean = false
-)
+) {
+    /** Przy zmianie utworu odtwarzacz podaje najpierw sam tytuł, a okładkę chwilę później. Do tego czasu zostaje poprzednia. */
+    internal fun keepingArtOf(before: MediaPlaybackData): MediaPlaybackData =
+        if (artBitmap != null || before.artBitmap == null || !hasActiveSession || packageName != before.packageName) this
+        else copy(artBitmap = before.artBitmap, ambientColor1 = before.ambientColor1, ambientColor2 = before.ambientColor2)
+}
 
 internal object MediaClock {
     /** Odtwarzacz podaje miejsce w utworze z chwili [reportedAtMs], czasem sprzed kilku minut. */
@@ -224,8 +229,27 @@ object MediaHub {
             return
         }
         missed = false
-        _playback.value = if (controller == null) MediaPlaybackData() else read(controller)
+        publish(if (controller == null) MediaPlaybackData() else read(controller))
     }
+
+    /** Utwór naprawdę nie ma okładki: poprzednia znika. */
+    private val dropArt = Runnable {
+        _playback.value = _playback.value.copy(artBitmap = null, ambientColor1 = null, ambientColor2 = null)
+    }
+
+    private fun publish(fresh: MediaPlaybackData) {
+        val before = _playback.value
+        val next = fresh.keepingArtOf(before)
+        val isWaiting = next !== fresh
+        // Kolejne zgłoszenia tego samego utworu nie przedłużają czekania.
+        if (!isWaiting || fresh.title != before.title || !mainHandler.hasCallbacks(dropArt)) {
+            mainHandler.removeCallbacks(dropArt)
+            if (isWaiting) mainHandler.postDelayed(dropArt, ART_WAIT_MS)
+        }
+        _playback.value = next
+    }
+
+    private const val ART_WAIT_MS = 2_500L
 
     /** Pulpit znów widać. Okładka jest duża, więc czyta się ją poza głównym wątkiem, żeby nie zabrała pierwszych klatek. */
     fun catchUp() {
@@ -243,7 +267,7 @@ object MediaHub {
             mainHandler.post {
                 if (controller !== activeController) return@post
                 // Odtwarzacz zdążył zgłosić coś nowszego.
-                if (_playback.value === before) _playback.value = fresh else syncFromController(controller)
+                if (_playback.value === before) publish(fresh) else syncFromController(controller)
             }
         }
     }

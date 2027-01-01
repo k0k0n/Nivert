@@ -4,7 +4,19 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.15.0 (196)
+## 7.15.1 (197)
+
+### Fixed
+- The cover effect now also plays when you skip to the next track. Players send the title first and the cover a moment later, and in that gap Nivert removed the old cover, so the new one appeared without the effect
+- The widget and the island no longer flash an empty cover between tracks
+
+**Polski**
+
+### Naprawiono
+- Efekt zmiany okładki działa także przy przełączaniu utworów. Odtwarzacze podają najpierw tytuł, a okładkę chwilę później, i w tej przerwie Nivert usuwał starą okładkę, więc nowa pojawiała się bez efektu
+- Widżet i wyspa nie pokazują już na moment pustej okładki między utworami
+
+## 7.15.0 (196) – 2027-01-01
 
 ### Added
 - Covers in music now change with an effect when the next track starts: Drop, Light, Fluted glass, Fly-through or Page, the same one you chose for photos
