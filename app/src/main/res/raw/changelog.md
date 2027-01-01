@@ -1,2 +1,7 @@
 ### Added
-- Photo change effects: when the photo frame moves to the next picture, it can now do it in five ways: Drop, Light, Fluted glass, Fly-through or Page. “Random” picks a different one each time. Hold the widget, choose “Edit widget” and see every effect on your own photos. The same choice is in Settings → Widget photos
+- Covers in music now change with an effect when the next track starts: Drop, Light, Fluted glass, Fly-through or Page, the same one you chose for photos
+- “Edit widget” on the Today page: hold the photo frame, music or the wide clock to choose its look right there. On the home screen the music widget has this choice too
+
+### Updated
+- Nivert uses less battery while music plays. The island at the top was redrawn about 75 times a second through the whole track, and now it is about 8
+- The light in music and in the timer moves only as often as you can see it, and the equalizer bars slow down when nobody touches the screen and stop on battery saver

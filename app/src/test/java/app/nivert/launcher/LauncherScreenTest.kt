@@ -882,6 +882,65 @@ class LauncherScreenTest {
         }
     }
 
+    /** Ile razy na sekundę coś się zmienia, gdy nikt nie dotyka ekranu. Każda taka zmiana to rysowanie i bateria. */
+    private fun changesPerSecond(): Float {
+        pass(ScreenRest.REST_MS + 2_000L)
+        var changes = 0
+        val watch = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { changed, _ -> if (changed.isNotEmpty()) changes++ }
+        repeat(600) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            rule.mainClock.advanceTimeByFrame()
+        }
+        watch.dispose()
+        return changes / 9.6f
+    }
+
+    /** Wyspa z muzyką odświeżała się w kółko co klatkę przez cały utwór, bo sama zmieniała to, co czytała. */
+    @Test fun restingHomeIsQuietAlsoWithMusic() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        model.updateState(model.state.value.let { now ->
+            now.copy(items = now.items.filter { it.page != 0 } + HomeItem(id = "zegar", page = 0, col = 0, row = 0, widgetType = WidgetType.CLOCK_WIDE) + HomeItem(id = "kroki", page = 0, col = 0, row = 2, widgetType = WidgetType.STEPS_SMALL))
+        })
+        pass(1_000)
+        val quiet = changesPerSecond()
+        assertTrue("stojący pulpit: $quiet/s", quiet < 1f)
+        fun <T> flow(hub: Any, name: String): kotlinx.coroutines.flow.MutableStateFlow<T> {
+            @Suppress("UNCHECKED_CAST")
+            return hub.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(hub) as kotlinx.coroutines.flow.MutableStateFlow<T>
+        }
+        val playback = flow<MediaPlaybackData>(MediaHub, "_playback")
+        flow<Boolean>(NotificationHub, "_isConnected").value = true
+        pass(1_000)
+        playback.value = MediaPlaybackData(title = "Utwór", artist = "Zespół", packageName = "app.1", isPlaying = true, hasActiveSession = true, positionMs = 1_000, durationMs = 200_000, positionUpdateElapsedMs = android.os.SystemClock.elapsedRealtime())
+        pass(1_500)
+        assertShown("Utwór")
+        val music = changesPerSecond()
+        // Sam korektor to najwyżej 15 zmian na sekundę, a odświeżanie w kółko dawało 76.
+        assertTrue("muzyka w wyspie: $music/s", music in 2f..20f)
+        playback.value = MediaPlaybackData()
+        flow<Boolean>(NotificationHub, "_isConnected").value = false
+    }
+
+    /** Na stronie Dzisiaj nie dało się dojść do wyglądu widżetu. */
+    @Test fun todayWidgetHasItsLookInTheMenu() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        model.updateState(model.state.value.copy(todayWidgets = listOf(TodayWidgetEntry("z", WidgetType.PHOTO_WIDE), TodayWidgetEntry("k", WidgetType.CURRENCY_WIDE))))
+        swipe(LEFT, RIGHT)
+        pass(1_000)
+        hold("Dotknij, aby wybrać zdjęcia")
+        pass(1_000)
+        tap("Edytuj widżet")
+        pass(1_500)
+        assertShown("Efekt zmiany zdjęcia", "Losowo")
+        tap("Kartka")
+        pass(500)
+        assertEquals(PhotoChange.PAGE, model.state.value.settings.photoWidgetChange)
+        back()
+        pass(800)
+        assertHidden("Losowo")
+    }
+
     private val gyroscope = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR)
 
     /** Telefon przechylony mocno w prawo i w dół (1) albo w lewo i w górę (-1). */

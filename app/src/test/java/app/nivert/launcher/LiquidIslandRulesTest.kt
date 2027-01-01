@@ -157,4 +157,17 @@ class IncomingRulesTest {
         // Połączenie przychodzące nadal chowa wyspę na czas dymka.
         assertTrue(IncomingRules.showsHeadsUp(msg.copy(category = "call", ongoing = true)))
     }
+
+    @Test
+    fun playingMusicDoesNotNeedAClock() {
+        fun needs(activities: List<IslandActivity> = emptyList(), lingers: Boolean = false, expanded: Boolean = false, waits: Boolean = false) =
+            LiquidIslandRules.needsClock(activities, lingers, expanded, waits)
+        val call = IslandActivity("k", "p", IslandKind.CALL, "Rozmowa", chronometerBaseMs = 1_000L)
+        assertFalse("zwinięta wyspa z muzyką", needs())
+        assertFalse("postęp bez licznika", needs(listOf(call.copy(chronometerBaseMs = null))))
+        assertTrue("licznik rozmowy", needs(listOf(call)))
+        assertTrue("wstrzymana muzyka ma zniknąć", needs(lingers = true))
+        assertTrue("pasek na karcie", needs(expanded = true))
+        assertTrue("wiadomość ma się schować", needs(waits = true))
+    }
 }

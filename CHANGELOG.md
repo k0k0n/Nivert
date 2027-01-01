@@ -4,7 +4,27 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.14.0 (195)
+## 7.15.0 (196)
+
+### Added
+- Covers in music now change with an effect when the next track starts: Drop, Light, Fluted glass, Fly-through or Page, the same one you chose for photos
+- “Edit widget” on the Today page: hold the photo frame, music or the wide clock to choose its look right there. On the home screen the music widget has this choice too
+
+### Updated
+- Nivert uses less battery while music plays. The island at the top was redrawn about 75 times a second through the whole track, and now it is about 8
+- The light in music and in the timer moves only as often as you can see it, and the equalizer bars slow down when nobody touches the screen and stop on battery saver
+
+**Polski**
+
+### Dodano
+- Okładki w muzyce zmieniają się z efektem, gdy zaczyna się następny utwór: Kropla, Światło, Żłobione szkło, Przelot albo Kartka, ten sam, który wybierzesz dla zdjęć
+- „Edytuj widżet” na stronie Dzisiaj: przytrzymaj ramkę zdjęć, muzykę albo szeroki zegar i wybierz wygląd od razu na miejscu. Na pulpicie ten wybór ma teraz także widżet muzyki
+
+### Zaktualizowano
+- Nivert zużywa mniej baterii, gdy gra muzyka. Wyspa na górze odświeżała się około 75 razy na sekundę przez cały utwór, a teraz około 8
+- Światło w muzyce i minutniku przesuwa się tylko tak często, jak to widać, a paski korektora zwalniają, gdy nikt nie dotyka ekranu, i stają przy oszczędzaniu baterii
+
+## 7.14.0 (195) – 2027-01-01
 
 ### Added
 - Photo change effects: when the photo frame moves to the next picture, it can now do it in five ways: Drop, Light, Fluted glass, Fly-through or Page. “Random” picks a different one each time. Hold the widget, choose “Edit widget” and see every effect on your own photos. The same choice is in Settings → Widget photos

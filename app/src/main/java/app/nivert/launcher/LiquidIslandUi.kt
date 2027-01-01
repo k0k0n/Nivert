@@ -130,9 +130,16 @@ internal fun LiquidIslandHost(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val hasCandidates = notifActivities.isNotEmpty() || media.hasActiveSession || incoming != null ||
         headsUpUntil > System.currentTimeMillis()
-    LaunchedEffect(visible, hasCandidates, incoming?.key, headsUpUntil) {
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val showsMedia = LiquidIslandRules.shouldShowMedia(media.hasActiveSession, media.title, media.isPlaying, lastPlayingAt, now)
+    // Sekundy liczą się tylko wtedy, gdy coś na wyspie od nich zależy. Grająca muzyka w zwiniętej wyspie ich nie potrzebuje.
+    val needsClock = visible && hasCandidates && LiquidIslandRules.needsClock(
+        notifActivities, lingers = showsMedia && !media.isPlaying, expanded, waits = incoming != null || headsUpUntil > now
+    )
+    LaunchedEffect(needsClock, incoming?.key, headsUpUntil) {
         now = System.currentTimeMillis()
-        if (visible && hasCandidates) lifecycleOwner.whileOnTop {
+        if (needsClock) lifecycleOwner.whileOnTop {
             while (true) {
                 now = System.currentTimeMillis()
                 delay(1000L)
@@ -140,9 +147,8 @@ internal fun LiquidIslandHost(
         }
     }
 
-    val mediaActivity = if (
-        LiquidIslandRules.shouldShowMedia(media.hasActiveSession, media.title, media.isPlaying, lastPlayingAt, now)
-    ) {
+    // Miejsce w utworze zmienia się z każdą milisekundą, więc liczy się tylko razem z [now].
+    val mediaActivity = remember(media, lastPlayingAt, now, showsMedia) { if (showsMedia) {
         val elapsedSinceUpdate = if (media.isPlaying && media.positionUpdateElapsedMs > 0L) {
             ((SystemClock.elapsedRealtime() - media.positionUpdateElapsedMs) * media.speed).toLong()
         } else {
@@ -161,9 +167,7 @@ internal fun LiquidIslandHost(
         )
     } else {
         null
-    }
-    var selectedKey by remember { mutableStateOf<String?>(null) }
-    var expanded by remember { mutableStateOf(false) }
+    } }
 
     // Nowe powiadomienie: po systemowym dymku wisi na wyspie VISIBLE_MS, a rozwinięte — do zamknięcia.
     val incomingExpanded = expanded && incoming != null && selectedKey.let { it == null || it == incoming.key }
@@ -373,11 +377,14 @@ internal fun LiquidIslandHost(
     }
 }
 
+private class Last<T>(var value: T?)
+
 /** Ostatnia niepusta wartość: trzyma treść na czas animacji wyjścia. */
 @Composable
 private fun <T : Any> rememberLast(value: T?): T? {
-    val holder = remember { mutableStateOf(value) }
-    if (value != null && holder.value != value) holder.value = value
+    // Zwykłe pole, a nie stan: zapis stanu w czasie składania wywoływał następne składanie i wyspa z muzyką robiła to co klatkę.
+    val holder = remember { Last(value) }
+    if (value != null) holder.value = value
     return value ?: holder.value
 }
 

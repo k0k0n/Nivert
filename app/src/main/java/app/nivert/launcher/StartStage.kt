@@ -68,6 +68,7 @@ internal class StartStage(
     var widgetPickerDestination by mutableStateOf(NativeWidgetDestination.HOME)
     var showDockPicker by overlays.flag(StartOverlay.DockPicker)
     var editingItemId by overlays.slot(StartOverlay.EditItem::class, { it.itemId }, { StartOverlay.EditItem(it) })
+    var todayLook by overlays.slot(StartOverlay.EditTodayLook::class, { it.type }, { StartOverlay.EditTodayLook(it) })
     var openFolderId by overlays.slot(StartOverlay.Folder::class, { it.folderId }, { StartOverlay.Folder(it) })
     var openFolderInEditMode by mutableStateOf(false)
     var hapticTarget by overlays.slot(StartOverlay.HapticMenu::class, { it.target }, { StartOverlay.HapticMenu(it) })

@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlin.math.abs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -130,6 +134,7 @@ object DesktopCalculatorState {
 internal fun MusicSmallWidget(
     media: MediaPlaybackData,
     place: MusicPlace,
+    change: PhotoChange,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -160,12 +165,7 @@ internal fun MusicSmallWidget(
                     .border(0.8.dp, LiquidColors.inkLine(alpha = 0.35f), RoundedCornerShape(12.dp))
             ) {
                 if (media.artBitmap != null) {
-                    Image(
-                        bitmap = media.artBitmap,
-                        contentDescription = media.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    MusicCover(media.artBitmap, media.title, change)
                 } else {
                     LiquidIcon(LiquidIconKind.MUSIC_NOTE, size = 19.dp, tint = LiquidColors.Ink)
                 }
@@ -218,6 +218,7 @@ internal fun MusicSmallWidget(
 internal fun MusicWideWidget(
     media: MediaPlaybackData,
     place: MusicPlace,
+    change: PhotoChange,
     hasNotificationAccess: Boolean,
     isEditMode: Boolean,
     onLaunchApp: (String) -> Unit,
@@ -246,12 +247,7 @@ internal fun MusicWideWidget(
                 .border(1.dp, LiquidColors.inkLine(alpha = 0.42f), RoundedCornerShape(18.dp))
         ) {
             if (media.artBitmap != null) {
-                Image(
-                    bitmap = media.artBitmap,
-                    contentDescription = media.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                MusicCover(media.artBitmap, media.title, change)
             } else {
                 LiquidIcon(LiquidIconKind.MUSIC_NOTE, size = 32.dp, tint = LiquidColors.Ink)
             }
@@ -309,6 +305,30 @@ internal fun MusicWideWidget(
                 }
             }
         }
+    }
+}
+
+/** Okładka zmienia się z utworem tym samym efektem co zdjęcia w ramce. */
+@Composable
+private fun MusicCover(art: ImageBitmap, title: String, change: PhotoChange) =
+    PhotoDrop(art, title, from = { null }, Modifier.fillMaxSize(), change, isSame = CoverMatch::same)
+
+/** Odtwarzacze wysyłają tę samą okładkę po kilka razy, także w innym rozmiarze. */
+internal object CoverMatch {
+    private const val SIDE = 8
+    private const val CLOSE = 7
+
+    fun same(a: ImageBitmap, b: ImageBitmap): Boolean {
+        val one = tiny(a)
+        val two = tiny(b)
+        var sum = 0
+        for (i in one.indices) for (shift in intArrayOf(0, 8, 16)) sum += abs((one[i] shr shift and 0xFF) - (two[i] shr shift and 0xFF))
+        return sum / (one.size * 3) < CLOSE
+    }
+
+    private fun tiny(image: ImageBitmap): IntArray {
+        val small = Bitmap.createScaledBitmap(image.asAndroidBitmap(), SIDE, SIDE, true)
+        return IntArray(SIDE * SIDE).also { small.getPixels(it, 0, SIDE, 0, 0, SIDE, SIDE) }
     }
 }
 

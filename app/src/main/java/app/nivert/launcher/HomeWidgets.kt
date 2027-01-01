@@ -1142,6 +1142,7 @@ fun WidgetCard(
                 WidgetType.MUSIC_SMALL -> MusicSmallWidget(
                     media = localMediaData ?: MediaPlaybackData(),
                     place = musicPlace,
+                    change = settings.photoWidgetChange,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,
@@ -1151,6 +1152,7 @@ fun WidgetCard(
                 WidgetType.MUSIC_WIDE -> MusicWideWidget(
                     media = localMediaData ?: MediaPlaybackData(),
                     place = musicPlace,
+                    change = settings.photoWidgetChange,
                     hasNotificationAccess = hasNotificationAccess,
                     isEditMode = isEditMode,
                     onLaunchApp = onLaunchApp,

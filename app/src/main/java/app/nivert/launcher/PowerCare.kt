@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,14 @@ internal object LiveTicks {
     /** Słupkom korektora wystarcza 15 klatek na sekundę zamiast pełnego odświeżania ekranu. */
     const val EQUALIZER_FRAME_MS = 66L
 
+    /** Zawijane po wspólnej wielokrotności okresów, żeby nie tracić dokładności. */
+    fun equalizerAt(uptimeMs: Long): Float = (uptimeMs % 5_712_000L).toFloat()
+
+    /** Co ile ms przesuwać światło w karcie, które całą drogę przechodzi w [wholeMs]: częściej i tak nie widać różnicy. */
+    fun lightStep(wholeMs: Float, longest: Long): Long = (wholeMs / LIGHT_STEPS).toLong().coerceIn(125L, longest)
+
+    private const val LIGHT_STEPS = 1_400f
+
     /** Pełna minuta to też granica minut każdej strefy, więc wystarczy zegar UTC. */
     fun untilNextMinute(nowMs: Long): Long = 60_000L - nowMs.mod(60_000L)
 
@@ -67,17 +76,23 @@ internal object LiveTicks {
         abs((ms / halfPeriodMs + shift) % 2f - 1f)
 }
 
-/** Czas w ms dla korektora muzyki. Stoi, gdy launcher jest w tle albo animacje są wyłączone. */
+/**
+ * Czas w ms dla korektora muzyki. Stoi, gdy launcher jest w tle, strony nie widać, bateria jest oszczędzana albo animacje są wyłączone.
+ * Gdy nikt nie dotyka ekranu, chodzi dwa razy rzadziej. Wszystkie korektory biorą ten sam czas, więc ruszają się w jednej klatce.
+ */
 @Composable
 internal fun rememberEqualizerClock(): State<Float> {
-    val clock = remember { mutableFloatStateOf(0f) }
+    val clock = remember { mutableFloatStateOf(LiveTicks.equalizerAt(SystemClock.uptimeMillis())) }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) {
-        owner.whileOnTop {
+    val seen = LocalPageSeen.current
+    val resting = LocalScreenResting.current
+    val saving = LocalLightLook.current
+    LaunchedEffect(owner, seen, saving) {
+        if (!saving) owner.whileSeen(seen) {
             while (ValueAnimator.areAnimatorsEnabled()) {
-                delay(LiveTicks.EQUALIZER_FRAME_MS)
-                // Zawijane po wspólnej wielokrotności okresów, żeby nie tracić dokładności.
-                clock.floatValue = (clock.floatValue + LiveTicks.EQUALIZER_FRAME_MS) % 5_712_000f
+                val frame = LiveTicks.EQUALIZER_FRAME_MS * if (resting()) 2 else 1
+                delay(frame - SystemClock.uptimeMillis() % frame)
+                clock.floatValue = LiveTicks.equalizerAt(SystemClock.uptimeMillis())
             }
         }
     }

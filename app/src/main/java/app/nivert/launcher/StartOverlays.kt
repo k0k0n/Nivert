@@ -45,6 +45,8 @@ internal sealed interface StartOverlay {
     data class LibraryCategory(val category: AppLibraryCategory) : StartOverlay
     data class Folder(val folderId: String) : StartOverlay
     data class EditItem(val itemId: String) : StartOverlay
+    /** Wygląd widżetu ze strony Dzisiaj, zob. [WidgetLook]. */
+    data class EditTodayLook(val type: WidgetType) : StartOverlay
     /** Karta wyrastająca z widżetu, który stoi w [from]. Null = nie wiadomo skąd. */
     data class Card(val kind: CardKind, val from: Rect?) : StartOverlay
     /** Zdjęcie z ramki na całym ekranie. [turn] mówi ramce, na którym się skończyło. */
@@ -77,8 +79,9 @@ internal fun StartOverlay.backPriority(): Int = when (this) {
     is StartOverlay.LibraryCategory -> 17
     is StartOverlay.Folder -> 18
     is StartOverlay.EditItem -> 19
-    is StartOverlay.Photo -> 20
-    StartOverlay.Guide -> 21
+    is StartOverlay.EditTodayLook -> 20
+    is StartOverlay.Photo -> 21
+    StartOverlay.Guide -> 22
 }
 
 /**

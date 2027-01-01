@@ -69,9 +69,12 @@ internal object PhotoDrops {
     }
 }
 
-/** [from]: miejsce ostatniego dotknięcia albo null, gdy zdjęcie zmieniło się samo (wtedy kropla rośnie od środka). */
+/**
+ * [from]: miejsce ostatniego dotknięcia albo null, gdy zdjęcie zmieniło się samo (wtedy kropla rośnie od środka).
+ * Zdjęcia, które są dla [isSame] takie same, zamieniają się bez efektu.
+ */
 @Composable
-internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offset?, modifier: Modifier = Modifier, change: PhotoChange = PhotoChange.DROP) {
+internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offset?, modifier: Modifier = Modifier, change: PhotoChange = PhotoChange.DROP, isSame: (ImageBitmap, ImageBitmap) -> Boolean = { _, _ -> false }) {
     val drops = remember { mutableStateListOf(Drop(photo, null, 1f)) }
     val scope = rememberCoroutineScope()
     val glass = LocalLiquidLens.current && lensSupported()
@@ -82,6 +85,11 @@ internal fun PhotoDrop(photo: ImageBitmap, description: String, from: () -> Offs
     LaunchedEffect(photo) {
         wanted[0] = photo
         if (drops.last().photo === photo) return@LaunchedEffect
+        if (isSame(drops.last().photo, photo)) {
+            // Ten sam obraz w nowym pliku: podmienia się po cichu.
+            if (drops.last().grow.value >= 1f) drops[drops.lastIndex] = Drop(photo, null, 1f)
+            return@LaunchedEffect
+        }
         val kind = change.pick(last[0])
         last[0] = kind
         val drop = Drop(photo, from(), 0f, kind)

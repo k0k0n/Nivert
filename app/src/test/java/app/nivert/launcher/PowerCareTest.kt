@@ -29,4 +29,12 @@ class PowerCareTest {
         assertTrue(values.all { it in 0f..1f })
         assertTrue(values.max() - values.min() > 0.8f)
     }
+
+    @Test
+    fun lightMovesOnlyAsOftenAsItCanBeSeen() {
+        assertEquals("krótki utwór", 125L, LiveTicks.lightStep(60_000f, 500L))
+        assertEquals("zwykły utwór", 152L, LiveTicks.lightStep(214_000f, 500L))
+        assertEquals("podcast, ale napis z czasem idzie co sekundę", 500L, LiveTicks.lightStep(3_600_000f, 500L))
+        assertEquals("korektory mają wspólny czas", LiveTicks.equalizerAt(66L), LiveTicks.equalizerAt(66L + 5_712_000L), 0f)
+    }
 }

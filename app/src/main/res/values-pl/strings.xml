@@ -1303,8 +1303,10 @@
     <string name="reset_timer">Ustaw od nowa</string>
     <string name="delete_last">Usuń ostatni znak</string>
     <string name="photo_change">Efekt zmiany zdjęcia</string>
-    <string name="photo_change_where">Dla każdej ramki ze zdjęciami. Zmienisz go też w edycji samego widżetu.</string>
-    <string name="photo_change_where_simple">Dla każdej ramki ze zdjęciami. Zmienisz go też w edycji samego widżetu. Na tej wersji Androida efekty są prostsze.</string>
+    <string name="cover_change">Efekt zmiany okładki</string>
+    <string name="photo_and_cover_change">Zdjęcia w ramce i okładki w muzyce zmieniają się tak samo.</string>
+    <string name="photo_change_where">Dla każdej ramki ze zdjęciami i dla okładek w muzyce. Zmienisz go też w edycji samego widżetu.</string>
+    <string name="photo_change_where_simple">Dla każdej ramki ze zdjęciami i dla okładek w muzyce. Zmienisz go też w edycji samego widżetu. Na tej wersji Androida efekty są prostsze.</string>
     <string name="photo_change_drop">Kropla</string>
     <string name="photo_change_light">Światło</string>
     <string name="photo_change_ribs">Żłobione szkło</string>

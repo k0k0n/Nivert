@@ -50,7 +50,8 @@ internal object MusicTime {
     }
 }
 
-private const val TICK_MS = 125L
+/** Napis z czasem zmienia się co sekundę i nie może się spóźniać. */
+private const val LONGEST_TICK_MS = 500L
 private const val SAVING_TICK_MS = 1000L
 
 @Composable
@@ -74,7 +75,7 @@ internal fun rememberMusicPlace(media: MediaPlaybackData, active: Boolean): Musi
             if (abs(now() - place.fraction) > 0.01f) glideTo(place.fraction, { now() }) { place.fraction = it }
             place.fraction = now()
             while (media.isPlaying && media.durationMs > 0L) {
-                delay(if (saving) SAVING_TICK_MS else TICK_MS)
+                delay(if (saving) SAVING_TICK_MS else LiveTicks.lightStep(media.durationMs / media.speed.coerceAtLeast(0.1f), LONGEST_TICK_MS))
                 place.fraction = now()
             }
         }

@@ -125,6 +125,7 @@ fun StartScreen(
                 WidgetPickerWindow()
                 WidgetCreatorWindow()
                 ItemEditWindow()
+                TodayLookWindow()
                 DockPickerWindow()
                 PageOverviewWindow()
                 HiddenVaultWindow()

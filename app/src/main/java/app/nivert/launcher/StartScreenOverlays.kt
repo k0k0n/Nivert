@@ -122,6 +122,7 @@ internal fun StartScreenHapticOverlay(
     onOpenFolderEdit: (String) -> Unit,
     onEditWidgetItem: (String) -> Unit,
     onEditBlocks: (CreatorTarget) -> Unit,
+    onEditTodayLook: (WidgetType) -> Unit,
     onUpdateState: (LauncherState) -> Unit,
     onCloseLibraryCategory: () -> Unit,
     onMoveToLibraryCategory: (String) -> Unit = {},
@@ -405,7 +406,7 @@ internal fun StartScreenHapticOverlay(
                                 settings = settings,
                                 anchorBounds = target.anchorBounds,
                                 editModeLabel = str(R.string.edit_today_page),
-                                editItemLabel = str(R.string.edit_blocks),
+                                editItemLabel = if (entry.own != null) str(R.string.edit_blocks) else null,
                                 onResizeLabel = if (entry.canCycleSize()) {
                                     str(R.string.resize, entry.colSpan, entry.rowSpan)
                                 } else {
@@ -417,7 +418,11 @@ internal fun StartScreenHapticOverlay(
                                 onDismiss = onDismiss,
                                 onEnterEditMode = onEnterTodayEditMode,
                                 onOpenSettings = onOpenSettings,
-                                onEditItemOptions = if (entry.own != null) ({ onEditBlocks(CreatorTarget.OnToday(entry.id)) }) else null,
+                                onEditItemOptions = when {
+                                    entry.own != null -> ({ onEditBlocks(CreatorTarget.OnToday(entry.id)) })
+                                    WidgetLook.has(entry.builtInType) -> ({ entry.builtInType?.let(onEditTodayLook) })
+                                    else -> null
+                                },
                                 onResize = if (entry.canCycleSize()) {
                                     {
                                         val resized = entry.cycledSize()

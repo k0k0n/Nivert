@@ -51,7 +51,6 @@ internal fun timerColor(timer: TimerState): Color = when {
 
 internal val LIGHT_BLUE = Color(0xFF35AEFF)
 
-private const val TICK_MS = 125L
 /** Stoper przechodzi całą kartę w minutę, więc przy rzadszych krokach krawędź by skakała. */
 private const val WATCH_TICK_MS = 50L
 private const val SAVING_TICK_MS = 1000L
@@ -82,7 +81,12 @@ internal fun Modifier.timerInLight(corner: Dp, active: Boolean): Modifier {
                 if (abs(TimerHub.level() - level) > 0.02f) glideTo(level, { TimerHub.level() }) { level = it }
                 level = TimerHub.level()
                 if (still != null) break
-                delay(if (saving) SAVING_TICK_MS else if (isWatch) WATCH_TICK_MS else TICK_MS)
+                delay(if (saving) SAVING_TICK_MS else if (isWatch) WATCH_TICK_MS else {
+                    // Długie odliczanie przesuwa światło ledwo co: po godzinie zostaje z tego ułamek rysowania.
+                    val state = TimerHub.state.value
+                    val road = if (state.mode == TimerMode.TIMER) TimerLevel.of(state.totalSeconds / 60f) else 1f
+                    LiveTicks.lightStep(state.totalSeconds * 1000f / road.coerceAtLeast(0.01f), SAVING_TICK_MS)
+                })
             }
         }
     }

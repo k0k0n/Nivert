@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -163,4 +164,27 @@ class PhotoDropTest {
     }
 
     @Test fun changeShadersAreAccepted() = moves.forEach { assertNotNull("$it", lensShader(it.shader!!)) }
+
+    /** Odtwarzacz wysyła tę samą okładkę kilka razy. Efekt ma być tylko przy innej. */
+    @Test fun sameCoverIsSwappedQuietly() {
+        rule.mainClock.autoAdvance = false
+        fun cover(side: Int, left: Int, right: Int) = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(left); Canvas(this).drawRect(side / 2f, 0f, side.toFloat(), side.toFloat(), android.graphics.Paint().apply { color = right })
+        }.asImageBitmap()
+        assertTrue(CoverMatch.same(cover(220, Color.RED, Color.BLUE), cover(160, Color.RED, Color.BLUE)))
+        assertFalse(CoverMatch.same(cover(220, Color.RED, Color.BLUE), cover(220, Color.BLUE, Color.RED)))
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        var photo by mutableStateOf(cover(220, Color.RED, Color.BLUE))
+        var changes = 0
+        activity.setContent { PhotoDrop(photo, "", { changes++; null }, Modifier.size(300.dp, 150.dp), PhotoChange.PAGE, CoverMatch::same) }
+        frames(3)
+        photo = cover(160, Color.RED, Color.BLUE)
+        frames(20)
+        assertEquals("ta sama okładka", 0, changes)
+        assertEquals(Color.RED, draw(activity.window.decorView).getPixel(40, 150))
+        photo = cover(220, Color.BLUE, Color.RED)
+        frames(100)
+        assertEquals("następny utwór", 1, changes)
+        assertEquals(Color.BLUE, draw(activity.window.decorView).getPixel(40, 150))
+    }
 }

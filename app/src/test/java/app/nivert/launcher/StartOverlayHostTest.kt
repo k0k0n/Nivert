@@ -27,6 +27,7 @@ class StartOverlayHostTest {
         StartOverlay.LibraryCategory(AppLibraryCategory("c", "Gry", emptyList())),
         StartOverlay.Folder("f1"),
         StartOverlay.EditItem("i1"),
+        StartOverlay.EditTodayLook(WidgetType.PHOTO_SMALL),
         StartOverlay.Card(CardKind.WEATHER, null),
         StartOverlay.Photo(listOf("a"), "a", PhotoTurn(0L), null),
         StartOverlay.Guide
@@ -40,7 +41,7 @@ class StartOverlayHostTest {
         StartOverlay.DockPicker, is StartOverlay.WhatsNew,
         is StartOverlay.CustomizeApp, StartOverlay.HiddenVault, StartOverlay.PageOverview,
         is StartOverlay.LibraryCategory, is StartOverlay.Folder,
-        is StartOverlay.EditItem, is StartOverlay.Card, is StartOverlay.Photo, StartOverlay.Guide -> Unit
+        is StartOverlay.EditItem, is StartOverlay.EditTodayLook, is StartOverlay.Card, is StartOverlay.Photo, StartOverlay.Guide -> Unit
     }
 
     @Test

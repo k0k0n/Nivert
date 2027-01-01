@@ -164,9 +164,8 @@ internal fun ItemEditDialog(
     onMoveToPage: (Int) -> Unit,
     onResizeNativeWidget: ((NativeWidgetSize) -> Unit)?,
     onEditBlocks: (() -> Unit)? = null,
-    hasCalendarAccess: Boolean = false,
-    onClockFace: ((ClockFace) -> Unit)? = null,
-    onPhotoChange: ((PhotoChange) -> Unit)? = null,
+    /** Wybór wyglądu widżetu, zob. [WidgetLookPickers]. */
+    look: (@Composable () -> Unit)? = null,
     onToggleFrameless: (() -> Unit)? = null,
     onAddWidgetToStack: ((WidgetType) -> Unit)?,
     onRemoveWidgetFromStack: ((WidgetType) -> Unit)?,
@@ -281,18 +280,9 @@ internal fun ItemEditDialog(
                 DialogActionTile(text = str(R.string.edit_blocks), onClick = onEditBlocks, modifier = Modifier.fillMaxWidth())
             }
 
-            if (onClockFace != null) {
+            look?.let {
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(str(R.string.clock_face), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                ClockFacePicker(settings.clockFace, settings.weatherLat < 0.0, hasCalendarAccess, onClockFace)
-            }
-
-            if (onPhotoChange != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(str(R.string.photo_change), color = LiquidColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                PhotoChangePicker(settings, onPhotoChange)
+                it()
             }
 
             if (item.isBuiltInWidget && onToggleFrameless != null) {

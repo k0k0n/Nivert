@@ -12,6 +12,19 @@ import kotlinx.coroutines.withContext
 
 // Okna, w których coś się ustawia: ikony, widżety, strony, checklista, nawyki, kopie i profile.
 
+/** To samo dla strony Dzisiaj, gdzie widżet nie ma stron, stosów ani ramki do wyłączenia. */
+@Composable
+internal fun StartStage.TodayLookWindow() {
+    var cached by remember { mutableStateOf<WidgetType?>(null) }
+    LaunchedEffect(todayLook) { if (todayLook != null) cached = todayLook }
+    AnimatedVisibility(visible = todayLook != null, enter = sheetEnter, exit = sheetExit) {
+        val type = todayLook ?: cached
+        if (type != null) SwipeDownToDismissContainer(isVisible = todayLook != null, onDismiss = { todayLook = null }) {
+            WidgetLookDialog(type, settings, hasCalendarAccess, onDismiss = { todayLook = null }) { change -> launcherViewModel.updateSettings(change) }
+        }
+    }
+}
+
 @Composable
 internal fun StartStage.ItemEditWindow() {
     var cachedEditingItem by remember { mutableStateOf<HomeItem?>(null) }
@@ -56,14 +69,8 @@ internal fun StartStage.ItemEditWindow() {
                 } else {
                     null
                 },
-                hasCalendarAccess = hasCalendarAccess,
-                onClockFace = if (WidgetType.CLOCK_WIDE in editItem.effectiveWidgets) {
-                    { face -> launcherViewModel.updateSettings { it.copy(clockFace = face) } }
-                } else {
-                    null
-                },
-                onPhotoChange = if (editItem.effectiveWidgets.any { it in PHOTO_WIDGETS }) {
-                    { change -> launcherViewModel.updateSettings { it.copy(photoWidgetChange = change) } }
+                look = if (editItem.effectiveWidgets.any { WidgetLook.has(it) }) {
+                    { WidgetLookPickers(editItem.effectiveWidgets, settings, hasCalendarAccess) { change -> launcherViewModel.updateSettings(change) } }
                 } else {
                     null
                 },

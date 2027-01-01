@@ -145,6 +145,13 @@ object LiquidIslandRules {
     }
 
     /** Tekst licznika: stoper liczy od bazy w górę, minutnik do bazy w dół. */
+    /**
+     * Czy wyspa musi co sekundę sprawdzać czas: licznik, karta z paskiem postępu, wstrzymana muzyka, która za chwilę zniknie ([lingers]),
+     * albo powiadomienie, które ma się pokazać lub schować ([waits]).
+     */
+    fun needsClock(activities: List<IslandActivity>, lingers: Boolean, expanded: Boolean, waits: Boolean): Boolean =
+        waits || expanded || lingers || activities.any { it.chronometerBaseMs != null }
+
     fun chronometerText(activity: IslandActivity, nowMs: Long): String? {
         val base = activity.chronometerBaseMs ?: return null
         return if (activity.countDown) formatDuration(base - nowMs) else formatDuration(nowMs - base)

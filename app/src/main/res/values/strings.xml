@@ -1268,8 +1268,10 @@
     <string name="reset_timer">Reset</string>
     <string name="delete_last">Delete last character</string>
     <string name="photo_change">Photo change effect</string>
-    <string name="photo_change_where">For every photo frame. You can also change it when editing the widget itself.</string>
-    <string name="photo_change_where_simple">For every photo frame. You can also change it when editing the widget itself. On this Android version the effects are simpler.</string>
+    <string name="cover_change">Cover change effect</string>
+    <string name="photo_and_cover_change">Photos in the frame and covers in music change the same way.</string>
+    <string name="photo_change_where">For every photo frame and for covers in music. You can also change it when editing the widget itself.</string>
+    <string name="photo_change_where_simple">For every photo frame and for covers in music. You can also change it when editing the widget itself. On this Android version the effects are simpler.</string>
     <string name="photo_change_drop">Drop</string>
     <string name="photo_change_light">Light</string>
     <string name="photo_change_ribs">Fluted glass</string>
