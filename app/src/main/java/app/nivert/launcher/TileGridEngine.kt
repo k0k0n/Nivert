@@ -149,7 +149,9 @@ object TileGridEngine {
         val cols = state.settings.gridCols
         var result = moveItemOnPage(state.copy(items = state.items - rest.toSet()), first.id, col, row)
         val lead = result.items.first { it.id == first.id }
-        val cells = (0 until GRID_ROWS * cols).map { (lead.row * cols + lead.col + it) % (GRID_ROWS * cols) }
+        // Najpierw pola za pierwszą ikoną, a gdy strona się kończy, najbliższe przed nią.
+        val at = lead.row * cols + lead.col
+        val cells = (at + 1 until GRID_ROWS * cols) + (at - 1 downTo 0)
         for (item in rest) {
             val onPage = result.items.filter { it.page == first.page }
             val free = cells.firstOrNull { canPlace(onPage, it % cols, it / cols, item.colSpan, item.rowSpan, cols) }

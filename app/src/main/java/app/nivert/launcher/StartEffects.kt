@@ -295,6 +295,7 @@ internal fun StartStage.HandleBack() {
             closed is StartOverlay.Folder -> openFolderInEditMode = false
             closed != null -> Unit
             showHomeLook -> showHomeLook = false
+            dockDrag.parked.isNotEmpty() -> spreadStack()
             isTodayEditMode -> isTodayEditMode = false
             isEditMode -> isEditMode = false
             pagerState.currentPage != 1 || !pagerState.isAligned -> scope.launch { pagerState.animateScrollToPage(1) }

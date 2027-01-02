@@ -4,7 +4,25 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.16.1 (199)
+## 7.16.2 (200)
+
+### Updated
+- Icons you gather now stay together in a stack after you let go, and you choose what happens next: make a folder, place them side by side or remove them from the home screen
+- While the stack is waiting, a simple tap adds more icons, and the whole stack can be picked up and moved again
+
+### Fixed
+- Icons placed side by side near the edge of the page stay close to each other
+
+**Polski**
+
+### Zaktualizowano
+- Zebrane ikony zostają po puszczeniu razem w stosiku, a Ty wybierasz, co dalej: zrobić folder, ułożyć je obok siebie albo usunąć z pulpitu
+- Dopóki stosik czeka, kolejne ikony dokłada zwykłe stuknięcie, a cały stosik można złapać i przenieść jeszcze raz
+
+### Naprawiono
+- Ikony układane obok siebie przy brzegu strony stają blisko siebie
+
+## 7.16.1 (199) – 2027-01-02
 
 ### Added
 - A folder from several icons at once: after you drop the icons you gathered, “Make a folder” appears above the dock for a moment

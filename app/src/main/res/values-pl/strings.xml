@@ -1378,4 +1378,8 @@
     <string name="icons_like_theme">Motyw</string>
     <string name="more_look_settings">Więcej ustawień wyglądu</string>
     <string name="make_a_folder">Zrób folder</string>
+    <string name="stack_title">Wybrane ikony: %1$d</string>
+    <string name="stack_hint">Stuknij kolejne, aby je dodać</string>
+    <string name="stack_side">Obok siebie</string>
+    <string name="stack_remove">Usuń</string>
 </resources>

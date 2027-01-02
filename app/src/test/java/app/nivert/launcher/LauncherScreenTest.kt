@@ -1310,6 +1310,8 @@ class LauncherScreenTest {
     @Test fun secondFingerGathersIcons() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
         fun cell(id: String) = model.state.value.items.first { it.id == id }.let { Triple(it.page, it.col, it.row) }
+        model.updateState(model.state.value.let { it.copy(items = it.items + HomeItem(id = "i7", page = 0, col = 3, row = 2, packageName = "app.7")) })
+        pass(500)
         editMode()
         val screen = rule.onAllNodes(isRoot()).onFirst()
         val lead = place("Apka 0") - Offset(0f, 60f)
@@ -1324,20 +1326,21 @@ class LauncherScreenTest {
         for (i in 1..10) { screen.performTouchInput { updatePointerTo(0, lead + Offset(18f * i, 50f + 10f * i)); move() }; pass(100) }
         screen.performTouchInput { up(0) }
         pass(1_500)
+        // Stosik nie rozpada się sam: zostaje w edycji i czeka na wybór.
         assertEquals(Triple(0, 1, 5), cell("i0"))
-        assertEquals(Triple(0, 2, 5), cell("i1"))
+        assertEquals("i1 dalej leży pod spodem", Triple(0, 1, 4), cell("i1"))
         assertEquals("drugi palec nic nie otworzył", null, launched())
-        assertShown("Gotowe")
-        // Folder powstaje dopiero na życzenie i na miejscu pierwszej ikony.
-        assertShown("Zrób folder")
+        assertShown("Gotowe", "Wybrane ikony: 2", "Zrób folder", "Obok siebie", "Usuń")
+        // Kolejną ikonę dokłada zwykłe stuknięcie.
+        tap("Apka 7")
+        assertShown("Wybrane ikony: 3")
         tap("Zrób folder")
         assertHidden("Zrób folder")
-        assertEquals(listOf("app.0", "app.1"), model.state.value.items.first { it.id == "i0" }.folderPackages)
+        assertEquals(listOf("app.0", "app.1", "app.7"), model.state.value.items.first { it.id == "i0" }.folderPackages)
         assertEquals(Triple(0, 1, 5), cell("i0"))
-        assertTrue(model.state.value.items.none { it.id == "i1" })
     }
 
-    /** Zebrane ikony puszczone na innej ikonie stają obok siebie, a propozycja folderu znika sama. */
+    /** Stosik odłożony na inną ikonę nie robi się folderem, a wyjście z edycji bez wyboru stawia ikony obok siebie. */
     @Test fun gatheredIconsDoNotBecomeAFolderByAccident() {
         val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
         fun app(i: Int, col: Int) = HomeItem(id = "i$i", page = 0, col = col, row = 4, packageName = "app.$i")
@@ -1357,13 +1360,13 @@ class LauncherScreenTest {
         for (i in 1..12) { screen.performTouchInput { updatePointerTo(0, lead + (target - lead) * (i / 12f)); move() }; pass(100) }
         screen.performTouchInput { up(0) }
         pass(1_500)
+        assertShown("Wybrane ikony: 2")
+        tap("Gotowe")
+        assertHidden("Zrób folder")
         assertTrue("żadnego folderu: ${model.state.value.items}", model.state.value.items.none { it.isFolder })
         // W tle mogły dojść pozostałe aplikacje, więc liczy się tylko to, że każda ikona ma swoje pole.
         model.state.value.items.let { all -> assertEquals(all.size, all.map { Triple(it.page, it.col, it.row) }.toSet().size) }
         assertTrue(model.state.value.items.map { it.id }.containsAll(listOf("i0", "i1", "i2")))
-        assertShown("Zrób folder")
-        pass(9_000)
-        assertHidden("Zrób folder")
     }
 
     /** Motyw i ikony zmieniają się z pulpitu, bez wchodzenia w Ustawienia. */

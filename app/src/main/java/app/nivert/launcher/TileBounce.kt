@@ -83,6 +83,7 @@ internal class TileBounce(scope: CoroutineScope, badges: Boolean) {
 
     private var cell: Pair<Int, Int>? = null
     private var carried = Offset.Zero
+    private var wasParked = false
     /** O ile ikona była ostatnio narysowana obok swojego pola jako część stosiku. */
     var packed = Offset.Zero
 
@@ -92,15 +93,24 @@ internal class TileBounce(scope: CoroutineScope, badges: Boolean) {
     val tilt: Float get() = lean.value
 
     /** Element ma nowe pole albo puścił go palec. Rysuje się dalej tam, gdzie był, i stamtąd dojeżdża. */
-    fun at(col: Int, row: Int, stepX: Float, stepY: Float, drag: Offset, isHeld: Boolean, moves: Boolean) {
+    fun at(col: Int, row: Int, stepX: Float, stepY: Float, drag: Offset, isHeld: Boolean, moves: Boolean, parkedAt: Offset? = null) {
         val was = cell
         val now = col to row
         cell = now
         if (isHeld) {
-            if (from != Offset.Zero) rest()
+            if (parkedAt == null) {
+                if (from != Offset.Zero) rest()
+            } else if (!wasParked && packed != Offset.Zero && moves) {
+                // Palec puścił stosik: ikony spod spodu dojeżdżają razem z pierwszą.
+                from = packed - parkedAt
+                left.set(1f)
+                left.to(0f, MOVE)
+            }
+            wasParked = parkedAt != null
             carried = drag
             return
         }
+        wasParked = false
         // Miejsce w stosiku zna tylko warstwa, bo ikona jedzie tam bez składania od nowa.
         var jump = if (packed != Offset.Zero) packed else carried
         packed = Offset.Zero

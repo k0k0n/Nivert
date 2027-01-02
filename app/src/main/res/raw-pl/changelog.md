@@ -1,5 +1,6 @@
-### Dodano
-- Folder z kilku ikon naraz: po odłożeniu zebranych ikon nad dockiem na chwilę pojawia się „Zrób folder”
+### Zaktualizowano
+- Zebrane ikony zostają po puszczeniu razem w stosiku, a Ty wybierasz, co dalej: zrobić folder, ułożyć je obok siebie albo usunąć z pulpitu
+- Dopóki stosik czeka, kolejne ikony dokłada zwykłe stuknięcie, a cały stosik można złapać i przenieść jeszcze raz
 
 ### Naprawiono
-- Zebrane ikony odłożone na inną ikonę nie zamieniają się już same w folder. Stają obok siebie, a do gotowego folderu nadal wpadają
+- Ikony układane obok siebie przy brzegu strony stają blisko siebie

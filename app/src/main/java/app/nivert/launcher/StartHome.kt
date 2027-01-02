@@ -6,14 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +36,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.absoluteValue
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -163,8 +154,7 @@ internal fun StartStage.HomeContent(smartSuggestions: List<Pair<AppInfo, Suggest
             }
             HomePager(metrics, swipeUpPackages, smartSuggestions)
             HomeDock(metrics, swipeUpPackages, Modifier.align(Alignment.BottomCenter))
-            // Tuż nad dockiem, w miejscu „Szukaj” albo kropek stron, więc nie zasłania ikon.
-            FolderOffer(Modifier.align(Alignment.BottomCenter).padding(bottom = (metrics.bottomPadding - 42.dp).coerceAtLeast(0.dp)))
+            StackPanel(Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -211,42 +201,6 @@ internal fun Modifier.pinchToPageOverview(stage: StartStage): Modifier = with(st
             }
         }
 }
-
-/** „Zrób folder” po odłożeniu zebranych ikon. Znika sam, a także gdy zaczyna się coś innego. */
-@Composable
-private fun StartStage.FolderOffer(modifier: Modifier) {
-    val ids = droppedTogether
-    val page = pagerState.currentPage
-    LaunchedEffect(ids) {
-        if (ids.isEmpty()) return@LaunchedEffect
-        delay(FOLDER_OFFER_MS)
-        droppedTogether = emptyList()
-    }
-    LaunchedEffect(page, dockDrag.anyDragging, anyOverlayOpen) {
-        if (dockDrag.anyDragging || anyOverlayOpen || !pagerState.isAligned) droppedTogether = emptyList()
-    }
-    AnimatedVisibility(
-        visible = ids.size > 1,
-        enter = scaleIn(spring(dampingRatio = 0.5f, stiffness = 380f), initialScale = 0.5f) + fadeIn(tween(120)),
-        exit = scaleOut(tween(140), targetScale = 0.8f) + fadeOut(tween(140)),
-        modifier = modifier
-    ) {
-        LiquidPillButton(
-            text = str(R.string.make_a_folder),
-            icon = LiquidIconKind.FOLDER,
-            settings = settings,
-            bold = true,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                updateState(TileGridEngine.folderOf(state, droppedTogether))
-                droppedTogether = emptyList()
-                dockDrag.ripple = TileRipple(dockDrag.pointer, null, 1.8f, pushes = false)
-            }
-        )
-    }
-}
-
-private const val FOLDER_OFFER_MS = 8_000L
 
 /** Pasek edycji: z „Edytuj” wyrasta menu z podpisanymi pozycjami, a „Gotowe” kończy. */
 @Composable
@@ -687,9 +641,10 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 onMoveItem = { id, col, row ->
                     updateState(TileGridEngine.moveItemOnPage(state, id, col, row))
                 },
-                onMoveTogether = { ids, col, row ->
-                    updateState(TileGridEngine.moveTogether(state, ids, col, row))
-                    droppedTogether = ids
+                onParkTogether = { ids, col, row ->
+                    updateState(TileGridEngine.moveItemOnPage(state, ids.first(), col, row))
+                    dockDrag.parked = ids
+                    isEditMode = true
                 },
                 onPreviewMove = { id, col, row ->
                     val moved = TileGridEngine.moveItemOnPage(state, id, col, row).items.filter { it.page == homePage }
@@ -821,24 +776,20 @@ private fun StartStage.HomeDock(metrics: HomeMetrics, swipeUpPackages: Set<Strin
             }
             .pointerInput(Unit) { homeSwipes(this@HomeDock, fromDock = true) }
     ) {
-        // Na czas „Zrób folder” ustępuje mu miejsca.
-        val dots by animateFloatAsState(if (droppedTogether.size > 1) 0f else 1f, tween(140), label = "dots")
-        Box(Modifier.graphicsLayer { alpha = dots }) {
-            SearchPillOrPageDots(
-                pagerState = pagerState,
-                isEditMode = isEditMode,
-                homePageCount = homePageCount,
-                settings = settings,
-                onOpenSearch = { showSearch = true },
-                onOpenPageOverview = { showPageOverview = true },
-                onOpenScreenMenu = { anchor ->
-                    hapticTarget = HapticMenuTarget.ScreenTarget(pagerState.currentPage, anchor)
-                },
-                onJumpToPage = { targetIdx ->
-                    scope.launch { pagerState.animateScrollToPage(targetIdx) }
-                }
-            )
-        }
+        SearchPillOrPageDots(
+            pagerState = pagerState,
+            isEditMode = isEditMode,
+            homePageCount = homePageCount,
+            settings = settings,
+            onOpenSearch = { showSearch = true },
+            onOpenPageOverview = { showPageOverview = true },
+            onOpenScreenMenu = { anchor ->
+                hapticTarget = HapticMenuTarget.ScreenTarget(pagerState.currentPage, anchor)
+            },
+            onJumpToPage = { targetIdx ->
+                scope.launch { pagerState.animateScrollToPage(targetIdx) }
+            }
+        )
 
         CompositionLocalProvider(LocalRimFade provides remember { { homeEntrance.dock } }) { GlassDock(
             dockPackages = state.dockPackages,

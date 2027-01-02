@@ -61,6 +61,7 @@ internal fun StartStage.keepOnlyFirstPageAndSync() {
 }
 
 internal fun StartStage.onHomePressed() {
+    spreadStack()
     val hadOverlayOrEdit = anyOverlayOpen || showHomeLook || isEditMode || isTodayEditMode
     // Home zamyka wszystkie nakładki — także edytory nawyków, kontaktów i profili oraz dialogi kopii,
     // które wcześniej zostawały otwarte, bo nie było ich na tej liście.

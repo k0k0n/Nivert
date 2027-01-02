@@ -20,6 +20,13 @@ class TileBounceTest {
         assertEquals(state.items.size, moved.items.size)
     }
 
+    /** W dolnym rogu nie ma już pól dalej, ale ikony nie mogą uciec na górę strony. */
+    @Test fun gatheredIconsStayCloseInTheCorner() {
+        val state = LauncherState(listOf(app("a", 0, 0), app("b", 1, 0), app("c", 2, 0), app("d", 3, 0)), emptyList(), 1)
+        val moved = TileGridEngine.moveTogether(state, listOf("a", "b", "c", "d"), 2, 5)
+        assertEquals(listOf(Triple(0, 2, 5), Triple(0, 3, 5), Triple(0, 1, 5), Triple(0, 0, 5)), listOf("a", "b", "c", "d").map { cell(moved, it) })
+    }
+
     @Test fun gatheredIconsNeverOverlapOnAFullPage() {
         val full = (0 until TileGridEngine.GRID_ROWS).flatMap { r -> (0 until 4).map { c -> app("$c$r", c, r) } }
         val moved = TileGridEngine.moveTogether(LauncherState(full, emptyList(), 1), listOf("00", "10", "20"), 2, 5)

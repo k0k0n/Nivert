@@ -79,8 +79,8 @@ internal data class HomeGridActions(
     val onItemLongPress: (HomeItem, Rect?) -> Unit,
     val onEmptySpaceLongPress: () -> Unit,
     val onMoveItem: (String, Int, Int) -> Unit,
-    /** Kilka ikon zebranych pod palec. Pierwsza staje na wskazanym polu. */
-    val onMoveTogether: (List<String>, Int, Int) -> Unit = { _, _, _ -> },
+    /** Stosik zebranych ikon odłożony na wskazane pole. Zostaje razem, dopóki ktoś nie wybierze, co z nim zrobić. */
+    val onParkTogether: (List<String>, Int, Int) -> Unit = { _, _, _ -> },
     /** Strona tak, jak wyglądałaby po upuszczeniu. Null, gdy coś musiałoby z niej wypaść. */
     val onPreviewMove: (String, Int, Int) -> List<HomeItem>? = { _, _, _ -> null },
     val onMergeIntoFolder: (List<String>, String) -> Unit,
@@ -232,6 +232,10 @@ internal fun HomePageGrid(
         val overTrash = draggingItemId != null && dockDrag.overTrash
         val overDock = overTrash || (dockDrag.homeDragging && dockDrag.dockTarget != null)
         val draggedItem = pageItems.find { it.id == draggingItemId }
+        // Stosik pod palcem albo odłożony i czekający na decyzję.
+        val parkedItem = if (draggedItem != null) null else pageItems.find { it.id == dockDrag.parked.firstOrNull() }
+        val stackLead = draggedItem ?: parkedItem
+        val stacked: List<String> = if (parkedItem != null) dockDrag.parked.drop(1) else gathered
         val dropPreview = draggedItem?.let { computeDropResult(it, dragOffset) }
         val mergeTargetId = dropPreview?.third?.takeUnless { overDock }
 
@@ -266,6 +270,7 @@ internal fun HomePageGrid(
                 preview = null
                 gathered.clear()
                 latestOnEdgeCross(all, edgeHoverDir)
+                if (all.size > 1) dockDrag.parked = all
             }
         }
 
@@ -352,28 +357,30 @@ internal fun HomePageGrid(
                     val isDragging = item.id == draggingItemId
                     val isMergeTarget = item.id == mergeTargetId
                     key(item.id) {
-                        val place = gathered.indexOf(item.id)
+                        val place = stacked.indexOf(item.id)
                         GridItemSlot(
                             stepX = stepX,
                             stepY = stepY,
                             squeeze = squeeze,
                             moves = moves,
                             // Stosik pod palcem: kolejne ikony wystają coraz dalej, ale od czwartej już tak samo.
-                            isPacked = place >= 0 && draggedItem != null,
+                            isPacked = place >= 0 && stackLead != null,
+                            isParked = parkedItem != null,
                             pack = {
-                                val lead = draggedItem ?: item
+                                val lead = stackLead ?: item
                                 val out = minOf(place + 1, 3) * with(density) { 6.dp.toPx() }
                                 // Palec już puścił, a układ jeszcze się nie zmienił.
-                                if (draggingItemId == null) null else Offset((lead.col - item.col) * stepX + dragOffset.x + out, (lead.row - item.row) * stepY + dragOffset.y + out)
+                                if (draggingItemId == null && parkedItem == null) null else Offset((lead.col - item.col) * stepX + dragOffset.x + out, (lead.row - item.row) * stepY + dragOffset.y + out)
                             },
                             packPlace = place,
-                            packCount = if (isDragging && gathered.isNotEmpty()) gathered.size + 1 else 0,
+                            packCount = if (item.id == stackLead?.id && stacked.isNotEmpty()) stacked.size + 1 else 0,
                             onJoin = {
-                                val lead = draggedItem
-                                if (lead == null || lead.id == item.id) false else {
-                                    if (lead.isApp && item.isApp && item.id !in gathered) {
-                                        gathered += item.id
-                                        dockDrag.gathered = gathered.size + 1
+                                if (stackLead == null || stackLead.id == item.id) false else {
+                                    if (stackLead.isApp && item.isApp && item.id !in stacked) {
+                                        if (parkedItem != null) dockDrag.parked += item.id else {
+                                            gathered += item.id
+                                            dockDrag.gathered = gathered.size + 1
+                                        }
                                         haptics.tick()
                                     }
                                     true
@@ -414,6 +421,9 @@ internal fun HomePageGrid(
                                 dragOffset = Offset.Zero
                                 preview = null
                                 gathered.clear()
+                                // Złapany stosik jedzie dalej w całości.
+                                if (dockDrag.parked.firstOrNull() == item.id) gathered += dockDrag.parked.drop(1)
+                                dockDrag.parked = emptyList()
                                 dockDrag.startHome(currentPage, fitsDock = item.isApp || item.isFolder)
                             },
                             onDragCancel = {
@@ -448,7 +458,7 @@ internal fun HomePageGrid(
                                             latestOnMergeFolder(all - targetId, targetId)
                                         }
                                     } else {
-                                        if (all.size > 1) actions.onMoveTogether(all, c, r) else latestOnMove(item.id, c, r)
+                                        if (all.size > 1) actions.onParkTogether(all, c, r) else latestOnMove(item.id, c, r)
                                         gridCoordinates[0]?.takeIf { it.isAttached }?.let { grid ->
                                             val middle = Offset((c + minOf(item.colSpan, cols) / 2f) * stepX, (r + item.rowSpan / 2f) * stepY)
                                             dockDrag.ripple = TileRipple(grid.localToRoot(middle), item.id, 0.9f, pushes = true)
@@ -476,7 +486,7 @@ internal fun HomePageGrid(
                                 stretch.settle(scope)
                             },
                             onRemoveAppFromHome = { item.packageName?.let { onRemoveAppFromHome(it) } },
-                            onEditTap = { onEditItemTap(item) },
+                            onEditTap = { if (item.id != parkedItem?.id) onEditItemTap(item) },
                             onSwipeUp = if (
                                 (item.isFolder && item.isCoverFolder) ||
                                 (item.isApp && item.packageName != null && item.packageName in swipeUpPackages)
@@ -510,7 +520,8 @@ internal fun HomePageGrid(
                     val item = shownItems[index]
                     val z = when {
                         item.id == draggingItemId || item.id == stretch.id -> 10f
-                        item.id in gathered -> 9f - gathered.indexOf(item.id) * 0.01f
+                        item.id == stackLead?.id -> 9.5f
+                        item.id in stacked -> 9f - stacked.indexOf(item.id) * 0.01f
                         item.id == mergeTargetId -> 5f
                         else -> 0f
                     }
@@ -567,6 +578,7 @@ private fun GridItemSlot(
     /** Gdzie ma stać ikona zebrana pod palec, licząc od jej pola. */
     pack: () -> Offset?,
     isPacked: Boolean,
+    isParked: Boolean,
     packPlace: Int,
     packCount: Int,
     onJoin: () -> Boolean,
@@ -663,7 +675,7 @@ private fun GridItemSlot(
     val density = LocalDensity.current
     val latestPacked by rememberUpdatedState(isPacked)
     val latestPack by rememberUpdatedState(pack)
-    SideEffect { bounce.at(item.col, item.row, stepX, stepY, dragOffset, isDragging || isPacked, moves) }
+    SideEffect { bounce.at(item.col, item.row, stepX, stepY, dragOffset, isDragging || isPacked, moves, if (isPacked && isParked) pack() else null) }
     LaunchedEffect(isPacked) {
         if (isPacked) bounce.gathered.to(1f, TileBounce.GATHER) else bounce.gathered.set(0f)
     }
@@ -991,7 +1003,7 @@ private fun GridItemSlot(
             scaleY = scaleX
         }
         val hasBadges by remember { derivedStateOf { bounce.badge.value > 0.01f } }
-        if ((isEditMode || hasBadges) && !isDragging && !isPacked && (item.isWidget || item.isApp)) {
+        if ((isEditMode || hasBadges) && !isDragging && !isPacked && packCount == 0 && (item.isWidget || item.isApp)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

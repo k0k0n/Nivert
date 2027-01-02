@@ -163,6 +163,9 @@ internal class HomeDockDrag {
     var overTrash by mutableStateOf(false)
         private set
 
+    /** Odłożony stosik ikon, który czeka na wybór, co z nim zrobić. Pierwsza stoi na swoim polu, reszta leży pod nią. */
+    var parked by mutableStateOf<List<String>>(emptyList())
+
     /** Ile ikon jedzie razem pod palcem. */
     var gathered by mutableStateOf(0)
     var ripple by mutableStateOf<TileRipple?>(null)
