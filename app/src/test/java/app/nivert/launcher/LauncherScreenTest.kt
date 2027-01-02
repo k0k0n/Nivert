@@ -1328,6 +1328,42 @@ class LauncherScreenTest {
         assertEquals(Triple(0, 2, 5), cell("i1"))
         assertEquals("drugi palec nic nie otworzył", null, launched())
         assertShown("Gotowe")
+        // Folder powstaje dopiero na życzenie i na miejscu pierwszej ikony.
+        assertShown("Zrób folder")
+        tap("Zrób folder")
+        assertHidden("Zrób folder")
+        assertEquals(listOf("app.0", "app.1"), model.state.value.items.first { it.id == "i0" }.folderPackages)
+        assertEquals(Triple(0, 1, 5), cell("i0"))
+        assertTrue(model.state.value.items.none { it.id == "i1" })
+    }
+
+    /** Zebrane ikony puszczone na innej ikonie stają obok siebie, a propozycja folderu znika sama. */
+    @Test fun gatheredIconsDoNotBecomeAFolderByAccident() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        fun app(i: Int, col: Int) = HomeItem(id = "i$i", page = 0, col = col, row = 4, packageName = "app.$i")
+        model.updateState(model.state.value.copy(items = listOf(app(0, 0), app(1, 1), app(2, 3))))
+        pass(1_000)
+        editMode()
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        val lead = place("Apka 0") - Offset(0f, 60f)
+        val target = place("Apka 2") - Offset(0f, 60f)
+        screen.performTouchInput { down(0, lead) }
+        for (i in 1..5) { screen.performTouchInput { updatePointerTo(0, lead + Offset(0f, 8f * i)); move() }; pass(100) }
+        val other = place("Apka 1") - Offset(0f, 60f)
+        screen.performTouchInput { down(1, other) }
+        pass(100)
+        screen.performTouchInput { up(1) }
+        pass(400)
+        for (i in 1..12) { screen.performTouchInput { updatePointerTo(0, lead + (target - lead) * (i / 12f)); move() }; pass(100) }
+        screen.performTouchInput { up(0) }
+        pass(1_500)
+        assertTrue("żadnego folderu: ${model.state.value.items}", model.state.value.items.none { it.isFolder })
+        // W tle mogły dojść pozostałe aplikacje, więc liczy się tylko to, że każda ikona ma swoje pole.
+        model.state.value.items.let { all -> assertEquals(all.size, all.map { Triple(it.page, it.col, it.row) }.toSet().size) }
+        assertTrue(model.state.value.items.map { it.id }.containsAll(listOf("i0", "i1", "i2")))
+        assertShown("Zrób folder")
+        pass(9_000)
+        assertHidden("Zrób folder")
     }
 
     /** Motyw i ikony zmieniają się z pulpitu, bez wchodzenia w Ustawienia. */

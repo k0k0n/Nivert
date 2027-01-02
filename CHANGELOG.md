@@ -4,7 +4,23 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.16.0 (198)
+## 7.16.1 (199)
+
+### Added
+- A folder from several icons at once: after you drop the icons you gathered, “Make a folder” appears above the dock for a moment
+
+### Fixed
+- Gathered icons dropped on another icon no longer turn into a folder on their own. They stand side by side, and they still go into a folder that already exists
+
+**Polski**
+
+### Dodano
+- Folder z kilku ikon naraz: po odłożeniu zebranych ikon nad dockiem na chwilę pojawia się „Zrób folder”
+
+### Naprawiono
+- Zebrane ikony odłożone na inną ikonę nie zamieniają się już same w folder. Stają obok siebie, a do gotowego folderu nadal wpadają
+
+## 7.16.0 (198) – 2027-01-02
 
 ### Added
 - Move several icons at once: while you drag one icon, tap others with a second finger. They gather into a stack under your finger and stand side by side when you let go

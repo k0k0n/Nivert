@@ -196,7 +196,9 @@ internal fun HomePageGrid(
                 item.isApp && dx < 0.34f && dy < 0.34f -> {
                     pageItems.find { other ->
                         other.id != item.id &&
-                            (other.isApp || other.isFolder) &&
+                            // Zebrane ikony wpadają tylko do gotowego folderu. Nowy robi się przyciskiem po puszczeniu.
+                            (other.isFolder || other.isApp && gathered.isEmpty()) &&
+                            other.id !in gathered &&
                             other.col == targetCol &&
                             other.row == targetRow
                     }?.id

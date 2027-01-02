@@ -159,6 +159,13 @@ object TileGridEngine {
         return result
     }
 
+    /** Zebrane ikony trafiają do folderu na miejscu pierwszej z nich. */
+    fun folderOf(state: LauncherState, ids: List<String>): LauncherState {
+        val apps = ids.filter { id -> state.items.any { it.id == id && it.isApp } }
+        val first = apps.firstOrNull() ?: return state
+        return apps.drop(1).fold(state) { now, id -> mergeIntoFolder(now, id, first) }
+    }
+
     fun moveItemToPage(
         state: LauncherState,
         itemId: String,

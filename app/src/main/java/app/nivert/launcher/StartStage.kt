@@ -57,6 +57,8 @@ internal class StartStage(
     var isEditMode by mutableStateOf(false)
     /** Panel wyglądu nad pulpitem. Nie jest nakładką, bo zmiany widać na pulpicie obok niego, bez rozmycia. */
     var showHomeLook by mutableStateOf(false)
+    /** Ikony odłożone razem: przez chwilę można z nich zrobić folder. */
+    var droppedTogether by mutableStateOf<List<String>>(emptyList())
 
     // Wszystkie nakładki (dialogi, panele, menu) mają jedno źródło prawdy: StartOverlayHost.
     // Zmienne poniżej to tylko widoki na niego, więc reszta ekranu korzysta z nich jak dawniej.
