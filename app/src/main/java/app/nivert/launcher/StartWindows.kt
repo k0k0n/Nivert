@@ -142,7 +142,12 @@ internal fun StartStage.HoldMenu() {
         },
         onEnterTodayEditMode = { isTodayEditMode = true },
         homePageCount = homePageCount,
-        onOpenPageOverview = { showPageOverview = true }
+        onOpenPageOverview = { showPageOverview = true },
+        onAddWidget = {
+            widgetPickerDestination = NativeWidgetDestination.HOME
+            showWidgetPicker = true
+        },
+        onOpenLook = { showHomeLook = true }
     )
 }
 

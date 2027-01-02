@@ -48,8 +48,12 @@ data class HapticMenuConfig(
     val onHideOnlyLabel: String? = null,
     val hideOnlyIcon: LiquidIconKind = LiquidIconKind.EYE_OFF,
     val onRemoveFromHomeLabel: String? = null,
-    val onDangerLabel: String? = null
+    val onDangerLabel: String? = null,
+    /** Pozycje na górze listy. */
+    val extraRows: List<HapticMenuExtra> = emptyList()
 )
+
+data class HapticMenuExtra(val label: String, val icon: LiquidIconKind, val onClick: () -> Unit)
 
 data class HapticMenuActions(
     val onDismiss: () -> Unit,
@@ -343,6 +347,17 @@ fun HapticTouchMenuDialog(
                     MenuSectionSeparator(verticalPadding = 4.dp)
                 }
 
+                config.extraRows.forEach { row ->
+                    HapticMenuRow(
+                        label = row.label,
+                        trailing = row.icon,
+                        onClick = {
+                            onDismiss()
+                            row.onClick()
+                        }
+                    )
+                }
+
                 if (onEditItemOptions != null) {
                     HapticMenuRow(
                         label = config.editItemLabel ?: if (isWidget) str(R.string.edit_widget) else str(R.string.edit_folder),
@@ -548,6 +563,7 @@ private fun HapticMenuRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .arrivesInMenu()
                 .clickable { onClick() }
                 .padding(horizontal = 18.dp, vertical = 13.dp)
         ) {
@@ -574,6 +590,7 @@ private fun HapticMenuRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
+            .arrivesInMenu()
             .then(if (classic != null) Modifier.rowSeparator(classic.separator) else Modifier)
             .clickable { onClick() }
             .padding(horizontal = 18.dp, vertical = 13.dp)

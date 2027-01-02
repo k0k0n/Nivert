@@ -831,7 +831,7 @@
     <string name="today_3">Today</string>
     <string name="open_in_maps">Open in Maps</string>
     <string name="scroll_normally_or_with_the_side">Scroll normally or with the side bar • Hold a card for a moment to move it</string>
-    <string name="tap_widget_at_the_top_to">Tap “＋ Widget” at the top to add Nivert or app widgets.</string>
+    <string name="tap_widget_at_the_top_to">Tap “Edit” at the top, then “Add widget”, to add Nivert or app widgets.</string>
     <string name="no_widgets_on_the_today_page">No widgets on the Today page.\nHold the screen or tap “Edit” below.</string>
     <string name="remove_from_home_screen_2">Remove from home screen</string>
     <string name="installation_cancelled">Installation cancelled</string>
@@ -1164,7 +1164,7 @@
     <string name="tour_edit_text">Hold your finger on an empty spot until “Done” appears at the top. No empty spot? Hold “Search” at the bottom.</string>
     <string name="tour_edit_menu">Tap “Edit home screen”.</string>
     <string name="tour_widget">Add a widget</string>
-    <string name="tour_widget_text">A widget is a card on the home screen, for example with the weather or your calendar. Tap “Widget” at the top.</string>
+    <string name="tour_widget_text">A widget is a card on the home screen, for example with the weather or your calendar. Tap “Edit” at the top, then “Add widget”.</string>
     <string name="tour_widget_pick">Scroll the list with your finger and tap the widget you want to add.</string>
     <string name="tour_move">Move an icon or a widget</string>
     <string name="tour_move_text">Put your finger on it and drag it to another place. The minus in the corner removes it from the home screen.</string>
@@ -1339,4 +1339,7 @@
         <item>ten|to %3$s</item>
         <item>five|to %3$s</item>
     </string-array>
+    <string name="icons_on_home">Icons</string>
+    <string name="icons_like_theme">Theme</string>
+    <string name="more_look_settings">More appearance settings</string>
 </resources>

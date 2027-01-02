@@ -128,7 +128,9 @@ internal fun StartScreenHapticOverlay(
     onMoveToLibraryCategory: (String) -> Unit = {},
     onEnterTodayEditMode: () -> Unit = {},
     homePageCount: Int = 1,
-    onOpenPageOverview: () -> Unit = {}
+    onOpenPageOverview: () -> Unit = {},
+    onAddWidget: () -> Unit = {},
+    onOpenLook: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val settings = state.settings
@@ -141,7 +143,7 @@ internal fun StartScreenHapticOverlay(
     ) {
         val flow = if (!flows) null else transition.animateFloat(
             transitionSpec = {
-                if (targetState == EnterExitState.Visible) spring(dampingRatio = 0.8f, stiffness = 330f)
+                if (targetState == EnterExitState.Visible) spring(dampingRatio = 0.6f, stiffness = 300f)
                 else tween(MENU_BACK_MS, easing = FastOutSlowInEasing)
             },
             label = "menuFlow"
@@ -453,7 +455,8 @@ internal fun StartScreenHapticOverlay(
                             settings = settings,
                             anchorBounds = target.anchorBounds,
                             onPrimaryActionLabel = str(R.string.page_overview),
-                            primaryActionIcon = LiquidIconKind.LAYERS
+                            primaryActionIcon = LiquidIconKind.LAYERS,
+                            extraRows = listOf(HapticMenuExtra(str(R.string.appearance), LiquidIconKind.SPARKLES, onOpenLook))
                         ),
                         actions = HapticMenuActions(
                             onDismiss = onDismiss,
@@ -461,6 +464,24 @@ internal fun StartScreenHapticOverlay(
                             onEnterEditMode = onEnterEditMode,
                             onOpenSettings = onOpenSettings
                         )
+                    )
+                }
+
+                is HapticMenuTarget.EditTarget -> {
+                    HapticTouchMenuDialog(
+                        config = HapticMenuConfig(
+                            title = str(R.string.home_screen),
+                            subtitle = str(R.string.page_of, target.homePage.coerceIn(1, homePageCount), homePageCount),
+                            isWidget = true,
+                            settings = settings,
+                            anchorBounds = target.anchorBounds,
+                            extraRows = listOf(
+                                HapticMenuExtra(str(R.string.add_widget), LiquidIconKind.PLUS, onAddWidget),
+                                HapticMenuExtra(str(R.string.appearance), LiquidIconKind.SPARKLES, onOpenLook),
+                                HapticMenuExtra(str(R.string.page_overview), LiquidIconKind.LAYERS, onOpenPageOverview)
+                            )
+                        ),
+                        actions = HapticMenuActions(onDismiss = onDismiss, onOpenSettings = onOpenSettings)
                     )
                 }
 

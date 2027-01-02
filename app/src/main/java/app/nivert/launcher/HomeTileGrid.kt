@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -33,6 +34,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,9 +79,13 @@ internal data class HomeGridActions(
     val onItemLongPress: (HomeItem, Rect?) -> Unit,
     val onEmptySpaceLongPress: () -> Unit,
     val onMoveItem: (String, Int, Int) -> Unit,
-    val onMergeIntoFolder: (String, String) -> Unit,
+    /** Kilka ikon zebranych pod palec. Pierwsza staje na wskazanym polu. */
+    val onMoveTogether: (List<String>, Int, Int) -> Unit = { _, _, _ -> },
+    /** Strona tak, jak wyglądałaby po upuszczeniu. Null, gdy coś musiałoby z niej wypaść. */
+    val onPreviewMove: (String, Int, Int) -> List<HomeItem>? = { _, _, _ -> null },
+    val onMergeIntoFolder: (List<String>, String) -> Unit,
     val onMergeIntoWidgetStack: (String, String) -> Unit,
-    val onEdgeCross: (String, Int) -> Unit,
+    val onEdgeCross: (List<String>, Int) -> Unit,
     val onRemoveWidget: (String) -> Unit,
     val onResizeWidget: (String) -> Unit,
     /** Karta rozciągnięta palcem na inne pola. */
@@ -130,6 +137,10 @@ internal fun HomePageGrid(
     var draggingItemId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
 
+    /** Ikony zebrane drugim palcem do tej, która jedzie. */
+    val gathered = remember { mutableStateListOf<String>() }
+    /** Strona z sąsiadami, którzy już ustąpili miejsca trzymanemu widżetowi. */
+    var preview by remember { mutableStateOf<List<HomeItem>?>(null) }
     val stretch = remember { WidgetStretch() }
     val haptics = rememberLiquidHaptics()
     val scope = rememberCoroutineScope()
@@ -138,6 +149,8 @@ internal fun HomePageGrid(
         if (!isEditMode) {
             draggingItemId = null
             dragOffset = Offset.Zero
+            preview = null
+            gathered.clear()
             stretch.clear()
         }
     }
@@ -148,7 +161,15 @@ internal fun HomePageGrid(
     LaunchedEffect(isDragActive) { if (!isDragActive) dockDrag.endHome(currentPage) }
     DisposableEffect(currentPage) { onDispose { dockDrag.endHome(currentPage) } }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().onGloballyPositioned { gridCoordinates[0] = it }) {
+    val squeeze = remember { GridSqueeze(scope) }
+    val rowStep = remember { floatArrayOf(0f) }
+    val moves = isPageVisible && !LocalLightLook.current
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .onPlaced { squeeze.placed(it.positionInRoot().y, rowStep[0], isEditMode, moves) }
+            .onGloballyPositioned { gridCoordinates[0] = it }
+    ) {
         val density = LocalDensity.current
         val spacingPx = with(density) { spacing.roundToPx() }
         val totalW = with(density) { maxWidth.roundToPx() }
@@ -159,6 +180,7 @@ internal fun HomePageGrid(
             .coerceAtLeast(1)
         val stepX = (cellW + spacingPx).toFloat()
         val stepY = (cellH + spacingPx).toFloat()
+        rowStep[0] = stepY
 
         fun computeDropResult(item: HomeItem, offset: Offset): Triple<Int, Int, String?> {
             val effColSpan = minOf(item.colSpan, cols)
@@ -236,10 +258,28 @@ internal fun HomePageGrid(
             if (id != null && edgeHoverDir != 0) {
                 delay(480L)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                val all = listOf(id) + gathered
                 draggingItemId = null
                 dragOffset = Offset.Zero
-                latestOnEdgeCross(id, edgeHoverDir)
+                preview = null
+                gathered.clear()
+                latestOnEdgeCross(all, edgeHoverDir)
             }
+        }
+
+        // Widżet i ikona nad widżetem od razu pokazują, kto się przesunie. Ikona nad ikoną nie, bo tam może powstać folder.
+        val latestPreview by rememberUpdatedState(actions.onPreviewMove)
+        val landing = dropPreview?.takeIf { mergeTargetId == null && edgeHoverDir == 0 && !overDock && gathered.isEmpty() }?.let { it.first to it.second }
+        LaunchedEffect(draggingItemId, landing) {
+            val item = draggedItem
+            if (item == null) {
+                preview = null
+                return@LaunchedEffect
+            }
+            delay(PREVIEW_AFTER_MS)
+            preview = landing?.takeIf { (c, r) ->
+                item.isWidget || pageItems.any { it.isWidget && it.cells(cols).let { b -> c in b.col until b.col + b.cols && r in b.row until b.row + b.rows } }
+            }?.let { (c, r) -> latestPreview(item.id, c, r) }
         }
 
         if (!isEditMode) {
@@ -297,21 +337,46 @@ internal fun HomePageGrid(
             )
         }
 
-        // Rozciągana karta ma już nowe pola, a sąsiedzi czekają na puszczenie palca na swoich miejscach.
-        val planned = stretch.page
-        val shownItems = if (planned == null) pageItems else pageItems.map { item ->
-            if (item.id == stretch.id) planned.find { it.id == item.id } ?: item else item
+        // Sąsiedzi rozsuwają się od razu, pod palcem. Trzymany element liczy drogę od swojego pola, więc on czeka.
+        val planned = stretch.page ?: preview.takeIf { draggingItemId != null }
+        // Stała kolejność: przestawiony na liście element powstawałby od nowa i nie miałby skąd dojechać.
+        val shownItems = pageItems.sortedBy { it.id }.map { item ->
+            if (planned == null || item.id == draggingItemId) item else planned.find { it.id == item.id } ?: item
         }
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
                 shownItems.forEach { item ->
-                    val isPushed = stretch.isHeld && planned != null && item.id != stretch.id &&
-                        planned.any { it.id == item.id && (it.col != item.col || it.row != item.row) }
                     val isDragging = item.id == draggingItemId
                     val isMergeTarget = item.id == mergeTargetId
                     key(item.id) {
+                        val place = gathered.indexOf(item.id)
                         GridItemSlot(
+                            stepX = stepX,
+                            stepY = stepY,
+                            squeeze = squeeze,
+                            moves = moves,
+                            // Stosik pod palcem: kolejne ikony wystają coraz dalej, ale od czwartej już tak samo.
+                            isPacked = place >= 0 && draggedItem != null,
+                            pack = {
+                                val lead = draggedItem ?: item
+                                val out = minOf(place + 1, 3) * with(density) { 6.dp.toPx() }
+                                // Palec już puścił, a układ jeszcze się nie zmienił.
+                                if (draggingItemId == null) null else Offset((lead.col - item.col) * stepX + dragOffset.x + out, (lead.row - item.row) * stepY + dragOffset.y + out)
+                            },
+                            packPlace = place,
+                            packCount = if (isDragging && gathered.isNotEmpty()) gathered.size + 1 else 0,
+                            onJoin = {
+                                val lead = draggedItem
+                                if (lead == null || lead.id == item.id) false else {
+                                    if (lead.isApp && item.isApp && item.id !in gathered) {
+                                        gathered += item.id
+                                        dockDrag.gathered = gathered.size + 1
+                                        haptics.tick()
+                                    }
+                                    true
+                                }
+                            },
                             calmStretch = if (dockDrag.calmStepY > 0f) dockDrag.calmStepY / stepY else 1f,
                             item = item,
                             app = item.packageName?.let { appsByPackage[it] },
@@ -345,10 +410,14 @@ internal fun HomePageGrid(
                             onDragStart = {
                                 draggingItemId = item.id
                                 dragOffset = Offset.Zero
+                                preview = null
+                                gathered.clear()
                                 dockDrag.startHome(currentPage, fitsDock = item.isApp || item.isFolder)
                             },
                             onDragCancel = {
                                 draggingItemId = null
+                                preview = null
+                                gathered.clear()
                                 dragOffset = Offset.Zero
                             },
                             onDragDelta = { delta ->
@@ -365,28 +434,34 @@ internal fun HomePageGrid(
                                 if (draggingItemId == item.id) {
                                     val (c, r, targetId) = computeDropResult(item, dragOffset)
                                     val dockTarget = dockDrag.dockTarget.takeIf { item.isApp || item.isFolder }
+                                    val all = listOf(item.id) + gathered
                                     if (dockDrag.overTrash) {
-                                        actions.onDropOnTrash(item)
+                                        all.forEach { id -> pageItems.find { it.id == id }?.let(actions.onDropOnTrash) }
                                     } else if (dockTarget != null) {
                                         actions.onDropOnDock(item, dockTarget)
                                     } else if (targetId != null) {
                                         if (item.isWidget) {
                                             latestOnMergeStack(item.id, targetId)
                                         } else {
-                                            latestOnMergeFolder(item.id, targetId)
+                                            latestOnMergeFolder(all - targetId, targetId)
                                         }
                                     } else {
-                                        latestOnMove(item.id, c, r)
+                                        if (all.size > 1) actions.onMoveTogether(all, c, r) else latestOnMove(item.id, c, r)
+                                        gridCoordinates[0]?.takeIf { it.isAttached }?.let { grid ->
+                                            val middle = Offset((c + minOf(item.colSpan, cols) / 2f) * stepX, (r + item.rowSpan / 2f) * stepY)
+                                            dockDrag.ripple = TileRipple(grid.localToRoot(middle), item.id, 0.9f, pushes = true)
+                                        }
                                     }
                                     dockDrag.endHome(currentPage)
                                     draggingItemId = null
+                                    preview = null
+                                    gathered.clear()
                                     dragOffset = Offset.Zero
                                 }
                             },
                             onRemoveWidget = { onRemoveWidget(item.id) },
                             onResizeWidget = { onResizeWidget(item.id) },
                             gridCols = cols,
-                            isPushed = isPushed,
                             isStretched = stretch.isHeld && stretch.id == item.id,
                             onStretchStart = { edge ->
                                 haptics.tap()
@@ -433,6 +508,7 @@ internal fun HomePageGrid(
                     val item = shownItems[index]
                     val z = when {
                         item.id == draggingItemId || item.id == stretch.id -> 10f
+                        item.id in gathered -> 9f - gathered.indexOf(item.id) * 0.01f
                         item.id == mergeTargetId -> 5f
                         else -> 0f
                     }
@@ -472,12 +548,26 @@ internal fun HomePageGrid(
     }
 }
 
+/** Chwila na trafienie w środek innego elementu, zanim zacznie ustępować. */
+private const val PREVIEW_AFTER_MS = 190L
+
 /** Z jakiej głębokości wypływa pulpit po odblokowaniu. */
 internal val TILE_RISE = 130.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridItemSlot(
+    stepX: Float,
+    stepY: Float,
+    squeeze: GridSqueeze,
+    /** False, gdy strony nie widać albo telefon oszczędza baterię: wszystko staje od razu na miejscu. */
+    moves: Boolean,
+    /** Gdzie ma stać ikona zebrana pod palec, licząc od jej pola. */
+    pack: () -> Offset?,
+    isPacked: Boolean,
+    packPlace: Int,
+    packCount: Int,
+    onJoin: () -> Boolean,
     /** Ile razy wyższa jest siatka poza trybem edycji. */
     calmStretch: Float,
     item: HomeItem,
@@ -506,8 +596,6 @@ private fun GridItemSlot(
     onRemoveWidget: () -> Unit,
     onResizeWidget: () -> Unit,
     gridCols: Int,
-    /** Ustąpi miejsca rozciąganej karcie, gdy palec puści. */
-    isPushed: Boolean,
     isStretched: Boolean,
     onStretchStart: (StretchEdge) -> Unit,
     onStretch: (Offset) -> Unit,
@@ -518,6 +606,7 @@ private fun GridItemSlot(
     isPageVisible: Boolean = true
 ) {
     val currentIsEditMode by rememberUpdatedState(isEditMode)
+    val currentOnJoin by rememberUpdatedState(onJoin)
     val currentOnItemLongPress by rememberUpdatedState(onItemLongPress)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDragDelta by rememberUpdatedState(onDragDelta)
@@ -528,7 +617,7 @@ private fun GridItemSlot(
     // Widżet ze szkłem w edycji stoi: kołysanie kazałoby rysować załamaną tapetę w każdej klatce.
     val still = item.isWidget && LocalWallpaperRims.current != null
     // Kąt i skalę czyta dopiero warstwa. Odczyt tutaj składałby całe pole od nowa w każdej klatce.
-    val jiggleAngle: State<Float>? = if (isEditMode && !isDragging && !isMergeTarget && !isStretched && !still) {
+    val jiggleAngle: State<Float>? = if (isEditMode && !isDragging && !isPacked && !isMergeTarget && !isStretched && !still) {
         val infiniteTransition = rememberInfiniteTransition(label = "jiggle")
         val amplitude = if (item.isWidget) 0.7f else 1.8f
         val duration = 125 + (item.id.hashCode().absoluteValue % 35)
@@ -554,24 +643,66 @@ private fun GridItemSlot(
             isMergeTarget && item.isWidget -> 1.05f
             isMergeTarget -> 1.14f
             isOverTrash -> 0.72f
-            isDragging -> 1.06f
+            isDragging -> if (item.isWidget) 1.04f else 1.16f
+            isPacked -> 1.08f
             isHeld -> if (item.isWidget) 1.04f else 1.10f
             isPressed && !isEditMode && !item.isWidget -> 0.90f
             else -> 1f
         },
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = 0.42f,
+            stiffness = 420f
         ),
         label = "dragScale"
     )
 
-    val pushedAlpha by animateFloatAsState(if (isPushed) 0.35f else 1f, tween(160), label = "pushed")
     val slotAnchorBounds = rememberLayoutAnchor()
+    val bounce = rememberTileBounce(isEditMode)
+    val density = LocalDensity.current
+    val latestPacked by rememberUpdatedState(isPacked)
+    val latestPack by rememberUpdatedState(pack)
+    SideEffect { bounce.at(item.col, item.row, stepX, stepY, dragOffset, isDragging || isPacked, moves) }
+    LaunchedEffect(isPacked) {
+        if (isPacked) bounce.gathered.to(1f, TileBounce.GATHER) else bounce.gathered.set(0f)
+    }
+    val amount = BounceRules.amount(item.isWidget)
+    val wasEdited = remember { booleanArrayOf(isEditMode) }
+    LaunchedEffect(isEditMode) {
+        if (wasEdited[0] == isEditMode) return@LaunchedEffect
+        wasEdited[0] = isEditMode
+        if (!moves) return@LaunchedEffect bounce.badge.set(if (isEditMode) 1f else 0f)
+        val far = slotAnchorBounds.bounds?.let { (it.center - dockDrag.pointer).getDistance() / density.density } ?: 0f
+        val after = BounceRules.delayMs(far)
+        bounce.kick((if (isEditMode) BounceRules.ENTER else BounceRules.LEAVE) * amount, after)
+        if (isEditMode) bounce.badge.to(1f, TileBounce.BADGE, after = after + 90L) else bounce.badge.to(0f, tween(110))
+    }
+    val wasHeld = remember { booleanArrayOf(false) }
+    LaunchedEffect(isDragging) {
+        if (moves && (isDragging || wasHeld[0])) bounce.kick((if (isDragging) 1.6f else BounceRules.LAND) * amount)
+        if (!isDragging) bounce.straighten()
+        wasHeld[0] = isDragging
+    }
+    LaunchedEffect(packCount) { if (packCount > 1) bounce.kick(2.2f) }
+    val ripple = dockDrag.ripple
+    val seenRipple = remember { arrayOf(ripple) }
+    LaunchedEffect(ripple) {
+        if (ripple == null || seenRipple[0] === ripple) return@LaunchedEffect
+        seenRipple[0] = ripple
+        if (!moves || ripple.lifted == item.id) return@LaunchedEffect
+        val middle = slotAnchorBounds.bounds?.center ?: return@LaunchedEffect
+        val from = ripple.at / density.density
+        val to = middle / density.density
+        val after = BounceRules.delayMs((to - from).getDistance())
+        if (ripple.pushes) bounce.push(BounceRules.push(from, to) * density.density * amount, after)
+        else bounce.kick(ripple.speed * amount, after)
+    }
     // Odczyt położenia i skali przy rysowaniu szkła: ma jechać za palcem w tej samej klatce co widżet.
     val latestOffset by rememberUpdatedState(dragOffset)
     val latestDragging by rememberUpdatedState(isDragging)
-    val lift: () -> Float = remember { { if (latestDragging) 100f + 0f * (latestOffset.x + scaleState.value) else 0f * scaleState.value } }
+    val lift: () -> Float = remember { {
+            val moving = bounce.shift.x + bounce.shift.y + bounce.stretchX + squeeze.tall() + scaleState.value
+            if (latestDragging) 100f + 0f * (latestOffset.x + moving) else 0f * moving
+        } }
     val lensOn = LocalLiquidLens.current
     val motion = LocalTileMotion.current.takeIf { !isEditMode && !isDragging }
     val pageFade = LocalRimFade.current
@@ -601,8 +732,12 @@ private fun GridItemSlot(
                 onHold = { isHeld = it },
                 onMenu = { currentOnItemLongPress(slotAnchorBounds.bounds) },
                 onStart = onDragStart,
-                onDelta = onDragDelta,
-                onEnd = { dropped -> if (dropped) onDragEnd() else onDragCancel() }
+                onDelta = {
+                    if (!item.isWidget) bounce.leanTo(it.x)
+                    onDragDelta(it)
+                },
+                onEnd = { dropped -> if (dropped) onDragEnd() else onDragCancel() },
+                onJoin = { currentOnJoin() }
             )
     ) {
         Box(
@@ -615,6 +750,10 @@ private fun GridItemSlot(
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 if (!currentIsEditMode) return@awaitEachGesture
                                 down.consume()
+                                if (currentOnJoin()) {
+                                    swallow(down.id)
+                                    return@awaitEachGesture
+                                }
                                 var started = false
                                 var accumulated = Offset.Zero
                                 val slop = viewConfiguration.touchSlop * 0.45f
@@ -629,6 +768,7 @@ private fun GridItemSlot(
                                             currentOnDragStart()
                                             currentOnDragDelta(accumulated)
                                         } else if (started) {
+                                            if (!item.isWidget) bounce.leanTo(delta.x)
                                             currentOnDragDelta(delta)
                                         }
                                     }
@@ -689,15 +829,22 @@ private fun GridItemSlot(
                         val up = risen()
                         val gone = motion?.gone(slotX) ?: 0f
                         val pull = motion?.stretch(slotX) ?: 0f
-                        translationX = dragOffset.x + (motion?.let { it.slide(slotX, slotY()) + it.unfold(slotX, up) } ?: 0f)
+                        val gather = bounce.gathered.value
+                        // Ostatnie miejsce w stosiku zostaje zapamiętane, bo stąd ikona pojedzie po puszczeniu.
+                        val packed = if (!latestPacked) Offset.Zero else {
+                            latestPack()?.let { bounce.packed = it * gather }
+                            bounce.packed
+                        }
+                        val hop = bounce.shift + packed
+                        translationX = dragOffset.x + hop.x + (motion?.let { it.slide(slotX, slotY()) + it.unfold(slotX, up) } ?: 0f)
                         rotationX = motion?.tilt(up) ?: 0f
                         cameraDistance = TURN_CAMERA
-                        translationY = dragOffset.y + ((1f - up) * (motion?.rise ?: 0f) + 0.5f * gone) * TILE_RISE.toPx()
+                        translationY = dragOffset.y + hop.y + squeeze.shift(item.row, item.rowSpan) + ((1f - up) * (motion?.rise ?: 0f) + 0.5f * gone) * TILE_RISE.toPx()
                         val scale = scaleState.value * (0.75f + 0.25f * up) * (1f - 0.55f * gone)
-                        scaleX = scale * (1f + TileMotion.STRETCH_X * pull)
-                        scaleY = scale * (1f - TileMotion.STRETCH_Y * pull)
-                        rotationZ = jiggleAngle?.value ?: 0f
-                        alpha = pushedAlpha * up * (1f - gone) * (1f - (motion?.faded(slotY()) ?: 0f))
+                        scaleX = scale * (1f + TileMotion.STRETCH_X * pull) * bounce.stretchX
+                        scaleY = scale * (1f - TileMotion.STRETCH_Y * pull) * bounce.stretchY * (if (item.isWidget) squeeze.tall() else 1f)
+                        rotationZ = (jiggleAngle?.value ?: 0f) + bounce.tilt + gather * (if (packPlace % 2 == 0) 7f else -7f)
+                        alpha = up * (1f - gone) * (1f - (motion?.faded(slotY()) ?: 0f))
                         // Ikona wjeżdżająca pod kosz albo nad dock załamuje się na jego krawędzi.
                         renderEffect = if (isDragging && lensOn && !item.isWidget) {
                             dragGlass(dockDrag, slotAnchorBounds.toRoot(Offset.Zero), dragOffset, scale)
@@ -805,7 +952,7 @@ private fun GridItemSlot(
                             )
                             if (settings.showLabels) {
                                 Spacer(modifier = Modifier.height(5.dp))
-                                IconLabel(displayName)
+                                Box(Modifier.alpha(if (isPacked) 0f else 1f)) { IconLabel(displayName) }
                             }
                         }
                     }
@@ -813,17 +960,47 @@ private fun GridItemSlot(
             }
         }
 
-        if (isEditMode && !isDragging && (item.isWidget || item.isApp)) {
+        if (packCount > 1) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        translationX = dragOffset.x + iconSize.toPx() * 0.56f
+                        translationY = dragOffset.y - 6.dp.toPx()
+                        val pop = 1f + (bounce.stretchX - 1f) * 1.6f
+                        scaleX = pop
+                        scaleY = pop
+                    }
+                    .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(horizontal = 7.dp)
+            ) {
+                Text(packCount.toString(), color = Color(0xFF1A202B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        val badgeLayer = Modifier.graphicsLayer {
+            val hop = bounce.shift
+            translationX = hop.x
+            translationY = hop.y + squeeze.shift(item.row, item.rowSpan)
+            scaleX = bounce.badge.value.coerceAtLeast(0f)
+            scaleY = scaleX
+        }
+        val hasBadges by remember { derivedStateOf { bounce.badge.value > 0.01f } }
+        if ((isEditMode || hasBadges) && !isDragging && !isPacked && (item.isWidget || item.isApp)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = if (item.isWidget) (-5).dp else 2.dp, y = if (item.isWidget) (-5).dp else 2.dp)
+                    .then(badgeLayer)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF1F242D).copy(alpha = 0.88f))
                     .border(1.dp, Color.White.copy(alpha = 0.76f), CircleShape)
-                    .clickable {
+                    .clickable(enabled = isEditMode) {
                         if (item.isWidget) onRemoveWidget() else onRemoveAppFromHome()
                     }
             ) {
@@ -838,13 +1015,14 @@ private fun GridItemSlot(
 
         if (isEditMode && !isDragging && item.isWidget) {
             for (edge in stretchEdges(item.cells(gridCols), gridCols)) {
-                StretchGrip(edge, item.id, isStretched, onStretchStart, onStretch, onStretchEnd)
+                StretchGrip(edge, item.id, isStretched, onStretchStart, onStretch, onStretchEnd, badgeLayer)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    .then(badgeLayer)
                     .stretchDrag(
                         key = item.id,
                         onStart = { onStretchStart(StretchEdge.CORNER) },

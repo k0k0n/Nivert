@@ -115,6 +115,8 @@ fun StartScreen(
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
 
+                HomeLookWindow()
+
                 // Późniejsze okno leży wyżej.
                 LibraryCategoryWindow()
                 WidgetCardWindow()

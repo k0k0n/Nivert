@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,9 @@ internal object MenuFlowRules {
 
     /** Pod koniec ruchu lista odrywa się od nagłówka. */
     fun split(p: Float): Float = smooth((p - 0.6f) / 0.4f)
+
+    /** Jak daleko dojechała pozycja, która stoi [down] wysokości listy od góry. */
+    fun arrived(p: Float, down: Float): Float = smooth((p - 0.34f - 0.34f * down.coerceIn(0f, 1f)) / 0.32f)
 
     fun shape(p: Float, drop: Rect, full: Size): Rect {
         val x = sideways(p)
@@ -127,6 +131,13 @@ internal class MenuFlow(private val progress: State<Float>, private val from: Re
             val p = progress.value
             if (p == 1f || size.width <= 0f) return@graphicsLayer
             val icon = start(size, 48.dp.toPx())
+            if (p > 1f) {
+                // Sprężyna przeskakuje cel: całe menu na chwilę rośnie z miejsca, z którego wypłynęło.
+                transformOrigin = TransformOrigin((icon.center.x / size.width).coerceIn(0f, 1f), (icon.center.y / size.height).coerceIn(0f, 1f))
+                scaleX = 1f + (p - 1f) * OVERSHOOT
+                scaleY = scaleX
+                return@graphicsLayer
+            }
             val target = from ?: return@graphicsLayer
             transformOrigin = TransformOrigin(icon.center.x / size.width, icon.center.y / size.height)
             val rest = top + icon.center
@@ -161,6 +172,20 @@ internal class MenuFlow(private val progress: State<Float>, private val from: Re
 
     private fun corner(r: Rect, p: Float, dp: Float): Float =
         minOf((16f + 9f * p.coerceIn(0f, 1f)) * dp, r.width / 2f, r.height / 2f)
+}
+
+private const val OVERSHOOT = 0.45f
+
+/** Pozycje listy dojeżdżają jedna po drugiej, od góry. Gotowe menu stoi bez ruchu. */
+@Composable
+internal fun Modifier.arrivesInMenu(): Modifier {
+    val flow = LocalMenuFlow.current ?: return this
+    val top = remember { floatArrayOf(0f) }
+    return onPlaced { top[0] = it.positionInParent().y }.graphicsLayer {
+        val come = MenuFlowRules.arrived(flow.value, top[0] / 400.dp.toPx())
+        translationY = (1f - come) * 26.dp.toPx()
+        alpha = come
+    }
 }
 
 @Composable

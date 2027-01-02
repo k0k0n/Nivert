@@ -830,7 +830,7 @@
     <string name="today_3">Dzisiaj</string>
     <string name="open_in_maps">Otwórz w Mapach</string>
     <string name="scroll_normally_or_with_the_side">Przewijaj normalnie lub bocznym suwakiem • Przytrzymaj chwilę kartę, aby ją przesunąć</string>
-    <string name="tap_widget_at_the_top_to">Stuknij „＋ Widżet” u góry, aby dodać widżety Nivert lub z aplikacji.</string>
+    <string name="tap_widget_at_the_top_to">Stuknij „Edytuj” u góry, a potem „Dodaj widżet”, aby dodać widżety Nivert lub z aplikacji.</string>
     <string name="no_widgets_on_the_today_page">Brak widżetów w Widoku Dzisiaj.\nPrzytrzymaj ekran lub kliknij „Edytuj” poniżej.</string>
     <string name="remove_from_home_screen_2">Usuń z pulpitu</string>
     <string name="installation_cancelled">Instalacja anulowana</string>
@@ -1199,7 +1199,7 @@
     <string name="tour_edit_text">Przytrzymaj palec w pustym miejscu, aż u góry pojawi się przycisk „Gotowe”. Nie ma pustego miejsca? Przytrzymaj „Szukaj” na dole.</string>
     <string name="tour_edit_menu">Stuknij „Edytuj ekran główny”.</string>
     <string name="tour_widget">Dodaj widżet</string>
-    <string name="tour_widget_text">Widżet to karta na pulpicie, na przykład z pogodą albo kalendarzem. Stuknij „Widżet” u góry.</string>
+    <string name="tour_widget_text">Widżet to karta na pulpicie, na przykład z pogodą albo kalendarzem. Stuknij „Edytuj” u góry, a potem „Dodaj widżet”.</string>
     <string name="tour_widget_pick">Przesuwaj listę palcem i stuknij widżet, który chcesz dodać.</string>
     <string name="tour_move">Przesuń ikonę lub widżet</string>
     <string name="tour_move_text">Połóż na nim palec i przeciągnij go w inne miejsce. Minus w rogu usuwa element z pulpitu.</string>
@@ -1374,4 +1374,7 @@
         <item>za dziesięć|%3$s</item>
         <item>za pięć|%3$s</item>
     </string-array>
+    <string name="icons_on_home">Ikony</string>
+    <string name="icons_like_theme">Motyw</string>
+    <string name="more_look_settings">Więcej ustawień wyglądu</string>
 </resources>

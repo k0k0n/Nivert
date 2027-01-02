@@ -1,7 +1,7 @@
 package app.nivert.launcher
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,7 +30,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -106,8 +109,8 @@ internal class WidgetStretch {
         val asked = box(cols, rows)
         isCramped = next != asked && asked.fits(gridCols) &&
             items.find { it.id == id }?.sized(asked.cols, asked.rows) != null
-        // Dalej niż pół pola karta nie idzie, bo tam już nie stanie.
-        fun stray(free: Float, step: Float) = (free * step).coerceIn(-step * REACH, step * REACH)
+        // Dalej niż pół pola karta idzie coraz ciężej, jak guma, bo tam już nie stanie.
+        fun stray(free: Float, step: Float) = rubber(free) * step
         val x = stray(edge.x * dx - (next.cols - from.cols), stepX)
         val y = stray(edge.y * dy - (next.rows - from.rows), stepY)
         over = Stray(
@@ -119,12 +122,12 @@ internal class WidgetStretch {
         return next != at
     }
 
-    /** Karta spokojnie dochodzi do pól, na których stanęła. */
+    /** Karta sprężyście dochodzi do pól, na których stanęła. */
     fun settle(scope: CoroutineScope) {
         isHeld = false
         val start = over
         settling = scope.launch {
-            animate(1f, 0f, animationSpec = tween(180)) { left, _ -> over = start * left }
+            animate(1f, 0f, animationSpec = spring(dampingRatio = 0.48f, stiffness = 420f)) { left, _ -> over = start * left }
             clear()
         }
     }
@@ -137,8 +140,14 @@ internal class WidgetStretch {
         isHeld = false
     }
 
-    private companion object {
-        const val REACH = 0.5f
+    companion object {
+        private const val REACH = 0.5f
+        private const val GIVE = 0.35f
+
+        fun rubber(free: Float): Float {
+            val beyond = abs(free) - REACH
+            return if (beyond <= 0f) free else (REACH + GIVE * (1f - exp(-beyond))) * sign(free)
+        }
     }
 }
 
@@ -198,7 +207,7 @@ internal fun Modifier.stretchDrag(key: Any, onStart: () -> Unit, onDelta: (Offse
 
 /** Podłużny uchwyt na środku brzegu. Pole dotyku jest dużo większe niż sam uchwyt. */
 @Composable
-internal fun BoxScope.StretchGrip(edge: StretchEdge, itemId: String, isHeld: Boolean, onStart: (StretchEdge) -> Unit, onDelta: (Offset) -> Unit, onEnd: () -> Unit) {
+internal fun BoxScope.StretchGrip(edge: StretchEdge, itemId: String, isHeld: Boolean, onStart: (StretchEdge) -> Unit, onDelta: (Offset) -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val sideways = edge.x != 0
     val spoken = str(if (sideways) R.string.change_width else R.string.change_height)
     Box(
@@ -217,6 +226,7 @@ internal fun BoxScope.StretchGrip(edge: StretchEdge, itemId: String, isHeld: Boo
                     else -> Alignment.CenterEnd
                 }
             )
+            .then(modifier)
             .size(if (sideways) 30.dp else 72.dp, if (sideways) 72.dp else 30.dp)
             // Przy samym brzegu ekranu system wziąłby ten ruch za gest cofania.
             .then(if (sideways) Modifier.systemGestureExclusion() else Modifier)

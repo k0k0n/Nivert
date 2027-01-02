@@ -18,6 +18,8 @@ internal sealed interface HapticMenuTarget {
     data class TodayTarget(val entryId: String, override val anchorBounds: Rect? = null) : HapticMenuTarget
     /** Cały ekran (przytrzymanie pigułki „Szukaj”), dostępne też bez wolnego miejsca na pulpicie. */
     data class ScreenTarget(val homePage: Int, override val anchorBounds: Rect? = null) : HapticMenuTarget
+    /** Przycisk „Edytuj” w trybie edycji. */
+    data class EditTarget(val homePage: Int, override val anchorBounds: Rect? = null) : HapticMenuTarget
 }
 
 /**

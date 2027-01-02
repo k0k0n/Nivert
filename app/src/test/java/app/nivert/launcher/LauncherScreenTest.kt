@@ -1180,7 +1180,8 @@ class LauncherScreenTest {
         assertShown("Dodaj widżet")
         Tour.load(context)
         assertEquals("po restarcie dalej w tym samym miejscu", TourStep.WIDGET, Tour.step.value)
-        tap("Widżet")
+        tap("Edytuj")
+        tap("Dodaj widżet")
         assertTrue(shown().any { it.startsWith("Przesuwaj listę palcem") })
         tap("Zegar analogowy")
         pass(1_500)
@@ -1305,6 +1306,58 @@ class LauncherScreenTest {
         assertShown("Strona 2 z 2")
     }
 
+    /** Jeden palec trzyma ikonę, a drugi dokłada kolejne. Puszczone stają obok siebie. */
+    @Test fun secondFingerGathersIcons() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        fun cell(id: String) = model.state.value.items.first { it.id == id }.let { Triple(it.page, it.col, it.row) }
+        editMode()
+        val screen = rule.onAllNodes(isRoot()).onFirst()
+        val lead = place("Apka 0") - Offset(0f, 60f)
+        val other = place("Apka 1") - Offset(0f, 60f)
+        screen.performTouchInput { down(0, lead) }
+        for (i in 1..10) { screen.performTouchInput { updatePointerTo(0, lead + Offset(0f, 5f * i)); move() }; pass(100) }
+        screen.performTouchInput { down(1, other) }
+        pass(100)
+        screen.performTouchInput { up(1) }
+        pass(600)
+        assertShown("2")
+        for (i in 1..10) { screen.performTouchInput { updatePointerTo(0, lead + Offset(18f * i, 50f + 10f * i)); move() }; pass(100) }
+        screen.performTouchInput { up(0) }
+        pass(1_500)
+        assertEquals(Triple(0, 1, 5), cell("i0"))
+        assertEquals(Triple(0, 2, 5), cell("i1"))
+        assertEquals("drugi palec nic nie otworzył", null, launched())
+        assertShown("Gotowe")
+    }
+
+    /** Motyw i ikony zmieniają się z pulpitu, bez wchodzenia w Ustawienia. */
+    @Test fun lookChangesFromTheHomeScreen() {
+        val model = ViewModelProvider(launcher.get())[LauncherViewModel::class.java]
+        editMode()
+        tap("Edytuj")
+        tap("Wygląd")
+        assertShown("Motyw", "Ikony", "Więcej ustawień wyglądu")
+        tap("Klasyczny")
+        assertEquals(ThemeStyle.CLASSIC, model.state.value.settings.themeStyle)
+        assertTrue(model.state.value.settings.hasThemedIcons)
+        tap("Ciemny")
+        assertEquals(IconStyle.DARK, model.state.value.settings.iconStyle)
+        assertFalse(model.state.value.settings.hasThemedIcons)
+        tap("Płynne szkło")
+        tap("Barwiony")
+        assertShown("Kolor z tapety")
+        back()
+        assertHidden("Kolor z tapety")
+        assertShown("Gotowe")
+        back()
+        assertHidden("Gotowe")
+        hold("Szukaj")
+        tap("Wygląd")
+        assertShown("Więcej ustawień wyglądu")
+        home()
+        assertHidden("Więcej ustawień wyglądu")
+    }
+
     @Test fun editModeWindows() {
         editMode()
         tap("Apka 1")
@@ -1316,8 +1369,10 @@ class LauncherScreenTest {
         assertHidden("Apka 1")
 
         editMode()
-        tap("Widżet")
-        assertShown("Dodaj widżet")
+        tap("Edytuj")
+        assertShown("Dodaj widżet", "Wygląd", "Przegląd stron")
+        tap("Dodaj widżet")
+        pass(500)
         tap("Zegar analogowy")
         assertHidden("Dodaj widżet")
         assertEquals("rozmiary widżetów", 2, nodesOnScreen().count { "2×2" in texts(it) })

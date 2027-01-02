@@ -181,6 +181,24 @@ internal fun GlassDock(
                 }
             }
             var isHeld by remember { mutableStateOf(false) }
+            val bounce = rememberTileBounce(isEditMode)
+            val calm = LocalLightLook.current
+            val wasEdited = remember { booleanArrayOf(isEditMode) }
+            LaunchedEffect(isEditMode) {
+                if (wasEdited[0] == isEditMode) return@LaunchedEffect
+                wasEdited[0] = isEditMode
+                if (calm) return@LaunchedEffect bounce.badge.set(if (isEditMode) 1f else 0f)
+                val after = dockAnchor.bounds?.let { BounceRules.delayMs((it.center - dockDrag.pointer).getDistance() / density.density) } ?: 0L
+                bounce.kick(if (isEditMode) BounceRules.ENTER else BounceRules.LEAVE, after)
+                if (isEditMode) bounce.badge.to(1f, TileBounce.BADGE, after = after + 90L) else bounce.badge.set(0f)
+            }
+            val ripple = dockDrag.ripple
+            val seenRipple = remember { arrayOf(ripple) }
+            LaunchedEffect(ripple) {
+                if (ripple == null || ripple.pushes || calm || seenRipple[0] === ripple) return@LaunchedEffect
+                seenRipple[0] = ripple
+                bounce.kick(ripple.speed, dockAnchor.bounds?.let { BounceRules.delayMs((it.center - ripple.at).getDistance() / density.density) } ?: 0L)
+            }
             val slotGestureModifier = Modifier
                 .then(
                     if (hasCustomDockSwipe) {
@@ -276,8 +294,8 @@ internal fun GlassDock(
                     modifier = Modifier
                         .then(dockAnchor.modifier)
                         .graphicsLayer {
-                            scaleX = pressScale * dragScale
-                            scaleY = pressScale * dragScale
+                            scaleX = pressScale * dragScale * bounce.stretchX
+                            scaleY = pressScale * dragScale * bounce.stretchY
                             translationX = if (isDragged) {
                                 dockDrag.slotOffset.x
                             } else {
@@ -335,6 +353,10 @@ internal fun GlassDock(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .offset(x = (-4).dp, y = (-4).dp)
+                                .graphicsLayer {
+                                    scaleX = bounce.badge.value.coerceAtLeast(0f)
+                                    scaleY = scaleX
+                                }
                                 .size(22.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1F242D).copy(alpha = 0.9f))

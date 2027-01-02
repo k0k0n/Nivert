@@ -180,7 +180,7 @@ internal fun Modifier.pinchToPageOverview(stage: StartStage): Modifier = with(st
                     }
                     if (pressedCount == 0) break
 
-                    if (pressedCount >= 2 && !isEditMode && !isTodayEditMode && !anyOverlayOpen) {
+                    if (pressedCount >= 2 && !isEditMode && !isTodayEditMode && !anyOverlayOpen && !dockDrag.anyDragging) {
                         val dist = (changes[firstIdx].position - changes[secondIdx].position).getDistance()
                         if (initialDistance == 0f) {
                             initialDistance = dist
@@ -201,57 +201,45 @@ internal fun Modifier.pinchToPageOverview(stage: StartStage): Modifier = with(st
         }
 }
 
+/** Pasek edycji: z „Edytuj” wyrasta menu z podpisanymi pozycjami, a „Gotowe” kończy. */
 @Composable
 private fun StartStage.HomeEditBar() {
-    // Pasek trybu edycji: bez przewijania w poziomie (wcześniej ucinał przyciski
-    // i zaokrąglenia). „Widżet” z podpisem, reszta jako okrągłe ikony, „Gotowe” po prawej.
+    val scope = rememberCoroutineScope()
+    val drop = remember { List(2) { Springy(scope, 1f) } }
+    LaunchedEffect(Unit) { drop.forEachIndexed { i, pill -> pill.to(0f, TileBounce.MOVE, after = i * 60L) } }
+    fun falls(pill: Springy) = Modifier.graphicsLayer {
+        translationY = -64.dp.toPx() * pill.value
+        alpha = (1f - pill.value).coerceIn(0f, 1f)
+    }
+    val edit = rememberLayoutAnchor()
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        LiquidPillButton(
-            text = str(R.string.widget),
-            icon = LiquidIconKind.PLUS,
-            settings = settings,
-            onClick = {
-                widgetPickerDestination = NativeWidgetDestination.HOME
-                showWidgetPicker = true
-            }
-        )
-        LiquidPillButton(
-            text = null,
-            icon = LiquidIconKind.LAYERS,
-            settings = settings,
-            onClick = { showPageOverview = true }
-        )
-        LiquidPillButton(
-            text = null,
-            icon = LiquidIconKind.SPARKLES,
-            settings = settings,
-            onClick = {
-                settingsOpenAppearance = true
-                showSettings = true
-            }
-        )
-        LiquidPillButton(
-            text = null,
-            icon = LiquidIconKind.SETTINGS,
-            settings = settings,
-            onClick = { showSettings = true }
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        LiquidPillButton(
-            text = str(R.string.done),
-            settings = settings,
-            bold = true,
-            onClick = {
-                editingItemId = null
-                isEditMode = false
-            }
-        )
+        Box(falls(drop[0]).then(edit.modifier)) {
+            LiquidPillButton(
+                text = str(R.string.edit),
+                icon = LiquidIconKind.PENCIL,
+                settings = settings,
+                bold = true,
+                onClick = { hapticTarget = HapticMenuTarget.EditTarget(pagerState.currentPage, edit.bounds) }
+            )
+        }
+        Box(falls(drop[1])) {
+            LiquidPillButton(
+                text = str(R.string.done),
+                settings = settings,
+                bold = true,
+                onClick = {
+                    editingItemId = null
+                    showHomeLook = false
+                    isEditMode = false
+                }
+            )
+        }
     }
 }
 
@@ -652,16 +640,21 @@ private fun StartStage.HomePage(page: Int, metrics: HomeMetrics, widgetExtras: W
                 onMoveItem = { id, col, row ->
                     updateState(TileGridEngine.moveItemOnPage(state, id, col, row))
                 },
-                onMergeIntoFolder = { draggedId, targetId ->
-                    updateState(TileGridEngine.mergeIntoFolder(state, draggedId, targetId))
+                onMoveTogether = { ids, col, row -> updateState(TileGridEngine.moveTogether(state, ids, col, row)) },
+                onPreviewMove = { id, col, row ->
+                    val moved = TileGridEngine.moveItemOnPage(state, id, col, row).items.filter { it.page == homePage }
+                    moved.takeIf { it.size == pageItems.size }
+                },
+                onMergeIntoFolder = { draggedIds, targetId ->
+                    updateState(draggedIds.fold(state) { now, id -> TileGridEngine.mergeIntoFolder(now, id, targetId) })
                 },
                 onMergeIntoWidgetStack = { draggedId, targetId ->
                     updateState(TileGridEngine.mergeIntoWidgetStack(state, draggedId, targetId))
                     LiquidToast.show(context, str(R.string.combined_into_a_widget_stack), Toast.LENGTH_SHORT)
                 },
-                onEdgeCross = { itemId, direction ->
+                onEdgeCross = { ids, direction ->
                     val targetHomePage = (homePage + direction).coerceAtLeast(0)
-                    val updated = TileGridEngine.moveItemToPage(state, itemId, targetHomePage)
+                    val updated = ids.fold(state) { now, id -> TileGridEngine.moveItemToPage(now, id, targetHomePage) }
                     updateState(updated)
                     goToHomePage(targetHomePage)
                 },
@@ -938,7 +931,7 @@ internal fun StartStage.rememberWidgetExtras(): WidgetExtras {
 
 @Composable
 private fun LiquidPillButton(
-    text: String?,
+    text: String,
     settings: LauncherSettings,
     icon: LiquidIconKind? = null,
     bold: Boolean = false,
@@ -955,7 +948,7 @@ private fun LiquidPillButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             modifier = Modifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = 44.dp)
                 .wallpaperRim(ROUND, water = true)
                 .clip(shape)
                 .background(backdrop)
@@ -964,20 +957,17 @@ private fun LiquidPillButton(
                 .lightGlassEdge(shape)
                 .border(1.dp, rim, shape)
                 .clickable { onClick() }
-                .then(if (text == null) Modifier.size(40.dp) else Modifier)
-                .padding(horizontal = if (text == null) 0.dp else 14.dp, vertical = if (text == null) 0.dp else 8.dp)
+                .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             if (icon != null) {
                 LiquidIcon(kind = icon, size = 18.dp, tint = LiquidColors.Ink)
             }
-            if (text != null) {
-                Text(
-                    text = text,
-                    color = LiquidColors.Ink,
-                    fontSize = 14.sp,
-                    fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
-                )
-            }
+            Text(
+                text = text,
+                color = LiquidColors.Ink,
+                fontSize = 15.sp,
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
+            )
         }
     }
 }

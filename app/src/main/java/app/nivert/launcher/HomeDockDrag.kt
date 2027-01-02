@@ -20,7 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -161,6 +163,10 @@ internal class HomeDockDrag {
     var overTrash by mutableStateOf(false)
         private set
 
+    /** Ile ikon jedzie razem pod palcem. */
+    var gathered by mutableStateOf(0)
+    var ripple by mutableStateOf<TileRipple?>(null)
+
     private fun updateTrash() {
         overTrash = anyDragging && trashBounds?.let { hitsTrash(pointer, it, trashMargin) } == true
     }
@@ -189,6 +195,7 @@ internal class HomeDockDrag {
     }
 
     fun endHome(page: Int) {
+        if (dragPage == page) gathered = 0
         if (dragPage == page) {
             dragPage = null
             overTrash = false
@@ -257,8 +264,11 @@ internal fun Modifier.iconDrag(
     onStart: () -> Unit,
     onDelta: (Offset) -> Unit,
     onEnd: (dropped: Boolean) -> Unit,
-    draggable: Boolean = true
+    draggable: Boolean = true,
+    /** Drugi palec stuknął w ten element, gdy pierwszy niesie inny. True = element dołączył i gest się tu kończy. */
+    onJoin: () -> Boolean = { false }
 ): Modifier {
+    val currentOnJoin by rememberUpdatedState(onJoin)
     val currentDraggable by rememberUpdatedState(draggable)
     val currentEnabled by rememberUpdatedState(enabled)
     val currentImmediate by rememberUpdatedState(immediate)
@@ -272,6 +282,10 @@ internal fun Modifier.iconDrag(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!currentEnabled) return@awaitEachGesture
+            if (currentOnJoin()) {
+                swallow(down.id)
+                return@awaitEachGesture
+            }
             val holdFirst = !currentImmediate
             val slop = viewConfiguration.touchSlop * (if (holdFirst) 1f else 0.6f)
             if (holdFirst) {
@@ -330,6 +344,15 @@ internal fun Modifier.iconDrag(
             }
             if (holdFirst && dropped && !moved) currentOnMenu(down.position)
         }
+    }
+}
+
+/** Zużywa cały gest jednego palca, żeby nic pod spodem nie uznało go za stuknięcie. */
+internal suspend fun AwaitPointerEventScope.swallow(id: PointerId) {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == id } ?: return
+        change.consume()
+        if (!change.pressed) return
     }
 }
 

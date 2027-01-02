@@ -294,6 +294,7 @@ internal fun StartStage.HandleBack() {
             closed is StartOverlay.ImportBackupPassword -> importPasswordError = null
             closed is StartOverlay.Folder -> openFolderInEditMode = false
             closed != null -> Unit
+            showHomeLook -> showHomeLook = false
             isTodayEditMode -> isTodayEditMode = false
             isEditMode -> isEditMode = false
             pagerState.currentPage != 1 || !pagerState.isAligned -> scope.launch { pagerState.animateScrollToPage(1) }

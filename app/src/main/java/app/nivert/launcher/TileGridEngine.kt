@@ -142,6 +142,23 @@ object TileGridEngine {
         return resultState
     }
 
+    /** Zebrane ikony stają jedna za drugą od wskazanego pola. Pierwsza ma pierwszeństwo, reszta idzie na najbliższe wolne miejsca. */
+    fun moveTogether(state: LauncherState, ids: List<String>, col: Int, row: Int): LauncherState {
+        val first = state.items.find { it.id == ids.firstOrNull() } ?: return state
+        val rest = ids.drop(1).mapNotNull { id -> state.items.find { it.id == id } }
+        val cols = state.settings.gridCols
+        var result = moveItemOnPage(state.copy(items = state.items - rest.toSet()), first.id, col, row)
+        val lead = result.items.first { it.id == first.id }
+        val cells = (0 until GRID_ROWS * cols).map { (lead.row * cols + lead.col + it) % (GRID_ROWS * cols) }
+        for (item in rest) {
+            val onPage = result.items.filter { it.page == first.page }
+            val free = cells.firstOrNull { canPlace(onPage, it % cols, it / cols, item.colSpan, item.rowSpan, cols) }
+            result = if (free == null) addItem(result, item, preferredPage = first.page)
+            else result.copy(items = result.items + item.copy(page = first.page, col = free % cols, row = free / cols))
+        }
+        return result
+    }
+
     fun moveItemToPage(
         state: LauncherState,
         itemId: String,

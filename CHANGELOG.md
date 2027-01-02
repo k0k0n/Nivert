@@ -4,7 +4,29 @@ Every version and what changed in it, newest first. English first, Polish below 
 
 Wszystkie wersje i zmiany, od najnowszej. Najpierw po angielsku, niżej po polsku.
 
-## 7.15.1 (197)
+## 7.16.0 (198)
+
+### Added
+- Move several icons at once: while you drag one icon, tap others with a second finger. They gather into a stack under your finger and stand side by side when you let go
+- Change the theme and the icons right on the home screen: Edit → Appearance. Fluid glass, Palette or Classic, plus the icon style and colour, and the home screen changes as you choose
+
+### Updated
+- Editing the home screen is springy: icons and widgets hop in a wave from your finger, lean while you drag them, make room and bounce as they land
+- Widgets stretch like rubber when you resize them, and the neighbours move aside straight away, not only after you let go
+- One “Edit” button opens a menu with names instead of four buttons, three of them without a label. The menu of an icon or a widget springs open too
+
+**Polski**
+
+### Dodano
+- Przenoszenie kilku ikon naraz: gdy przeciągasz jedną, drugim palcem dotykaj kolejnych. Zbiorą się w stosik pod palcem, a po puszczeniu staną obok siebie
+- Zmiana motywu i ikon prosto z pulpitu: „Edytuj” → „Wygląd”. Płynne szkło, Paleta albo Klasyczny, do tego styl i kolor ikon, a pulpit zmienia się od razu przy wybieraniu
+
+### Zaktualizowano
+- Edycja pulpitu jest sprężysta: ikony i widżety podskakują falą od palca, przechylają się przy przeciąganiu, robią miejsce i odbijają się po odłożeniu
+- Widżet przy zmianie rozmiaru rozciąga się jak guma, a sąsiedzi ustępują od razu, a nie dopiero po puszczeniu palca
+- Jeden przycisk „Edytuj” otwiera menu z podpisami zamiast czterech przycisków, z których trzy nie miały podpisu. Menu ikony i widżetu też otwiera się sprężyście
+
+## 7.15.1 (197) – 2027-01-01
 
 ### Fixed
 - The cover effect now also plays when you skip to the next track. Players send the title first and the cover a moment later, and in that gap Nivert removed the old cover, so the new one appeared without the effect

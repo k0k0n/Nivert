@@ -154,7 +154,9 @@ internal fun ThemePreviewCard(
     modifier: Modifier = Modifier,
     /** Kolory podpisu i zaznaczenia: przewodnik stoi na ciemnym tle w każdym motywie. */
     ink: Color = LiquidColors.Ink,
-    accent: Color = SettingsTokens.Accent
+    accent: Color = SettingsTokens.Accent,
+    /** Niska karta do panelu na pulpicie, pod którym ma być widać jak najwięcej ikon. */
+    low: Boolean = false
 ) {
     val isGlass = style == ThemeStyle.GLASS
     val isPalette = style == ThemeStyle.PALETTE
@@ -189,17 +191,17 @@ internal fun ThemePreviewCard(
             .padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = 10.dp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(138.dp)
+                .height(if (low) 84.dp else 138.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(
                     Brush.linearGradient(listOf(Color(0xFF5A35C8), Color(0xFF146A78), Color(0xFF8E3565)))
                 )
-                .padding(9.dp)
+                .padding(if (low) 8.dp else 9.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.height(38.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.height(if (low) 24.dp else 38.dp)) {
                 listOf(accentCard, SolidColor(card)).forEach { brush ->
                     Box(
                         modifier = Modifier
@@ -217,13 +219,13 @@ internal fun ThemePreviewCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(if (low) 14.dp else 20.dp)
                             .clip(iconShape)
                             .background(if (isPalette) tonalColors.iconContainer else color)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(if (low) 5.dp else 7.dp)
                                 .clip(CircleShape)
                                 .background(if (isPalette) tonalColors.iconGlyph else Color.White)
                         )
@@ -234,7 +236,7 @@ internal fun ThemePreviewCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isPalette) 18.dp else 26.dp)
+                    .height(if (low) 14.dp else if (isPalette) 18.dp else 26.dp)
                     .clip(if (isPalette) RoundedCornerShape(50) else cardShape)
                     .background(dock)
                     .border(0.8.dp, glassBorder, if (isPalette) RoundedCornerShape(50) else cardShape)
@@ -247,7 +249,7 @@ internal fun ThemePreviewCard(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1
         )
-        Box(
+        if (!low) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(20.dp)

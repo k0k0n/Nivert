@@ -55,6 +55,8 @@ internal class StartStage(
     val state by launcherViewModel.state
     val isLoading by launcherViewModel.isLoading
     var isEditMode by mutableStateOf(false)
+    /** Panel wyglądu nad pulpitem. Nie jest nakładką, bo zmiany widać na pulpicie obok niego, bez rozmycia. */
+    var showHomeLook by mutableStateOf(false)
 
     // Wszystkie nakładki (dialogi, panele, menu) mają jedno źródło prawdy: StartOverlayHost.
     // Zmienne poniżej to tylko widoki na niego, więc reszta ekranu korzysta z nich jak dawniej.
